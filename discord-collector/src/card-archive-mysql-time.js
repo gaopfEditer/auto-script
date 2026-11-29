@@ -15,6 +15,26 @@ export function msToMysqlDatetimeShanghai(ms) {
 }
 
 /**
+ * ISO / Date 可解析时间 → MySQL DATETIME(3)（上海墙钟）。
+ * 与 mysqlDatetimeToArchiveIso 配对：写入上海墙钟，读出再标 +08:00，避免 UTC 表盘被误标成东八区。
+ * @param {unknown} iso
+ */
+export function isoToMysqlDatetimeShanghai(iso) {
+  if (iso == null || iso === "") return null;
+  if (iso instanceof Date && !Number.isNaN(iso.getTime())) {
+    return msToMysqlDatetimeShanghai(iso.getTime());
+  }
+  const s = String(iso).trim();
+  if (!s) return null;
+  const ms = Date.parse(s);
+  if (Number.isFinite(ms)) return msToMysqlDatetimeShanghai(ms);
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d+))?/);
+  if (!m) return null;
+  const frac = String(m[3] ?? "0").padEnd(3, "0").slice(0, 3);
+  return `${m[1]} ${m[2]}.${frac}`;
+}
+
+/**
  * @param {number} [nowMs]
  */
 export function shanghaiCalendarDayStartMs(nowMs = Date.now()) {

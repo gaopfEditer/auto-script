@@ -15,6 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import dotenv from "dotenv";
 
 import { killListenersOnPort, findFreePortNear } from "./kill-port.mjs";
+import { restartTaskosLiveFeed } from "./restart-taskos-live-feed.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dir, "..");
@@ -78,6 +79,11 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 }
 
 let port = await resolvePort();
+try {
+  await restartTaskosLiveFeed({ detached: true, quiet: false });
+} catch (e) {
+  console.warn(`[collect-ui-daemon] taskos:live-feed 启动失败: ${/** @type {Error} */ (e).message}`);
+}
 console.log(`[collect-ui-daemon] 看护已启动 port=${port} log=${LOG_FILE}`);
 
 while (!stopping) {
@@ -92,6 +98,11 @@ while (!stopping) {
   }
   const code = await runServer(port);
   if (stopping) break;
+  try {
+    await restartTaskosLiveFeed({ detached: true, quiet: true });
+  } catch {
+    /* live-feed 下次重试 */
+  }
   console.warn(`[collect-ui-daemon] 服务退出 code=${code}，${RESTART_MS}ms 后重拉…`);
   await sleep(RESTART_MS);
   try {

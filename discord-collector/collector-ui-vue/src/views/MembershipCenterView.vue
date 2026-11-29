@@ -1,10 +1,15 @@
 <script setup>
 import { useMembership, MEMBER_PLANS, formatMessageTime } from "../composables/useMembership.js";
+import MembershipAuthPanel from "../components/MembershipAuthPanel.vue";
 
 defineOptions({ name: "MembershipCenterView" });
 
 const {
   isMember,
+  canViewMemberContent,
+  accountVipActive,
+  communityMe,
+  onCommunityLoggedIn,
   planId,
   selectedPlan,
   messages,
@@ -27,15 +32,23 @@ function pickPlan(id) {
         <span class="ms-local-tag">本地体验</span>
       </header>
 
+      <MembershipAuthPanel @logged-in="onCommunityLoggedIn" @logged-out="onCommunityLoggedIn" />
+
       <section class="ms-id-card">
         <div class="ms-id-copy">
           <div class="ms-id-label">我的身份</div>
-          <h2 v-if="isMember">已开通（本地体验），可查看全部本地内容</h2>
-          <h2 v-else>开通鲸享 VIP，解锁全部会员频道</h2>
-          <p v-if="isMember">当前为本地会员体验，不是真实付费状态。切到「非会员」可预览锁定效果。</p>
-          <p v-else>本地演示定价，不是真实收费。开通后可查看博主胜率、频道消息和手动统计详情。</p>
+          <h2 v-if="accountVipActive">鲸享 VIP 已生效，可查看全部会员内容</h2>
+          <h2 v-else-if="canViewMemberContent">预览模式已开通，可查看全部本地内容</h2>
+          <h2 v-else>登录并开通鲸享 VIP，解锁全部会员频道</h2>
+          <p v-if="accountVipActive">账号 VIP 由后台写入有效期；到期后需续费。</p>
+          <p v-else-if="canViewMemberContent">
+            顶部「会员」为本地预览开关，不是真实付费。邮箱登录后可绑定账号与后续 VIP。
+          </p>
+          <p v-else>先邮箱登录 / 注册，联系客服开通后自动解锁（或暂时用顶部「会员」预览）。</p>
         </div>
-        <span class="ms-id-status" :class="{ on: isMember }">{{ isMember ? "已开通" : "待开通" }}</span>
+        <span class="ms-id-status" :class="{ on: canViewMemberContent }">{{
+          accountVipActive ? "VIP" : canViewMemberContent ? "预览" : "待开通"
+        }}</span>
       </section>
 
       <section class="ms-plans-block">
@@ -83,14 +96,18 @@ function pickPlan(id) {
         </div>
       </section>
 
-      <div v-if="!isMember" class="ms-cta">
+      <div v-if="!canViewMemberContent" class="ms-cta">
         <button type="button" class="ms-cta-btn" @click="openContact()">
           联系客服开通 鲸享 VIP · {{ selectedPlan.name }}
         </button>
         <p class="ms-cta-note">点击后打开本机私信，不会对外发送，也不会产生真实扣费。</p>
       </div>
 
-      <section v-else class="ms-inbox">
+      <section v-if="communityMe" class="ms-inbox muted-note">
+        <p class="ms-inbox-empty">已登录 {{ communityMe.email || communityMe.handle }}，VIP 状态以账号为准。</p>
+      </section>
+
+      <section v-else-if="isMember" class="ms-inbox">
         <div class="ms-inbox-head">
           <h3 class="ms-sec-title">本地客服留言</h3>
           <button type="button" class="ms-inbox-open" @click="openContact({ preset: false })">打开收件箱</button>

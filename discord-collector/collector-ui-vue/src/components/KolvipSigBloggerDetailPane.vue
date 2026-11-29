@@ -66,7 +66,7 @@ const displayChannelLabel = computed(() => {
       <p v-if="!sig.openList.length" class="kolvip-sig-detail-muted">无进行中单子</p>
       <ul v-else class="kv-open">
         <li v-for="s in sig.openList" :key="s.id">
-          <b>{{ s.coin }}</b> {{ sig.sideLabel(s.side) }}
+          <b>{{ sig.rowCoin(s) }}</b> {{ sig.sideLabel(s.side) }}
           <small>{{ s.status }}</small>
         </li>
       </ul>
@@ -80,14 +80,21 @@ const displayChannelLabel = computed(() => {
               <th>方向</th>
               <th>结果</th>
               <th>收益</th>
+              <th>开单时间</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="s in sig.history" :key="s.id">
-              <td><b>{{ s.coin }}</b></td>
-              <td :class="s.side > 0 ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+              <td><b>{{ sig.rowCoin(s) }}</b></td>
+              <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
               <td>{{ s.status }}</td>
-              <td class="n" :class="s.r > 0 ? 'up' : s.r < 0 ? 'dn' : ''">{{ sig.fmtR(s.r) }}</td>
+              <td
+                class="n"
+                :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+              >
+                {{ sig.fmtRowYield(s) }}
+              </td>
+              <td class="kv-time" :title="sig.fmtOpenTime(s)">{{ sig.fmtOpenTime(s) }}</td>
             </tr>
           </tbody>
         </table>
@@ -197,6 +204,12 @@ h3 small {
   padding: 0.3rem 0.25rem;
   border-bottom: 1px solid #404249;
   text-align: left;
+}
+.kv-tbl .kv-time {
+  color: #949ba4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 0.68rem;
 }
 .up {
   color: #49e57a;

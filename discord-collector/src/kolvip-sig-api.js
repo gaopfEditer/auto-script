@@ -1,5 +1,5 @@
 /**
- * 博主胜率本地 HTTP：只读 data/kolvip-sig，同步走 POST /sync。
+ * 博主胜率本地 HTTP：巨鲸 + 币安带单 + Telegram，同步走 POST /sync。
  */
 import { requireLocalRequest } from "./local-request.js";
 import {
@@ -7,14 +7,84 @@ import {
   loadKolvipSigDetail,
   loadKolvipSigRank,
 } from "./kolvip-sig-store.js";
+import { loadBinanceCopySigBlogger, loadBinanceCopySigRank } from "./binance-copy-sig-store.js";
+import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
+import { syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
+import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
+import { createLogger } from "./logger.js";
+
+const log = createLogger("kolvip-sig-api");
+import {
+  mergeSigRankPayloads,
+  parseSigSourcesFromBody,
+  parseSigSourcesFromQuery,
+  tagSigRankRows,
+} from "./kolvip-sig-sources.js";
 
 const RANGE_OK = new Set(["7", "30", "all"]);
 
 /**
- * @param {import("express").Express} app
+ * @param {string} range
+ * @param {import("./kolvip-sig-sources.js").SigSourceFlags} sources
  */
-export function registerKolvipSigRoutes(app) {
+async function loadMergedSigRank(range, sources) {
+  /** @type {Array<Record<string, unknown>|null|undefined>} */
+  const chunks = [];
+  if (sources.kolvip) {
+    const raw = await loadKolvipSigRank(range);
+    chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "kolvip", "巨鲸"));
+  }
+  if (sources.copy) {
+    const raw = await loadBinanceCopySigRank(range);
+    chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单"));
+  }
+  if (sources.telegram) {
+    const raw = await loadTelegramSigRank(range);
+    chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "telegram", "Telegram"));
+  }
+  const merged = mergeSigRankPayloads(chunks);
+  if (!merged.list.length) return null;
+  return merged;
+}
+
+/**
+ * @param {string} name
+ * @param {string} range
+ * @param {import("./kolvip-sig-sources.js").SigSourceFlags} sources
+ * @param {string|undefined} sigSourceHint
+ */
+async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
+  const tryOrder =
+    sigSourceHint === "binance_copy"
+      ? ["copy", "kolvip", "telegram"]
+      : sigSourceHint === "telegram"
+        ? ["telegram", "kolvip", "copy"]
+        : sigSourceHint === "kolvip"
+          ? ["kolvip", "copy", "telegram"]
+          : ["kolvip", "copy", "telegram"];
+  for (const key of tryOrder) {
+    if (key === "kolvip" && sources.kolvip) {
+      const data = await loadKolvipSigBlogger(name, range);
+      if (data) return { data, sigSource: "kolvip" };
+    }
+    if (key === "copy" && sources.copy) {
+      const data = await loadBinanceCopySigBlogger(name, range);
+      if (data) return { data, sigSource: "binance_copy" };
+    }
+    if (key === "telegram" && sources.telegram) {
+      const data = await loadTelegramSigBlogger(name, range);
+      if (data) return { data, sigSource: "telegram" };
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {import("express").Express} app
+ * @param {ReturnType<typeof import("./store.js").openStore>} [cardStore]
+ */
+export function registerKolvipSigRoutes(app, cardStore) {
   app.get("/api/kolvip/sig/meta", async (_req, res) => {
     try {
       res.json(await kolvipSigLocalStatus());
@@ -30,15 +100,35 @@ export function registerKolvipSigRoutes(app) {
         res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
         return;
       }
-      const data = await loadKolvipSigRank(range);
+      const sources = parseSigSourcesFromQuery(req);
+      const refresh = String(req.query.refresh ?? "") === "1";
+      if (sources.telegram && cardStore) {
+        try {
+          await ensureTelegramSigRange(cardStore, range, { force: refresh });
+        } catch (e) {
+          log.warn(`Telegram 榜单现算失败: ${/** @type {Error} */ (e).message}`);
+        }
+      }
+      let data = await loadMergedSigRank(range, sources);
+      if (!data && sources.telegram && !sources.kolvip && !sources.copy && cardStore) {
+        try {
+          await ensureTelegramSigRange(cardStore, range, { force: true });
+          data = await loadMergedSigRank(range, sources);
+        } catch {
+          /* ignore */
+        }
+      }
       if (!data) {
         res.status(404).json({
           ok: false,
-          error: "本地尚无该窗口数据，请先 POST /api/kolvip/sig/sync",
+          error: sources.telegram
+            ? "Telegram 无数据：请确认 MySQL 卡片库在线且 channel_profiles 频道有已评估卡"
+            : "本地尚无该窗口数据，请先勾选数据源并 POST /api/kolvip/sig/sync",
+          sources,
         });
         return;
       }
-      res.json({ ok: true, range, local: true, ...data });
+      res.json({ ok: true, range, local: true, sources, ...data });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
@@ -48,6 +138,7 @@ export function registerKolvipSigRoutes(app) {
     try {
       const name = String(req.query.name ?? "").trim();
       const range = String(req.query.range ?? "30").trim();
+      const sigSource = String(req.query.sigSource ?? "").trim() || undefined;
       if (!name) {
         res.status(400).json({ ok: false, error: "缺少 name" });
         return;
@@ -56,15 +147,33 @@ export function registerKolvipSigRoutes(app) {
         res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
         return;
       }
-      const data = await loadKolvipSigBlogger(name, range);
-      if (!data) {
+      const sources = parseSigSourcesFromQuery(req);
+      const wantsTg =
+        sources.telegram && (sigSource === "telegram" || !sigSource || sigSource === "tg");
+      if (wantsTg && cardStore) {
+        try {
+          await ensureTelegramSigRange(cardStore, range);
+        } catch (e) {
+          log.warn(`Telegram 博主现算失败: ${/** @type {Error} */ (e).message}`);
+        }
+      }
+      let hit = await loadMergedSigBlogger(name, range, sources, sigSource);
+      if (!hit && wantsTg && cardStore) {
+        try {
+          await ensureTelegramSigRange(cardStore, range, { force: true });
+          hit = await loadMergedSigBlogger(name, range, sources, sigSource);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!hit) {
         res.status(404).json({
           ok: false,
-          error: `本地尚无博主「${name}」窗口 ${range}，请先同步`,
+          error: `本地尚无博主「${name}」窗口 ${range}，请先同步对应数据源`,
         });
         return;
       }
-      res.json({ ok: true, name, range, local: true, ...data });
+      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...hit.data });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
@@ -92,8 +201,19 @@ export function registerKolvipSigRoutes(app) {
     try {
       const detailLimit = Math.min(50, Math.max(0, Number(req.body?.detailLimit) || 0));
       const bloggerDelayMs = Math.min(3000, Math.max(0, Number(req.body?.bloggerDelayMs) || 350));
-      const result = await syncKolvipSigLocal({ bloggerDelayMs, detailLimit });
-      res.json(result);
+      const sources = parseSigSourcesFromBody(req.body);
+      /** @type {Record<string, unknown>} */
+      const parts = { sources };
+      if (sources.kolvip) {
+        parts.kolvip = await syncKolvipSigLocal({ bloggerDelayMs, detailLimit });
+      }
+      if (sources.copy) {
+        parts.binanceCopy = await syncBinanceCopySigLocal();
+      }
+      if (sources.telegram) {
+        parts.telegram = await syncTelegramSigLocal(cardStore);
+      }
+      res.json({ ok: true, ...(await kolvipSigLocalStatus()), sync: parts });
     } catch (e) {
       res.status(400).json({ ok: false, error: /** @type {Error} */ (e).message });
     }

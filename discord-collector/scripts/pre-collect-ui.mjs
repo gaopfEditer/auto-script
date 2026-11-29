@@ -11,6 +11,7 @@ import process from "node:process";
 import dotenv from "dotenv";
 
 import { killListenersOnPort, findFreePortNear } from "./kill-port.mjs";
+import { restartTaskosLiveFeed } from "./restart-taskos-live-feed.mjs";
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dir, "..");
@@ -32,6 +33,12 @@ if (!freed) {
     `[collect:ui] ${preferred} 无法释放（多为 Ctrl+Z 留下的僵死 node），改用 ${port}`
   );
   console.warn(`[collect:ui] → http://127.0.0.1:${port}/`);
+}
+
+try {
+  await restartTaskosLiveFeed({ detached: true, quiet: false });
+} catch (e) {
+  console.warn(`[collect:ui] taskos:live-feed 未启动: ${/** @type {Error} */ (e).message}`);
 }
 
 const child = spawn(process.execPath, [resolve(ROOT, "src/collector-ui-server.js")], {

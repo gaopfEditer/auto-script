@@ -70,13 +70,14 @@ const isContentStandalone = computed(() => activeModule.value === "content");
 
 const {
   isMember,
+  canViewMemberContent,
   setMember,
   openContact,
   messages,
 } = useMembership();
 const showMemberToggle = computed(() => !isContentStandalone.value && !isDeployUi());
 const showMemberLock = computed(() => {
-  if (isMember.value || isContentStandalone.value || isDeployUi()) return false;
+  if (canViewMemberContent.value || isContentStandalone.value || isDeployUi()) return false;
   return isMemberLockedPath(route.path);
 });
 const memberInboxCount = computed(() => messages.value.length);

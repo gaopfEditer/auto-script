@@ -1039,6 +1039,109 @@ export function parseJunzhangSignals(text) {
   return one ? [one] : [];
 }
 
+/** @param {string} dirRaw */
+function pangmaoDirectionFromField(dirRaw) {
+  const d = String(dirRaw ?? "").trim();
+  if (!d) return "";
+  if (/做空/.test(d)) return "做空";
+  if (/做多/.test(d)) return "做多";
+  if (/^空/.test(d)) return "做空";
+  if (/^多/.test(d)) return "做多";
+  return "";
+}
+
+/** 胖猫「币种/方向/激进」多段模板 */
+/** @param {string} joined */
+function splitPangmaoStructuredSections(joined) {
+  if (!/(?:币种\s*[：:]|方向\s*[：:]\s*[多空])/.test(joined)) return [];
+  const rawLines = String(joined).split(/\r?\n/);
+  /** @type {string[]} */
+  const sections = [];
+  /** @type {string[]} */
+  let buf = [];
+  let coinLine = "";
+  const flush = () => {
+    if (buf.length) {
+      sections.push(buf.join("\n"));
+      buf = [];
+    }
+  };
+  for (const line of rawLines) {
+    const t = line.trim();
+    if (!t) continue;
+    if (/^币种\s*[：:]/.test(t)) {
+      flush();
+      coinLine = t;
+      buf = [t];
+      continue;
+    }
+    if (/^方向\s*[：:]/.test(t)) {
+      if (buf.length) flush();
+      buf = coinLine ? [coinLine, t] : [t];
+      continue;
+    }
+    if (buf.length) buf.push(t);
+  }
+  flush();
+  return sections.filter((s) => /方向\s*[：:]\s*[多空]/.test(s));
+}
+
+/** @param {string} section */
+function parsePangmaoStructuredSection(section) {
+  let symbol = matchLine(section, /币种\s*[：:]\s*([A-Za-z0-9]{2,15})/i);
+  symbol = symbol ? symbol.toUpperCase() : matchSymbolFromText(section);
+  const direction = pangmaoDirectionFromField(matchLine(section, /方向\s*[：:]\s*(\S+)/));
+  let entry = matchLine(section, /激进\s*[：:]\s*([\d.]+)/);
+  if (!entry) {
+    const steady = matchLine(section, /稳健\s*[：:]\s*([\d.\-–—]+)/);
+    const parts = splitSignalPriceLevels(steady);
+    if (parts.length) entry = parts[0];
+  }
+  const stopLoss = matchLine(section, /止损\s*[：:]\s*([\d.]+)/);
+  const tpRaw = matchLine(section, /(?:建议止盈|止盈)\s*[：:]\s*([^\n]+)/);
+  const takeProfits = tpRaw ? splitSignalPriceLevels(tpRaw) : [];
+  if (!symbol || !direction) return null;
+  symbol = String(symbol).toUpperCase().replace(/USDT$/i, "");
+  const hasTpsl = takeProfits.length > 0 && Boolean(stopLoss);
+  return {
+    parser: "pangmao",
+    symbol,
+    asset: symbol,
+    direction,
+    entry: entry || "",
+    stopLoss: stopLoss || "",
+    takeProfits,
+    targets: takeProfits,
+    orderMode: entry ? "limit" : "market",
+    signalPhase: hasTpsl ? "full" : "open",
+    awaitingTpsl: !hasTpsl,
+    note: "",
+    title: `${symbol} · 胖猫`,
+  };
+}
+
+/** @param {string} joined */
+function parsePangmaoStructuredOpens(joined) {
+  return splitPangmaoStructuredSections(joined)
+    .map((s) => parsePangmaoStructuredSection(s))
+    .filter(Boolean);
+}
+
+/** @param {string} joined */
+function isPangmaoPureChat(joined) {
+  const t = String(joined ?? "").trim();
+  if (
+    /^(冷静一点|不要现在进|保本了|他妈的|直接格局|看前高|等回踩|继续观察机会|注意保本|现在进场|取消，)/.test(
+      t,
+    )
+  ) {
+    return true;
+  }
+  if (/^btw取消/.test(t)) return true;
+  if (t.length > 120 && /盈亏比/.test(t) && !/方向\s*[：:]/.test(t)) return true;
+  return false;
+}
+
 export function parsePangmao(text) {
   const joined = lines(text).join("\n");
   const compact = joined.replace(/\s+/g, "");
@@ -1047,10 +1150,14 @@ export function parsePangmao(text) {
   if (/[①②③]/.test(joined) || /策略[：:]/.test(joined) || /复盘整理/.test(joined)) {
     return null;
   }
+  if (isPangmaoPureChat(joined)) return null;
   // 纯聊天关键词
   if (/滚仓|吃肉|拿住|保护|千万不要学|兄弟们/.test(joined) && !/(做多|做空)/.test(joined)) {
     return null;
   }
+
+  const structuredOpens = parsePangmaoStructuredOpens(joined);
+  if (structuredOpens.length) return structuredOpens[0];
 
   const stopLossAbs =
     matchLine(joined, /([\d.]+)\s*止损/) ||
@@ -1064,10 +1171,11 @@ export function parsePangmao(text) {
   const relativeSlNote =
     matchLine(joined, /(止损[^，。\n]{0,20}点[^，。\n]{0,10})/) ||
     matchLine(joined, /([一二三四五六七八九十\d]+个?点\s*止损)/) ||
+    matchLine(joined, /(止损[一二三四五六七八九十\d]+个?点)/) ||
     matchLine(joined, /(止损上方[^，。\n]+)/);
 
   // 仅止损 / 仅目标
-  const hasOpenKeyword = /(做多|做空|多进去|空进去|现价|低位|继续|附近|接个[多空]|蚂蚁仓空)/.test(
+  const hasOpenKeyword = /(做多|做空|多进去|空进去|现价|低位|继续|附近|接个[多空]|蚂蚁仓空|方向\s*[：:]\s*[多空]|币种\s*[：:]|激进\s*[：:]|去做多|去做空|挂单|可以空进去|可以多进去|轻仓试)/.test(
     joined,
   );
   if ((stopLossAbs || takeProfitAbs) && !hasOpenKeyword) {
@@ -1150,6 +1258,37 @@ export function parsePangmao(text) {
   }
 
   if (!direction) {
+    const flexInj =
+      joined.match(/([A-Za-z][A-Za-z0-9]{1,14}).{0,48}(多进去|空进去)/i) ||
+      compact.match(/([A-Za-z][A-Za-z0-9]{1,14}).{0,32}(多进去|空进去)/i);
+    if (flexInj) {
+      symbol = matchSymbolFromText(flexInj[1]) || String(flexInj[1]).toUpperCase();
+      direction = /空/.test(flexInj[2]) ? "做空" : "做多";
+    }
+  }
+
+  if (!direction) {
+    const tradeDoM = joined.match(/([A-Za-z][A-Za-z0-9]{1,14}).{0,56}(去做多|去做空)/i);
+    if (tradeDoM) {
+      symbol = matchSymbolFromText(tradeDoM[1]) || String(tradeDoM[1]).toUpperCase();
+      direction = /空/.test(tradeDoM[2]) ? "做空" : "做多";
+    }
+  }
+
+  if (!direction) {
+    const limitM = joined.match(/挂单[^，。\n]{0,32}?([\d.]+)\s*附近\s*(?:的)?\s*(做多|做空|[多空])/);
+    if (limitM) {
+      entry = limitM[1];
+      const d = limitM[2];
+      direction = /空/.test(d) ? "做空" : /多/.test(d) ? "做多" : "";
+      if (!symbol) {
+        const ep = Number(entry);
+        if (Number.isFinite(ep) && ep >= 100) symbol = "ETH";
+      }
+    }
+  }
+
+  if (!direction) {
     const antM = joined.match(/蚂蚁仓空\s*([A-Za-z][A-Za-z0-9]{1,14})/i);
     if (antM) {
       symbol = matchSymbolFromText(antM[1]) || String(antM[1]).toUpperCase();
@@ -1201,6 +1340,11 @@ export function parsePangmao(text) {
 
 /** 兼容 Local Discord 统计：多信号接口；本树暂用单卡 parsePangmao 包装 */
 export function parsePangmaoSignals(text) {
+  const joined = lines(text).join("\n");
+  if (!/[①②③]/.test(joined) && !/策略[：:]/.test(joined) && !/复盘整理/.test(joined)) {
+    const structured = parsePangmaoStructuredOpens(joined);
+    if (structured.length) return structured;
+  }
   const one = parsePangmao(text);
   return one ? [one] : [];
 }

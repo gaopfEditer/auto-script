@@ -61,7 +61,7 @@ defineOptions({ name: "ShowView" });
 
 const kolvipSig = useKolvipSig();
 const route = useRoute();
-const { isMember } = useMembership();
+const { canViewMemberContent } = useMembership();
 const { hideKolControlVisible, hideKolName, namesHidden, toggleHideKol, maskKolChannelLabel } = useHideKolName();
 const router = useRouter();
 provide("kolvipSig", kolvipSig);
@@ -246,13 +246,13 @@ const memberLockedChannelSet = computed(
 
 /** @param {string} [channelId] */
 function isChannelMemberLocked(channelId) {
-  if (isMember.value) return false;
+  if (canViewMemberContent.value) return false;
   const cid = String(channelId ?? "").trim();
   return Boolean(cid && memberLockedChannelSet.value.has(cid));
 }
 
 const showChannelMessageLock = computed(() => {
-  if (isMember.value || reportQueueOpen.value) return false;
+  if (canViewMemberContent.value || reportQueueOpen.value) return false;
   return isChannelMemberLocked(selectedChannel.value?.channelId);
 });
 const selectedMessages = computed(() => {

@@ -45,7 +45,27 @@ function ensureCommunitySchema(db) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_community_points ON community_members(points DESC);
-
+  `);
+  for (const sql of [
+    "ALTER TABLE community_members ADD COLUMN membership_plan TEXT",
+    "ALTER TABLE community_members ADD COLUMN membership_expires_at TEXT",
+    "ALTER TABLE community_members ADD COLUMN telegram_user_id TEXT",
+    "ALTER TABLE community_members ADD COLUMN telegram_username TEXT",
+  ]) {
+    try {
+      db.exec(sql);
+    } catch {
+      /* 列已存在 */
+    }
+  }
+  try {
+    db.exec(
+      `CREATE UNIQUE INDEX IF NOT EXISTS uk_community_telegram_user_id ON community_members(telegram_user_id) WHERE telegram_user_id IS NOT NULL`,
+    );
+  } catch {
+    /* ignore */
+  }
+  db.exec(`
     CREATE TABLE IF NOT EXISTS community_posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       member_id INTEGER NOT NULL,
@@ -171,6 +191,14 @@ export function openCommunitySqliteStore(dbPath, log) {
     return db.prepare(`SELECT * FROM community_members WHERE google_sub = ? LIMIT 1`).get(s) ?? null;
   }
 
+  async function communityGetMemberByTelegramUserId(telegramUserId) {
+    const s = String(telegramUserId || "").trim();
+    if (!s) return null;
+    return (
+      db.prepare(`SELECT * FROM community_members WHERE telegram_user_id = ? LIMIT 1`).get(s) ?? null
+    );
+  }
+
   async function communityGetMemberById(id) {
     return db.prepare(`SELECT * FROM community_members WHERE id = ? LIMIT 1`).get(id) ?? null;
   }
@@ -181,9 +209,9 @@ export function openCommunitySqliteStore(dbPath, log) {
       .prepare(
         `INSERT INTO community_members (
           token, handle, display_name, avatar_url, bio,
-          email, google_sub, password_hash, auth_provider,
+          email, google_sub, telegram_user_id, telegram_username, password_hash, auth_provider,
           points, tip_balance, checkin_streak, last_checkin_day, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`
       )
       .run(
         p.token,
@@ -193,6 +221,8 @@ export function openCommunitySqliteStore(dbPath, log) {
         p.bio || "",
         p.email ? String(p.email).toLowerCase().slice(0, 255) : null,
         p.googleSub ? String(p.googleSub).slice(0, 64) : null,
+        p.telegramUserId ? String(p.telegramUserId).slice(0, 32) : null,
+        p.telegramUsername ? String(p.telegramUsername).slice(0, 64) : null,
         p.passwordHash ? String(p.passwordHash).slice(0, 255) : null,
         String(p.authProvider || "local").slice(0, 16),
         Number(p.points) || 0,
@@ -230,6 +260,14 @@ export function openCommunitySqliteStore(dbPath, log) {
       sets.push("google_sub = ?");
       params.push(patch.googleSub ? String(patch.googleSub).slice(0, 64) : null);
     }
+    if (patch.telegramUserId !== undefined) {
+      sets.push("telegram_user_id = ?");
+      params.push(patch.telegramUserId ? String(patch.telegramUserId).slice(0, 32) : null);
+    }
+    if (patch.telegramUsername !== undefined) {
+      sets.push("telegram_username = ?");
+      params.push(patch.telegramUsername ? String(patch.telegramUsername).slice(0, 64) : null);
+    }
     if (patch.passwordHash !== undefined) {
       sets.push("password_hash = ?");
       params.push(patch.passwordHash ? String(patch.passwordHash).slice(0, 255) : null);
@@ -237,6 +275,14 @@ export function openCommunitySqliteStore(dbPath, log) {
     if (patch.authProvider != null) {
       sets.push("auth_provider = ?");
       params.push(String(patch.authProvider).slice(0, 16));
+    }
+    if (patch.membershipPlan !== undefined) {
+      sets.push("membership_plan = ?");
+      params.push(patch.membershipPlan ? String(patch.membershipPlan).slice(0, 32) : null);
+    }
+    if (patch.membershipExpiresAt !== undefined) {
+      sets.push("membership_expires_at = ?");
+      params.push(patch.membershipExpiresAt ? String(patch.membershipExpiresAt) : null);
     }
     params.push(id);
     db.prepare(`UPDATE community_members SET ${sets.join(", ")} WHERE id = ?`).run(...params);
@@ -621,6 +667,7 @@ export function openCommunitySqliteStore(dbPath, log) {
     communityGetMemberByHandle,
     communityGetMemberByEmail,
     communityGetMemberByGoogleSub,
+    communityGetMemberByTelegramUserId,
     communityGetMemberById,
     communityInsertMember,
     communityUpdateMember,

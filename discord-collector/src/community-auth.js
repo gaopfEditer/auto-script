@@ -33,6 +33,17 @@ export function isGoogleMail(email) {
   return e.endsWith("@gmail.com") || e.endsWith("@googlemail.com");
 }
 
+/** 是否腾讯 QQ 邮箱（含 Foxmail） */
+export function isQqMail(email) {
+  const e = normalizeEmail(email);
+  return e.endsWith("@qq.com") || e.endsWith("@foxmail.com");
+}
+
+/** 邮箱密码注册允许的邮箱（在 COMMUNITY_EMAIL_REQUIRE_GOOGLE_MAIL 开启时） */
+export function isTrustedMailboxForEmailAuth(email) {
+  return isGoogleMail(email) || isQqMail(email);
+}
+
 /**
  * @param {string} password
  * @returns {Promise<string>}

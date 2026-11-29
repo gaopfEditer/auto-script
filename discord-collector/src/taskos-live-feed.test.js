@@ -19,13 +19,33 @@ import {
   mapRangePendingItem,
   mapTradeAuditRow,
   matchKolvipAutotradeChannel,
+  matchKolvipStrategyChannel,
+  telegramFeedSourceId,
+  mapOperateCopyTradeCard,
   autoscriptOrderItemId,
   mergePriorityItems,
   orderItemMeaningfullyChanged,
+  enrichCdpItemsFromRunStart,
+  itemBelongsToFeedSource,
+  itemsForSource,
+  BINANCE_COPY_SOURCE,
 } from "./taskos-live-feed.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "taskos-live-feed-"));
 after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("itemsForSource aggregates binance copy under binance_copy_trading", () => {
+  const lead = {
+    id: "copy:x:1",
+    source: "copy_lead_abc",
+    createdAt: "2026-11-29T08:00:00.000Z",
+    card: {},
+    meta: {},
+  };
+  assert.equal(itemBelongsToFeedSource(lead, BINANCE_COPY_SOURCE.id), true);
+  const rows = itemsForSource([lead], BINANCE_COPY_SOURCE.id, 50);
+  assert.equal(rows.length, 1);
+});
 
 test("whitelist matches only the six autotrade channels", () => {
   assert.equal(matchKolvipAutotradeChannel({ channelId: "kolvip-scan-39" })?.name, "华尔街女王");
@@ -36,6 +56,57 @@ test("whitelist matches only the six autotrade channels", () => {
   assert.equal(matchKolvipAutotradeChannel({ channelName: "熬鹰" })?.sourceId, "kolvip_aoying");
   assert.equal(matchKolvipAutotradeChannel({ channelName: "btc乔乔", channelId: "kolvip-scan-44" }), null);
   assert.equal(feedSourceList().filter((s) => s.id.startsWith("kolvip_")).length, 6);
+});
+
+test("strategy and telegram feed matchers", () => {
+  assert.equal(matchKolvipStrategyChannel({ channelId: "kolvip-scan-1" })?.name, "大镖客会员策略");
+  assert.equal(matchKolvipStrategyChannel({ channelName: "dr-hash延报" })?.sourceId, "strategy_drhash");
+  assert.equal(telegramFeedSourceId("-1001720924085"), "tg_1001720924085");
+  const copy = mapOperateCopyTradeCard({
+    id: "bct_x1",
+    source_mode: "binance_copy_trading",
+    author: "测试带单员",
+    user_handle: "copy-lead1",
+    list_id: "binance:copy:lead1",
+    text: "开多 BTC",
+    created_at: "2026-11-28T04:00:00.000Z",
+  });
+  assert.equal(copy?.source, "copy_lead_lead1");
+  assert.match(copy?.card?.text || "", /开多/);
+  const settled = mapOperateCopyTradeCard({
+    tweet_id: "close1",
+    source_mode: "binance_copy_trading",
+    author: "熬鹰",
+    user_handle: "copy-507",
+    list_id: "binance:copy:507",
+    created_at: "2026-11-28T15:02:49+08:00",
+    signal: {
+      coins: ["KAVAUSDT"],
+      direction: "long",
+      raw_action: "平多",
+      summary: "回合摘要",
+      copy_settlement: {
+        status: "settled",
+        role: "round",
+        symbol: "KAVAUSDT",
+        pnl_pct: 3.91,
+        close_content_id: "close1",
+      },
+      copy_round_legs: { open_entry_px: 0.0277, close_exit_px: 0.0288 },
+    },
+  });
+  assert.ok(settled);
+  assert.match(settled.card.text, /回合结算/);
+  assert.equal(settled.card.yield_pct, 3.91);
+  assert.equal(settled.meta.event, "copy_settled");
+  assert.equal(
+    mapOperateCopyTradeCard({
+      source_mode: "binance_copy_trading",
+      tweet_id: "open1",
+      signal: { copy_settlement: { status: "settled", role: "open" } },
+    }),
+    null,
+  );
 });
 
 test("pipeline English card and failed trade map to feed items", () => {
@@ -319,6 +390,33 @@ test("file loader reads jsonl and pending, and hides secrets", () => {
   assert.equal(sources.has("kolvip_fxgold"), true);
   assert.equal(JSON.stringify(items).includes("should-not-appear"), false);
   assert.equal(JSON.stringify(items).includes("apiKey"), false);
+});
+
+test("enrichCdpItemsFromRunStart copies signal meta from run_start", () => {
+  const job = "j-test-abc";
+  const start = mapPublishLogRow({
+    event: "run_start",
+    ts: "2026-11-29T13:55:09+08:00",
+    job_id: job,
+    channel: "熬鹰",
+    symbol: "KAVAUSDT",
+    direction: "做多",
+    cardId: "3236",
+    cardOpenedAt: "2026-11-28T06:40:31.000Z",
+    platforms: ["gate", "okx"],
+  });
+  const end = mapPublishLogRow({
+    event: "run_end",
+    ts: "2026-11-29T13:57:36+08:00",
+    job_id: job,
+    success_count: 3,
+    total: 4,
+  });
+  assert.ok(start && end);
+  const [fixed] = enrichCdpItemsFromRunStart([start, end]);
+  assert.equal(fixed.meta.symbol, "KAVAUSDT");
+  assert.equal(fixed.meta.channel, "熬鹰");
+  assert.equal(fixed.card.cardId, "3236");
 });
 
 test("HTTP and WS follow the pangmao priority protocol", async () => {

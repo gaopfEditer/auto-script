@@ -15,17 +15,53 @@ import {
   titlesWithBadges,
 } from "./community-titles.js";
 import { allowedAvatarUrls, COMMUNITY_AVATAR_PACKS } from "./community-avatar-packs.js";
+import { isMembershipActive } from "./community-membership.js";
 import {
   handleFromEmail,
   hashPassword,
-  isGoogleMail,
+  isTrustedMailboxForEmailAuth,
   isValidEmail,
   normalizeEmail,
   verifyGoogleIdToken,
   verifyPassword,
 } from "./community-auth.js";
+import {
+  handleFromTelegram,
+  parseTelegramLoginProfile,
+  verifyTelegramLoginPayload,
+} from "./community-auth-telegram.js";
 import { config } from "./config.js";
 import { extractFirstHttpUrl, fetchLinkPreview } from "./community-link-preview.js";
+
+/** @type {{ username: string, at: number }} */
+let telegramLoginBotCache = { username: "", at: 0 };
+
+async function resolveTelegramLoginBotUsername() {
+  const configured = config.communityTelegramLoginBot;
+  if (configured) return configured;
+  if (!config.telegramBotToken) return "";
+  if (telegramLoginBotCache.username && Date.now() - telegramLoginBotCache.at < 3_600_000) {
+    return telegramLoginBotCache.username;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${encodeURIComponent(config.telegramBotToken)}/getMe`,
+      { signal: controller.signal },
+    );
+    const data = /** @type {{ ok?: boolean, result?: { username?: string } }} */ (await res.json().catch(() => ({})));
+    const username = data.ok ? String(data.result?.username || "").trim() : "";
+    if (username) {
+      telegramLoginBotCache = { username, at: Date.now() };
+    }
+    return username;
+  } catch {
+    return telegramLoginBotCache.username || "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** @param {Date | string} d */
 function toDayKey(d = new Date()) {
@@ -87,11 +123,16 @@ function memberPublic(row, opts = {}) {
       nextMinLevel: progress.next?.minLevel ?? null,
     },
     createdAt: row.created_at,
+    membershipPlan: row.membership_plan || null,
+    membershipExpiresAt: row.membership_expires_at || null,
+    membershipActive: isMembershipActive(row),
   };
   if (opts.self) {
     out.email = row.email || "";
     out.authProvider = row.auth_provider || "local";
     out.hasPassword = Boolean(row.password_hash);
+    out.telegramUserId = row.telegram_user_id || null;
+    out.telegramUsername = row.telegram_username || null;
   }
   return out;
 }
@@ -154,11 +195,33 @@ export function createCommunityService(store, log, broadcast) {
     return `u${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`.slice(0, 24);
   }
 
-  function authConfig() {
+  async function authConfig() {
+    const googleEnabled = Boolean(config.communityGoogleClientId);
+    const telegramBotUsername =
+      config.communityTelegramLoginEnabled && config.telegramBotToken
+        ? await resolveTelegramLoginBotUsername()
+        : "";
+    const telegramEnabled = Boolean(telegramBotUsername);
+    const registerMethods = ["email"];
+    const loginMethods = ["email"];
+    if (googleEnabled) {
+      registerMethods.push("google");
+      loginMethods.push("google");
+    }
+    if (telegramEnabled) {
+      registerMethods.push("telegram");
+      loginMethods.push("telegram");
+    }
     return {
       googleClientId: config.communityGoogleClientId || "",
-      googleEnabled: Boolean(config.communityGoogleClientId),
+      googleEnabled,
+      telegramEnabled,
+      telegramBotUsername,
       emailAuth: true,
+      emailRegister: true,
+      emailLogin: true,
+      registerMethods,
+      loginMethods,
       requireGoogleMail: config.communityEmailRequireGoogleMail,
     };
   }
@@ -175,8 +238,10 @@ export function createCommunityService(store, log, broadcast) {
       err.code = "BAD_REQUEST";
       throw err;
     }
-    if (config.communityEmailRequireGoogleMail && !isGoogleMail(email)) {
-      const err = new Error("仅支持 Google 邮箱（@gmail.com）注册，或使用「Google 登录」");
+    if (config.communityEmailRequireGoogleMail && !isTrustedMailboxForEmailAuth(email)) {
+      const err = new Error(
+        "仅支持 Gmail、QQ 邮箱（@qq.com / @foxmail.com）注册，或使用「Google 登录」",
+      );
       err.code = "BAD_REQUEST";
       throw err;
     }
@@ -289,6 +354,75 @@ export function createCommunityService(store, log, broadcast) {
       tipBalance: WELCOME_TIP_BALANCE,
     });
     log.info(`社区 Google 注册 #${row.id} @${handle} ${profile.email}`);
+    return {
+      member: memberPublic(row, { self: true }),
+      token,
+      welcomeTipBalance: WELCOME_TIP_BALANCE,
+      created: true,
+    };
+  }
+
+  /**
+   * Telegram Login Widget 登录 / 自动注册。
+   * @param {Record<string, unknown>} body Widget 回调字段
+   */
+  async function loginWithTelegram(body) {
+    await ensureReady();
+    if (!config.communityTelegramLoginEnabled || !config.telegramBotToken) {
+      const err = new Error("未配置 Telegram 登录（TELEGRAM_BOT_TOKEN）");
+      err.code = "BAD_REQUEST";
+      throw err;
+    }
+    if (!verifyTelegramLoginPayload(body, config.telegramBotToken)) {
+      const err = new Error("Telegram 登录凭证无效或已过期，请重试");
+      err.code = "UNAUTHORIZED";
+      throw err;
+    }
+    const profile = parseTelegramLoginProfile(body);
+    if (!profile) {
+      const err = new Error("Telegram 资料不完整");
+      err.code = "BAD_REQUEST";
+      throw err;
+    }
+
+    let row = await store.communityGetMemberByTelegramUserId(profile.id);
+    const displayName =
+      [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim().slice(0, 32) ||
+      profile.username ||
+      `TG${profile.id.slice(-6)}`;
+
+    const token = newToken();
+    if (row) {
+      /** @type {Record<string, unknown>} */
+      const patch = {
+        token,
+        telegramUserId: profile.id,
+        telegramUsername: profile.username || row.telegram_username || "",
+      };
+      if (profile.username) patch.displayName = displayName;
+      if (profile.photoUrl) patch.avatarUrl = profile.photoUrl;
+      const ap = String(row.auth_provider || "local");
+      if (ap === "local" || ap === "google" || ap === "guest") patch.authProvider = "both";
+      else if (ap !== "telegram" && ap !== "both") patch.authProvider = "telegram";
+      const next = await store.communityUpdateMember(row.id, patch);
+      log.info(`社区 Telegram 登录 #${row.id} @${row.handle} tg:${profile.id}`);
+      return { member: memberPublic(next, { self: true }), token, created: false };
+    }
+
+    const handle = await allocHandle(handleFromTelegram(profile.id, profile.username));
+    row = await store.communityInsertMember({
+      token,
+      handle,
+      displayName,
+      avatarUrl: profile.photoUrl || "",
+      bio: profile.username ? `@${profile.username}` : "",
+      telegramUserId: profile.id,
+      telegramUsername: profile.username || "",
+      authProvider: "telegram",
+      points: 0,
+      tipBalance: WELCOME_TIP_BALANCE,
+    });
+    log.info(`社区 Telegram 注册 #${row.id} @${handle} tg:${profile.id}`);
     return {
       member: memberPublic(row, { self: true }),
       token,
@@ -795,6 +929,7 @@ export function createCommunityService(store, log, broadcast) {
     registerWithEmail,
     loginWithEmail,
     loginWithGoogle,
+    loginWithTelegram,
     authConfig,
     me,
     updateProfile,

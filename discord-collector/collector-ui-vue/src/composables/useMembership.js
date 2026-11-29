@@ -1,4 +1,5 @@
 import { computed, ref } from "vue";
+import { useCommunitySession } from "./useCommunitySession.js";
 
 /** 本地会员体验：默认会员（全部可见），切换结果写在 localStorage，不发到外部。 */
 export const MEMBER_STATE_KEY = "discord-collector.membership.v1";
@@ -135,10 +136,19 @@ export function formatMessageTime(ts) {
 
 export function useMembership() {
   hydrate();
+  const community = useCommunitySession();
+  void community.ensureSession();
 
   const selectedPlan = computed(
     () => MEMBER_PLANS.find((p) => p.id === planId.value) || MEMBER_PLANS[1],
   );
+
+  /** 本地「会员」预览开关 或 账号 VIP 有效期内 */
+  const canViewMemberContent = computed(
+    () => isMember.value || Boolean(community.me.value?.membershipActive),
+  );
+
+  const accountVipActive = computed(() => Boolean(community.me.value?.membershipActive));
   const unreadForMember = computed(() =>
     messages.value.filter((m) => m.role === "user").length,
   );
@@ -219,8 +229,17 @@ export function useMembership() {
     return addMessage("agent", text);
   }
 
+  async function onCommunityLoggedIn() {
+    await community.refreshMe();
+  }
+
   return {
     isMember,
+    canViewMemberContent,
+    accountVipActive,
+    communityMe: community.me,
+    onCommunityLoggedIn,
+    communityLogout: () => community.logout(),
     planId,
     selectedPlan,
     messages,

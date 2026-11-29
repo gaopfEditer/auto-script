@@ -485,7 +485,13 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
       const platforms = Array.isArray(body.platforms)
         ? body.platforms.map((x) => String(x ?? "").trim()).filter(Boolean)
         : undefined;
-      const result = await postTodayPnlToOperatePublish({ title, text, platforms });
+      const result = await postTodayPnlToOperatePublish({
+        title,
+        text,
+        platforms,
+        rows,
+        dayLabel: body.dayLabel,
+      });
       if (!result.ok) {
         res.status(result.error?.includes("TRADE_SIGNAL") ? 503 : 502).json({ ok: false, ...result });
         return;

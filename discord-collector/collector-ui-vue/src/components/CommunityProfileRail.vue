@@ -5,6 +5,7 @@ import {
   fetchCommunityAuthConfig,
   loginCommunityWithEmail,
   loginCommunityWithGoogle,
+  loginCommunityWithTelegram,
   logoutCommunity,
   patchCommunityMe,
   postCheckin,
@@ -12,6 +13,7 @@ import {
   SHOW_COMMUNITY_TIPS,
   updateMyAvatar,
 } from "../lib/communityApi.js";
+import { mountTelegramLoginWidget } from "../lib/telegramLoginWidget.js";
 import CommunityLevelBadges from "./CommunityLevelBadges.vue";
 import CommunityHoverCard from "./CommunityHoverCard.vue";
 
@@ -32,9 +34,16 @@ const authError = ref("");
 const email = ref("");
 const password = ref("");
 const displayName = ref("");
-const authCfg = ref({ googleEnabled: false, googleClientId: "", requireGoogleMail: false });
+const authCfg = ref({
+  googleEnabled: false,
+  googleClientId: "",
+  telegramEnabled: false,
+  telegramBotUsername: "",
+  requireGoogleMail: false,
+});
 
 const googleBtnEl = ref(null);
+const telegramBtnEl = ref(null);
 let googleScriptLoaded = false;
 
 const editing = ref(false);
@@ -72,11 +81,19 @@ watch(
 );
 
 watch(
-  () => [authCfg.value.googleEnabled, authCfg.value.googleClientId, props.me, authMode.value],
+  () => [
+    authCfg.value.googleEnabled,
+    authCfg.value.googleClientId,
+    authCfg.value.telegramEnabled,
+    authCfg.value.telegramBotUsername,
+    props.me,
+    authMode.value,
+  ],
   async () => {
-    if (!props.me && authCfg.value.googleEnabled) {
+    if (!props.me) {
       await nextTick();
-      void renderGoogleButton();
+      if (authCfg.value.googleEnabled) void renderGoogleButton();
+      if (authCfg.value.telegramEnabled) renderTelegramButton();
     }
   },
 );
@@ -96,7 +113,13 @@ async function loadAuthConfig() {
   try {
     authCfg.value = await fetchCommunityAuthConfig();
   } catch {
-    authCfg.value = { googleEnabled: false, googleClientId: "", requireGoogleMail: false };
+    authCfg.value = {
+      googleEnabled: false,
+      googleClientId: "",
+      telegramEnabled: false,
+      telegramBotUsername: "",
+      requireGoogleMail: false,
+    };
   }
 }
 
@@ -142,6 +165,28 @@ async function onGoogleCredential(resp) {
   } finally {
     authBusy.value = false;
   }
+}
+
+async function onTelegramAuth(user) {
+  authBusy.value = true;
+  authError.value = "";
+  try {
+    const data = await loginCommunityWithTelegram(user);
+    emit("update:me", data.member);
+    emit("refresh");
+    editing.value = true;
+    showAvatars.value = !data.member?.avatarUrl;
+    await ensurePacks();
+  } catch (e) {
+    authError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    authBusy.value = false;
+  }
+}
+
+function renderTelegramButton() {
+  if (!authCfg.value.telegramEnabled || !telegramBtnEl.value || props.me) return;
+  mountTelegramLoginWidget(telegramBtnEl.value, authCfg.value.telegramBotUsername, onTelegramAuth);
 }
 
 async function renderGoogleButton() {
@@ -267,13 +312,17 @@ function onLogout() {
   editing.value = false;
   nextTick(() => {
     void renderGoogleButton();
+    renderTelegramButton();
   });
 }
 
 onMounted(async () => {
   await loadAuthConfig();
   if (props.me) void ensurePacks();
-  else void renderGoogleButton();
+  else {
+    void renderGoogleButton();
+    renderTelegramButton();
+  }
 });
 
 onUnmounted(() => {
@@ -289,8 +338,9 @@ onUnmounted(() => {
       <h3>{{ authMode === "login" ? "登录社区" : "注册账号" }}</h3>
       <p class="muted">
         账号信息保存在后台。支持邮箱密码
-        <template v-if="authCfg.requireGoogleMail">（仅 Gmail）</template>
-        <template v-if="authCfg.googleEnabled">与 Google 一键登录</template>。
+        <template v-if="authCfg.requireGoogleMail">（Gmail / QQ 邮箱）</template>
+        <template v-if="authCfg.telegramEnabled">、Telegram 一键</template>
+        <template v-if="authCfg.googleEnabled">、Google 一键</template>。
         <template v-if="showTips">注册赠 {{ welcomeTip }} 打赏币。</template>
       </p>
 
@@ -301,10 +351,13 @@ onUnmounted(() => {
         </button>
       </div>
 
+      <div v-if="authCfg.telegramEnabled" class="tg-wrap">
+        <div ref="telegramBtnEl" class="tg-btn" />
+      </div>
       <div v-if="authCfg.googleEnabled" class="google-wrap">
         <div ref="googleBtnEl" class="google-btn" />
-        <p class="or">或使用邮箱</p>
       </div>
+      <p v-if="authCfg.telegramEnabled || authCfg.googleEnabled" class="or">或使用邮箱</p>
       <p v-else class="muted tiny">未配置 Google Client ID 时仅可用邮箱注册登录。</p>
 
       <label v-if="authMode === 'register'" class="field">
@@ -317,7 +370,9 @@ onUnmounted(() => {
           v-model="email"
           type="email"
           maxlength="255"
-          :placeholder="authCfg.requireGoogleMail ? 'you@gmail.com' : 'you@example.com'"
+          :placeholder="
+            authCfg.requireGoogleMail ? '123456789@qq.com 或 you@gmail.com' : 'you@qq.com'
+          "
           autocomplete="username"
           @keyup.enter="onAuthSubmit"
         />
@@ -543,6 +598,14 @@ onUnmounted(() => {
 .auth-tabs button.on {
   background: #5865f2;
   color: #fff;
+}
+.tg-wrap {
+  margin-bottom: 0.45rem;
+  display: flex;
+  justify-content: center;
+}
+.tg-btn {
+  min-height: 42px;
 }
 .google-wrap {
   margin-bottom: 0.55rem;

@@ -3,8 +3,29 @@ import {
   fetchKolvipSigBlogger,
   fetchKolvipSigMeta,
   fetchKolvipSigRank,
+  sigSourcesParam,
   syncKolvipSigLocal,
 } from "../lib/kolvipSigApi.js";
+
+const LS_SOURCES = "kolvip.sig.sources.v1";
+
+/** @returns {{ kolvip: boolean, copy: boolean, telegram: boolean }} */
+function loadSourceFlags() {
+  try {
+    const raw = localStorage.getItem(LS_SOURCES);
+    if (raw) {
+      const j = JSON.parse(raw);
+      return {
+        kolvip: j.kolvip !== false,
+        copy: j.copy !== false,
+        telegram: j.telegram !== false,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { kolvip: true, copy: true, telegram: true };
+}
 
 /** 去掉 Show 侧栏「名称（91.7%）」后缀，用于对上 kolvip 博主名 */
 export function normalizeBloggerLabel(name) {
@@ -41,8 +62,23 @@ export function useKolvipSig() {
   /** @type {import('vue').Ref<Record<string, unknown>|null>} */
   const blogger = ref(null);
   const selectedName = ref("");
+  const selectedSigSource = ref("");
+  const sourceFlags = ref(loadSourceFlags());
 
   const rangeLabels = { 7: "近 7 天", 30: "近 30 天", all: "全部" };
+  const sourceLabels = { kolvip: "巨鲸", copy: "实时带单", telegram: "Telegram" };
+
+  function persistSourceFlags() {
+    try {
+      localStorage.setItem(LS_SOURCES, JSON.stringify(sourceFlags.value));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function sourcesQuery() {
+    return sigSourcesParam(sourceFlags.value);
+  }
 
   const rankedList = computed(() => {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
@@ -62,16 +98,20 @@ export function useKolvipSig() {
     loading.value = true;
     error.value = "";
     try {
-      const j = await fetchKolvipSigRank(range.value);
+      const j = await fetchKolvipSigRank(range.value, sourcesQuery());
       if (!j?.ok) throw new Error(j?.error || "加载失败");
       rank.value = j;
       const list = Array.isArray(j.list) ? j.list : [];
       const ranked = list.filter((x) => x.ranked);
       const resolved = resolveBloggerName(selectedName.value, list);
+      const pick = ranked[0] || list[0] || {};
       if (!resolved || !list.some((x) => x.name === resolved)) {
-        selectedName.value = (ranked[0] || list[0] || {}).name || "";
+        selectedName.value = pick.name || "";
+        selectedSigSource.value = String(pick.sigSource || "");
       } else {
         selectedName.value = resolved;
+        const hit = list.find((x) => x.name === resolved);
+        selectedSigSource.value = String(hit?.sigSource || "");
       }
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
@@ -87,7 +127,12 @@ export function useKolvipSig() {
       return;
     }
     try {
-      const j = await fetchKolvipSigBlogger(selectedName.value, range.value);
+      const j = await fetchKolvipSigBlogger(
+        selectedName.value,
+        range.value,
+        sourcesQuery(),
+        selectedSigSource.value,
+      );
       if (!j?.ok) throw new Error(j?.error || "加载博主失败");
       blogger.value = j;
     } catch {
@@ -107,7 +152,7 @@ export function useKolvipSig() {
     syncing.value = true;
     error.value = "";
     try {
-      const j = await syncKolvipSigLocal();
+      const j = await syncKolvipSigLocal({ sources: { ...sourceFlags.value } });
       if (j?.ok === false) throw new Error(j.error || "同步失败");
       await loadMeta();
       await loadRank();
@@ -120,10 +165,50 @@ export function useKolvipSig() {
   }
 
   /** @param {string} name */
-  function pickBlogger(name) {
+  /**
+   * @param {string} name
+   * @param {string} [sigSource]
+   */
+  function pickBlogger(name, sigSource = "") {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
     const resolved = resolveBloggerName(name, list);
-    if (resolved) selectedName.value = resolved;
+    if (resolved) {
+      selectedName.value = resolved;
+      const hit = list.find((x) => x.name === resolved);
+      selectedSigSource.value = sigSource || String(hit?.sigSource || "");
+    }
+  }
+
+  async function toggleSource(key) {
+    const nextOn = !sourceFlags.value[key];
+    sourceFlags.value = { ...sourceFlags.value, [key]: nextOn };
+    if (!sourceFlags.value.kolvip && !sourceFlags.value.copy && !sourceFlags.value.telegram) {
+      sourceFlags.value = { ...sourceFlags.value, [key]: true };
+    }
+    persistSourceFlags();
+    await loadRank();
+    if (nextOn && key === "telegram") {
+      try {
+        await syncKolvipSigLocal({ sources: { kolvip: false, copy: false, telegram: true } });
+        await loadMeta();
+        await loadRank();
+        await loadBlogger();
+      } catch {
+        /* GET 侧会自动现算；同步失败时保留已加载结果 */
+      }
+    }
+  }
+
+  /** 榜单行收益：Telegram 为累计 %，巨鲸/带单为 R */
+  function fmtRankYield(row) {
+    if (row?.sigSource === "telegram" || row?.sourceTag === "Telegram") {
+      const pl = String(row?.pl ?? "").trim();
+      if (pl && pl !== "–") return pl.startsWith("+") || pl.startsWith("-") ? pl : pl;
+      const r = Number(row?.r);
+      if (Number.isFinite(r)) return `${r > 0 ? "+" : ""}${Math.round(r * 10) / 10}%`;
+      return "–";
+    }
+    return fmtR(row?.r);
   }
 
   function fmtR(r) {
@@ -132,8 +217,74 @@ export function useKolvipSig() {
     return `${n > 0 ? "+" : ""}${Math.round(n * 100) / 100}R`;
   }
 
+  /** 巨鲸用 R；币安带单无 R 时回落盈亏% */
+  function fmtRowYield(row) {
+    const r = Number(row?.r);
+    if (Number.isFinite(r)) return fmtR(r);
+    const p = Number(row?.pnl_pct);
+    if (Number.isFinite(p)) return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+    return "–";
+  }
+
+  /** @param {number|string|null|undefined} r */
+  function rowYieldUp(row) {
+    const r = Number(row?.r);
+    if (Number.isFinite(r)) return r > 0;
+    const p = Number(row?.pnl_pct);
+    if (Number.isFinite(p)) return p > 0.01;
+    return false;
+  }
+
+  function rowYieldDn(row) {
+    const r = Number(row?.r);
+    if (Number.isFinite(r)) return r < 0;
+    const p = Number(row?.pnl_pct);
+    if (Number.isFinite(p)) return p < -0.01;
+    return false;
+  }
+
   function sideLabel(s) {
+    const raw = String(s ?? "").toLowerCase();
+    if (raw === "long" || raw === "1" || raw === "buy") return "多";
+    if (raw === "short" || raw === "-1" || raw === "sell") return "空";
     return Number(s) > 0 ? "多" : "空";
+  }
+
+  /** @param {{ coin?: string, symbol?: string }} row */
+  function rowCoin(row) {
+    const raw = String(row?.coin ?? row?.symbol ?? "").trim();
+    if (!raw) return "–";
+    const short = raw.replace(/USDT.*$/i, "").replace(/永续.*$/u, "").trim();
+    return short || raw;
+  }
+
+  /** @param {{ side?: unknown }} row */
+  function rowSideUp(row) {
+    const s = row?.side;
+    const raw = String(s ?? "").toLowerCase();
+    if (raw === "long" || raw === "1" || raw === "buy") return true;
+    if (raw === "short" || raw === "-1" || raw === "sell") return false;
+    return Number(s) > 0;
+  }
+
+  /** @param {{ entry_time?: number, call_time?: number, at?: string }} row */
+  function fmtOpenTime(row) {
+    const openLabel = String(row?.open_time ?? "").trim();
+    if (openLabel && !/^\d{10,}$/.test(openLabel)) return openLabel;
+    const raw = row?.entry_time ?? row?.entryTime ?? row?.at ?? row?.call_time ?? openLabel;
+    if (raw == null || raw === "") return "–";
+    let ms = Number(raw);
+    if (!Number.isFinite(ms)) {
+      const parsed = Date.parse(String(raw));
+      if (!Number.isFinite(parsed)) return "–";
+      ms = parsed;
+    } else if (ms > 0 && ms < 1e12) {
+      ms *= 1000;
+    }
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return "–";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   watch([range, selectedName], () => {
@@ -155,6 +306,9 @@ export function useKolvipSig() {
     rank,
     blogger,
     selectedName,
+    selectedSigSource,
+    sourceFlags,
+    sourceLabels,
     rangeLabels,
     rankedList,
     moreList,
@@ -166,8 +320,16 @@ export function useKolvipSig() {
     loadMeta,
     onSync,
     pickBlogger,
+    toggleSource,
+    fmtRankYield,
     fmtR,
+    fmtRowYield,
+    rowYieldUp,
+    rowYieldDn,
     sideLabel,
+    rowCoin,
+    rowSideUp,
+    fmtOpenTime,
     init,
   });
 }

@@ -6,6 +6,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  isTelegramGroupChatId,
+  readTelegramChannelProfiles,
+  telegramChatIdsMatch,
+} from "./telegram-channel-profiles.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -74,6 +79,76 @@ export const AUTOSCRIPT_FEED_SOURCES = Object.freeze([
   AUTOSCRIPT_CDP_SOURCE,
 ]);
 
+export const BINANCE_COPY_SOURCE = Object.freeze({ id: "binance_copy_trading", name: "币安带单" });
+
+export const KOLVIP_STRATEGY_CHANNELS = Object.freeze([
+  Object.freeze({
+    key: "dabiaoke",
+    sourceId: "strategy_dabiaoke",
+    name: "大镖客会员策略",
+    patterns: Object.freeze(["大镖客", "大镖客vip"]),
+    channelIds: Object.freeze(["kolvip-scan-1", "1444962339743989843"]),
+    kolvipId: "1",
+  }),
+  Object.freeze({
+    key: "drhash",
+    sourceId: "strategy_drhash",
+    name: "Dr.Hash会员群",
+    patterns: Object.freeze(["Dr.Hash", "Dr Hash", "dr-hash", "Hash会员"]),
+    channelIds: Object.freeze(["1561796495492259901"]),
+    kolvipId: "",
+  }),
+]);
+
+/** @param {string} chatId */
+export function telegramFeedSourceId(chatId) {
+  const id = String(chatId ?? "").trim();
+  if (!id) return "";
+  return `tg_${id.replace(/^-/, "")}`;
+}
+
+export function loadTelegramFeedChannelSources() {
+  const { channels } = readTelegramChannelProfiles();
+  return channels.map((c) => ({
+    sourceId: telegramFeedSourceId(c.chatId),
+    name: c.name || c.chatId,
+    chatId: c.chatId,
+  }));
+}
+
+/** collect:ui Telegram live 行 → priority_card（与 mapCollectUiMessage 同款 meta） */
+export function mapTelegramLiveMessage(msg) {
+  if (!msg || typeof msg !== "object") return null;
+  const chatId = firstText(msg.chatId, msg.chat_id);
+  if (!isTelegramGroupChatId(chatId)) return null;
+  const ch = loadTelegramFeedChannelSources().find((c) => telegramChatIdsMatch(c.chatId, chatId));
+  if (!ch) return null;
+  const messageId = firstText(msg.messageId, msg.message_id, msg.id);
+  const at = isoOf(msg.at, msg.at_iso, msg.receivedAt, msg.received_at_ms);
+  const text = firstText(msg.text, msg.content, msg.body);
+  const channelName = firstText(msg.chatName, msg.chat_name, ch.name);
+  return priorityCard(
+    `tgmsg:${ch.sourceId}:${messageId || msg.id || at}`,
+    ch.sourceId,
+    at,
+    {
+      title: firstText(msg.sender, channelName, "消息"),
+      text: clip(text, 240) || "(无文本)",
+      channel: channelName,
+      messageId,
+    },
+    {
+      kind: "message",
+      via: "message",
+      event: "ingest",
+      messageId,
+      channelId: chatId,
+      telegramChatId: chatId,
+      signalOrigin: "telegram",
+    },
+  );
+}
+
 const SECRET_KEY = /(token|secret|api[_-]?key|cookie|password|authorization|webhook|passphrase)/i;
 const CDP_KEEP = new Set([
   "platform_ok",
@@ -126,16 +201,94 @@ export function matchKolvipAutotradeChannel(row = {}) {
   return null;
 }
 
+/** @param {{ channelId?: unknown, channelName?: unknown, messageId?: unknown }} row */
+export function matchKolvipStrategyChannel(row = {}) {
+  const id = String(row.channelId ?? row.channel_id ?? "").trim();
+  const name = String(row.channelName ?? row.channel_name ?? "").trim();
+  const mid = String(row.messageId ?? row.message_id ?? "").trim();
+  for (const ch of KOLVIP_STRATEGY_CHANNELS) {
+    if (id && ch.channelIds.includes(id)) return ch;
+    if (ch.kolvipId && id === `kolvip-scan-${ch.kolvipId}`) return ch;
+    if (ch.kolvipId && mid && mid.startsWith(`kolvip-${ch.kolvipId}-`)) return ch;
+    if (name && ch.patterns.some((p) => name.includes(p))) return ch;
+  }
+  return null;
+}
+
+/**
+ * @param {{ channelId?: unknown, sourceType?: unknown, sourceRef?: unknown }} card
+ */
+export function matchTelegramFeedChannel(card = {}) {
+  const st = String(card.sourceType ?? "").toLowerCase();
+  const channelId = firstText(card.channelId, card.channel_id, card.sourceRef);
+  if (st !== "telegram" && !isTelegramGroupChatId(channelId)) return null;
+  for (const ch of loadTelegramFeedChannelSources()) {
+    if (telegramChatIdsMatch(ch.chatId, channelId)) return ch;
+  }
+  return null;
+}
+
+/** kolvip / telegram 等卡片来源，供 task-os 与 main 汇总展示 */
+export function inferFeedOrigin(probe = {}) {
+  if (matchTelegramFeedChannel(probe)) return "telegram";
+  const strategyCh = matchKolvipStrategyChannel(probe);
+  const ch = strategyCh ? null : matchKolvipAutotradeChannel(probe);
+  if (strategyCh || ch) return "kolvip";
+  const st = String(probe.sourceType ?? probe.source_type ?? "").toLowerCase();
+  if (st === "telegram") return "telegram";
+  if (st.includes("kolvip")) return "kolvip";
+  const id = firstText(probe.channelId, probe.channel_id);
+  const mid = firstText(probe.messageId, probe.message_id);
+  if (/kolvip/i.test(id) || /^kolvip-\d+-/.test(mid)) return "kolvip";
+  if (isTelegramGroupChatId(id)) return "telegram";
+  const name = firstText(probe.channel, probe.channelName, probe.channel_name);
+  if (
+    name
+    && (matchKolvipStrategyChannel({ channelName: name })
+      || matchKolvipAutotradeChannel({ channelName: name }))
+  ) {
+    return "kolvip";
+  }
+  return "";
+}
+
+function withFeedOrigin(meta, probe) {
+  const signalOrigin = firstText(meta.signalOrigin, inferFeedOrigin(probe));
+  return signalOrigin ? { ...meta, signalOrigin } : meta;
+}
+
+export function priorityFeedTabForSource(sourceId) {
+  const s = String(sourceId || "");
+  if (!s) return "main";
+  if (s === BINANCE_COPY_SOURCE.id || s.startsWith("copy_lead_")) return "copy";
+  if (s.startsWith("tg_")) return "telegram";
+  if (s.startsWith("strategy_")) return "strategy";
+  return "main";
+}
+
 export function isAutoscriptFeedSourceId(id) {
   const s = String(id || "");
   return AUTOSCRIPT_FEED_SOURCES.some((x) => x.id === s)
     || KOLVIP_AUTOTRADE_CHANNELS.some((x) => x.sourceId === s);
 }
 
+export function isExtendedFeedSourceId(id) {
+  if (isAutoscriptFeedSourceId(id)) return true;
+  const tab = priorityFeedTabForSource(id);
+  return tab === "copy" || tab === "telegram" || tab === "strategy";
+}
+
 export function feedSourceList() {
   return [
-    ...AUTOSCRIPT_FEED_SOURCES.map((s) => ({ id: s.id, name: s.name })),
-    ...KOLVIP_AUTOTRADE_CHANNELS.map((s) => ({ id: s.sourceId, name: s.name })),
+    ...AUTOSCRIPT_FEED_SOURCES.map((s) => ({ id: s.id, name: s.name, tab: "main" })),
+    ...KOLVIP_AUTOTRADE_CHANNELS.map((s) => ({ id: s.sourceId, name: s.name, tab: "main" })),
+    ...KOLVIP_STRATEGY_CHANNELS.map((s) => ({ id: s.sourceId, name: s.name, tab: "strategy" })),
+    ...loadTelegramFeedChannelSources().map((s) => ({
+      id: s.sourceId,
+      name: s.name,
+      tab: "telegram",
+    })),
+    { id: BINANCE_COPY_SOURCE.id, name: BINANCE_COPY_SOURCE.name, tab: "copy" },
   ];
 }
 
@@ -264,7 +417,8 @@ export function priorityCard(id, source, createdAt, card, meta) {
 export function mapPipelineAuditRow(row) {
   if (!row || typeof row !== "object") return [];
   const ev = String(row.event || "").trim();
-  const ch = matchKolvipAutotradeChannel(row);
+  const strategyCh = matchKolvipStrategyChannel(row);
+  const ch = strategyCh ? null : matchKolvipAutotradeChannel(row);
   const at = isoOf(row.at);
   const symbol = firstText(row.symbol);
   const direction = firstText(row.direction);
@@ -283,11 +437,36 @@ export function mapPipelineAuditRow(row) {
       channel: channelName,
       cardId,
     };
-    const meta = { kind: "card", via: "card", event: ev, result: row.result, messageId, channelId: row.channelId };
+    const meta = withFeedOrigin(
+      { kind: "card", via: "card", event: ev, result: row.result, messageId, channelId: row.channelId },
+      { ...row, channelName, messageId, channelId: row.channelId },
+    );
     out.push(priorityCard(`card:${cardId || messageId || at}`, AUTOSCRIPT_CARD_SOURCE.id, at, card, meta));
-    if (ch) {
+    if (strategyCh) {
+      out.push(priorityCard(
+        `strategycard:${strategyCh.sourceId}:${cardId || messageId || at}`,
+        strategyCh.sourceId,
+        at,
+        card,
+        { ...meta, kind: "card", channel: strategyCh.name },
+      ));
+    } else if (ch) {
       out.push(priorityCard(`chcard:${ch.sourceId}:${cardId || messageId || at}`, ch.sourceId, at, card, { ...meta, kind: "card" }));
     }
+    return out.filter(Boolean);
+  }
+
+  if ((ev === "ingest" || ev === "tg_push") && strategyCh) {
+    const result = firstText(row.result, row.reason);
+    const text = firstText(row.text, row.content, row.preview)
+      || [ev === "tg_push" ? "已推送" : "消息入库", result, messageId].filter(Boolean).join(" · ");
+    out.push(priorityCard(
+      `msg:${strategyCh.sourceId}:${messageId || at}`,
+      strategyCh.sourceId,
+      at,
+      { title: ev === "tg_push" ? "推送" : "消息", text, channel: strategyCh.name, messageId },
+      { kind: "message", via: "message", event: ev, result, reason: row.reason, messageId, channelId: row.channelId },
+    ));
     return out.filter(Boolean);
   }
 
@@ -319,7 +498,10 @@ export function mapPipelineAuditRow(row) {
       AUTOSCRIPT_ORDER_SOURCE.id,
       at,
       { symbol, direction, title, text, status, exchange, reason, cardId, channel: channelName },
-      { kind: "order", via: "order", event: ev, result: row.result, reason, exchange, cardId },
+      withFeedOrigin(
+        { kind: "order", via: "order", event: ev, result: row.result, reason, exchange, cardId },
+        { ...row, channelName, messageId, channelId: row.channelId },
+      ),
     ));
     return out.filter(Boolean);
   }
@@ -344,12 +526,24 @@ export function mapTradeAuditRow(row) {
   const margin = row.orderSizeUsdt != null ? `${row.orderSizeUsdt}U` : "";
   const title = `${exchange.toUpperCase()} ${status}`;
   const text = [dry, margin, reason, cardId && `#${cardId}`].filter(Boolean).join(" · ");
+  const channelName = firstText(row.channelName, row.channel);
   return priorityCard(
     autoscriptOrderItemId(row, { exchange, cardId, fallback: at || firstText(row.event) }),
     AUTOSCRIPT_ORDER_SOURCE.id,
     at,
-    { symbol, direction, title, text, status, exchange, reason, cardId, channel: firstText(row.channelName) },
-    { kind: "order", via: "order", event: firstText(row.event, "order_persist"), result: status, reason, exchange, dryRun: row.dryRun === true },
+    { symbol, direction, title, text, status, exchange, reason, cardId, channel: channelName },
+    withFeedOrigin(
+      {
+        kind: "order",
+        via: "order",
+        event: firstText(row.event, "order_persist"),
+        result: status,
+        reason,
+        exchange,
+        dryRun: row.dryRun === true,
+      },
+      { ...row, channelName },
+    ),
   );
 }
 
@@ -427,7 +621,15 @@ export function mapPublishLogRow(row) {
   if (direction) card.direction = direction;
   if (cardOpenedAt) card.cardOpenedAt = cardOpenedAt;
   if (cardId) card.cardId = cardId;
-  const meta = { kind: "cdp", via: "cdp", event: ev, result, platform, jobId: job };
+  const meta = withFeedOrigin(
+    { kind: "cdp", via: "cdp", event: ev, result, platform, jobId: job },
+    {
+      channelName: channel,
+      channelId: firstText(row.channelId, sig.channelId),
+      messageId: firstText(row.messageId, sig.messageId),
+      sourceType: firstText(row.signalOrigin, row.sourceType, sig.sourceType, sig.origin),
+    },
+  );
   if (channel) meta.channel = channel;
   if (symbol) meta.symbol = symbol;
   if (direction) meta.direction = direction;
@@ -455,11 +657,14 @@ export function mapCollectUiCard(card) {
   if (!cardId) return [];
   const symbol = firstText(parsed.symbol, parsed.asset, card.symbol);
   const direction = firstText(parsed.direction, card.direction);
-  const ch = matchKolvipAutotradeChannel({
+  const row = {
     channelId: card.channelId,
     channelName: card.channelName,
     messageId: card.messageId,
-  });
+  };
+  const strategyCh = matchKolvipStrategyChannel(row);
+  const ch = strategyCh ? null : matchKolvipAutotradeChannel(row);
+  const tg = matchTelegramFeedChannel(card);
   const at = isoOf(card.createdAt, card.created_at, card.telegramSentAt, card.updatedAt);
   const entry = firstText(parsed.entry, card.entry);
   const title = firstText(parsed.title, cardId && `卡片 #${cardId}`);
@@ -471,37 +676,163 @@ export function mapCollectUiCard(card) {
     text: clip(text, 200),
     entry,
     cardId,
-    channel: firstText(card.channelName, ch?.name),
+    channel: firstText(card.channelName, strategyCh?.name, ch?.name, tg?.name),
   };
-  const meta = { kind: "card", via: "card", event: "card_create", messageId: card.messageId, channelId: card.channelId, status: card.status };
+  const originProbe = {
+    ...card,
+    channelName: payload.channel,
+    messageId: card.messageId,
+    channelId: card.channelId,
+  };
+  const meta = withFeedOrigin(
+    {
+      kind: "card",
+      via: "card",
+      event: "card_create",
+      messageId: card.messageId,
+      channelId: card.channelId,
+      status: card.status,
+    },
+    originProbe,
+  );
   const out = [
     priorityCard(`card:${cardId}`, AUTOSCRIPT_CARD_SOURCE.id, at, payload, meta),
   ];
-  if (ch) {
+  if (tg) {
+    out.push(priorityCard(
+      `tgcard:${tg.sourceId}:${cardId}`,
+      tg.sourceId,
+      at,
+      payload,
+      { ...meta, telegramChatId: tg.chatId, signalOrigin: "telegram" },
+    ));
+  }
+  if (strategyCh) {
+    out.push(priorityCard(`strategycard:${strategyCh.sourceId}:${cardId}`, strategyCh.sourceId, at, payload, meta));
+  } else if (ch) {
     out.push(priorityCard(`chcard:${ch.sourceId}:${cardId}`, ch.sourceId, at, payload, meta));
   }
   return out.filter(Boolean);
 }
 
+function copyDirectionLabel(sig) {
+  const raw = firstText(sig?.direction, sig?.side, sig?.raw_action);
+  const s = String(raw || "").toLowerCase();
+  if (s === "long" || /多/.test(String(raw))) return "做多";
+  if (s === "short" || /空/.test(String(raw))) return "做空";
+  return raw;
+}
+
+/** @param {Record<string, unknown>} card operate /api/signals/cards 行 */
+export function mapOperateCopyTradeCard(card) {
+  if (!card || typeof card !== "object") return null;
+  const modes = Array.isArray(card.source_modes) ? card.source_modes : [];
+  const mode = String(card.source_mode || "").trim();
+  const isCopy = mode === "binance_copy_trading" || modes.includes("binance_copy_trading");
+  if (!isCopy) return null;
+  const listId = String(card.list_id || "");
+  const leadId = firstText(
+    listId.split(":").pop(),
+    String(card.user_handle || "").replace(/^copy-/, ""),
+  );
+  const name = firstText(card.author, card.channel?.channelName, leadId, BINANCE_COPY_SOURCE.name);
+  const sourceId = leadId ? `copy_lead_${leadId}` : BINANCE_COPY_SOURCE.id;
+  const tweetId = firstText(card.tweet_id, card.id);
+  const at = isoOf(card.created_at, card._created_at_ts, card.parsed_at);
+  const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
+  const settlement = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+  const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+  if (settlement.status === "settled" && settlement.role === "open") return null;
+  const rawAction = firstText(sig.raw_action, String(card.raw_text || "").split(/\s/)[0]);
+  const coins = Array.isArray(sig.coins) ? sig.coins.map((c) => String(c).trim()).filter(Boolean) : [];
+  const symbol = firstText(
+    legs.symbol,
+    settlement.symbol,
+    sig.symbol_pair,
+    coins[0],
+    sig.symbol,
+    sig.pair,
+  );
+  const direction = copyDirectionLabel(sig);
+  const entry = firstText(sig.entry, Array.isArray(sig.entries) ? sig.entries[0] : "");
+  let baseText = firstText(sig.summary, card.text, card.display_blurb, card.raw_text) || "带单操作";
+  const isCloseAction = /平/.test(rawAction);
+  const isRound = settlement.role === "round" || (settlement.status === "settled" && legs.open_time);
+  const isSettled = settlement.status === "settled" || settlement.pnl_pct != null || legs.pnl_pct != null;
+  const isOpenPending = settlement.status === "open";
+  let yieldPct = null;
+  const pnlRaw = settlement.pnl_pct != null ? settlement.pnl_pct : legs.pnl_pct;
+  if (pnlRaw != null && pnlRaw !== "" && Number.isFinite(Number(pnlRaw))) {
+    yieldPct = Number(pnlRaw);
+  }
+  let headline = "";
+  if (isSettled && yieldPct != null) {
+    const pnlStr = `${yieldPct >= 0 ? "+" : ""}${yieldPct.toFixed(2)}%`;
+    headline = `【${isRound ? "回合结算" : isCloseAction ? "平仓结算" : "已结算"}】${symbol || "—"} 盈亏 ${pnlStr}`;
+    if (legs.open_entry_px != null && legs.close_exit_px != null) {
+      headline += ` · ${legs.open_entry_px}→${legs.close_exit_px}`;
+    }
+  } else if (isCloseAction) {
+    headline = `【平仓】${symbol || "—"} ${direction || ""}`.trim();
+  } else if (isOpenPending || /开/.test(rawAction)) {
+    headline = `【开仓】${symbol || "—"} ${direction || ""}`.trim();
+  }
+  const text = headline ? `${headline}\n${clip(baseText, 220)}` : clip(baseText, 240);
+  const payload = {
+    symbol,
+    direction,
+    title: name,
+    text,
+    channel: name,
+    cardId: tweetId,
+    entry,
+    yield_pct: yieldPct != null ? yieldPct : undefined,
+  };
+  const event = isSettled ? "copy_settled" : (isCloseAction ? "copy_close" : "copy_open");
+  const meta = {
+    kind: "card",
+    via: "copy_trading",
+    event,
+    leadId,
+    listId: listId || undefined,
+    copySettlement: settlement.status ? settlement : undefined,
+    copyRound: Object.keys(legs).length ? legs : undefined,
+    isClose: isCloseAction || event === "copy_close" || isSettled,
+    yield_pct: yieldPct != null ? yieldPct : undefined,
+  };
+  const roundCloseId = firstText(
+    settlement.close_content_id,
+    legs.close_content_id,
+    isRound || isSettled ? tweetId : "",
+  );
+  const itemId = roundCloseId && isSettled
+    ? `copy:round:${sourceId}:${roundCloseId}`
+    : `copy:${sourceId}:${tweetId || at}`;
+  return priorityCard(itemId, sourceId, at, payload, meta);
+}
+
 export function mapCollectUiMessage(row) {
   if (!row || typeof row !== "object") return null;
-  const ch = matchKolvipAutotradeChannel({
+  const probe = {
     channelId: row.channelId ?? row.channel_id,
     channelName: row.channelName ?? row.channel_name,
     messageId: row.messageId ?? row.message_id,
-  });
-  if (!ch) return null;
+  };
+  const strategyCh = matchKolvipStrategyChannel(probe);
+  const ch = strategyCh ? null : matchKolvipAutotradeChannel(probe);
+  if (!strategyCh && !ch) return null;
+  const target = strategyCh || ch;
   const messageId = firstText(row.messageId, row.message_id, row.id);
   const at = isoOf(row.createdAt, row.created_at, row.createdAtMs, row.created_at_ms, row.at);
   const text = firstText(row.content, row.text, row.body, row.lastMessagePreview);
   return priorityCard(
-    `msg:${ch.sourceId}:${messageId || at}`,
-    ch.sourceId,
+    `msg:${target.sourceId}:${messageId || at}`,
+    target.sourceId,
     at,
     {
       title: firstText(row.authorUsername, row.author, row.sender, "消息"),
       text: clip(text, 240) || "(无文本)",
-      channel: ch.name,
+      channel: target.name,
       messageId,
     },
     { kind: "message", via: "message", event: "ingest", messageId, channelId: row.channelId ?? row.channel_id },
@@ -559,6 +890,42 @@ export function loadRangePendingItems(filePath = defaultRangePendingPath()) {
  *   days?: number,
  * }} [opts]
  */
+/** run_end 缺字段时，用同 job 的 run_start 补全（历史日志兼容）。 */
+export function enrichCdpItemsFromRunStart(items) {
+  const list = Array.isArray(items) ? items : [];
+  /** @type {Map<string, { card?: Record<string, unknown>, meta?: Record<string, unknown> }>} */
+  const starts = new Map();
+  for (const it of list) {
+    if (!it || it.source !== AUTOSCRIPT_CDP_SOURCE.id) continue;
+    const ev = String(it.meta?.event || "");
+    if (ev !== "run_start") continue;
+    const job = String(it.meta?.jobId || "").trim();
+    if (!job) continue;
+    starts.set(job, { card: it.card, meta: it.meta });
+  }
+  if (!starts.size) return list;
+  return list.map((it) => {
+    if (!it || it.source !== AUTOSCRIPT_CDP_SOURCE.id) return it;
+    if (String(it.meta?.event || "") !== "run_end") return it;
+    const job = String(it.meta?.jobId || "").trim();
+    const start = job ? starts.get(job) : null;
+    if (!start) return it;
+    const card = { ...(it.card || {}) };
+    const meta = { ...(it.meta || {}) };
+    let touched = false;
+    for (const key of ["channel", "symbol", "direction", "cardId", "cardOpenedAt", "signalOrigin"]) {
+      const cur = card[key] || meta[key];
+      if (cur) continue;
+      const v = start.card?.[key] || start.meta?.[key];
+      if (!v) continue;
+      card[key] = v;
+      meta[key] = v;
+      touched = true;
+    }
+    return touched ? { ...it, card, meta } : it;
+  });
+}
+
 export function loadFeedItemsFromFiles(opts = {}) {
   const days = Math.max(1, Number(opts.days) || 2);
   const now = opts.now || new Date();
@@ -573,7 +940,21 @@ export function loadFeedItemsFromFiles(opts = {}) {
     items.push(...readJsonlFile(f, mapPublishLogRow));
   }
   items.push(...loadRangePendingItems(opts.pendingPath || defaultRangePendingPath()));
-  return mergePriorityItems(items);
+  return enrichCdpItemsFromRunStart(mergePriorityItems(items));
+}
+
+export function isCopyFeedSourceId(sourceId) {
+  const s = String(sourceId || "");
+  return s === BINANCE_COPY_SOURCE.id || s.startsWith("copy_lead_");
+}
+
+/** 币安带单汇总源包含各 copy_lead_* 条目 */
+export function itemBelongsToFeedSource(item, sourceId) {
+  if (!item || !sourceId) return false;
+  const s = String(item.source || "");
+  const want = String(sourceId);
+  if (want === BINANCE_COPY_SOURCE.id) return isCopyFeedSourceId(s);
+  return s === want;
 }
 
 export function mergePriorityItems(existing, incoming) {
@@ -600,7 +981,7 @@ export function mergePriorityItems(existing, incoming) {
 
 export function itemsForSource(items, sourceId, limit = QUEUE_LIMIT) {
   const rows = (items || [])
-    .filter((it) => it && it.source === sourceId)
+    .filter((it) => itemBelongsToFeedSource(it, sourceId))
     .slice()
     .sort((a, b) => String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1);
   if (rows.length <= limit) return rows;

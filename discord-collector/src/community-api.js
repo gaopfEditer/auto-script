@@ -167,6 +167,15 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
     }
   });
 
+  app.post("/api/community/auth/telegram", async (req, res) => {
+    try {
+      const data = await community.loginWithTelegram(req.body ?? {});
+      res.json({ ok: true, ...data });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
   app.post("/api/community/register", async (req, res) => {
     try {
       const data = await community.register(req.body ?? {});

@@ -29,7 +29,10 @@ import {
   mapPipelineAuditRow,
   mapPublishLogRow,
   mapTradeAuditRow,
+  KOLVIP_STRATEGY_CHANNELS,
   mergePriorityItems,
+  mapOperateCopyTradeCard,
+  mapTelegramLiveMessage,
   orderItemMeaningfullyChanged,
   queuePayload,
   readJsonlFile,
@@ -61,6 +64,11 @@ function feedPort() {
 function collectUiBase() {
   const port = String(process.env.COLLECTOR_UI_PORT ?? "3851").trim() || "3851";
   return `http://127.0.0.1:${port}`;
+}
+
+function operateConsoleBase() {
+  const raw = String(process.env.TRADE_SIGNAL_AI_PUBLISH_URL ?? process.env.OPERATE_CONSOLE_URL ?? "http://127.0.0.1:8787").trim();
+  return raw.replace(/\/$/, "") || "http://127.0.0.1:8787";
 }
 
 function isLoopback(addr) {
@@ -145,6 +153,25 @@ export function createTaskosLiveFeedServer(opts = {}) {
     items = capItems(loadFeedItemsFromFiles(paths), QUEUE_LIMIT);
     for (const it of items) if (it.id) knownIds.add(it.id);
     return items;
+  }
+
+  async function snapshotCopyFromOperate() {
+    if (disableCollect) return;
+    try {
+      const base = operateConsoleBase();
+      const data = await fetchJson(
+        `${base}/api/signals/cards?limit=200&merge=1&source_mode=binance_copy_trading`,
+        15000,
+      );
+      const cards = Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data?.cards)
+          ? data.cards
+          : [];
+      publishNew(cards.map(mapOperateCopyTradeCard).filter(Boolean), { mirror: false });
+    } catch (err) {
+      log.warn?.(`copy trade snapshot: ${err && err.message ? err.message : err}`);
+    }
   }
 
   function publishNew(incoming, { mirror = true } = {}) {
@@ -272,16 +299,35 @@ export function createTaskosLiveFeedServer(opts = {}) {
 
   async function pollCollectUi() {
     const base = opts.collectUiBase || collectUiBase();
+    const sinceMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
     try {
-      const data = await fetchJson(`${base}/api/cards?days=2&limit=200`);
+      const data = await fetchJson(`${base}/api/cards?days=7&limit=400`);
       const cards = Array.isArray(data?.cards) ? data.cards : [];
       const mapped = cards.flatMap((c) => mapCollectUiCard(c));
       publishNew(mapped, { mirror: false });
     } catch { /* collect:ui may be busy */ }
+    try {
+      const data = await fetchJson(
+        `${base}/api/telegram/live/messages?limit=1200&sinceMs=${sinceMs}`,
+        12000,
+      );
+      const messages = Array.isArray(data?.messages) ? data.messages : [];
+      publishNew(messages.map(mapTelegramLiveMessage).filter(Boolean), { mirror: false });
+    } catch { /* telegram live sqlite may be busy */ }
+    try {
+      const base = operateConsoleBase();
+      const data = await fetchJson(
+        `${base}/api/signals/cards?limit=200&merge=1&source_mode=binance_copy_trading`,
+        12000,
+      );
+      const cards = Array.isArray(data?.cards) ? data.cards : Array.isArray(data?.items) ? data.items : [];
+      publishNew(cards.map(mapOperateCopyTradeCard).filter(Boolean), { mirror: false });
+    } catch { /* operate console may be down */ }
     const channels = [
       "kolvip-scan-39", "kolvip-scan-13", "kolvip-scan-33",
       "kolvip-scan-31", "kolvip-scan-37", "kolvip-scan-27",
       "1444967575858581545", "1559133861617602630", "1444967547169669160",
+      ...KOLVIP_STRATEGY_CHANNELS.flatMap((ch) => ch.channelIds),
     ];
     for (const channelId of channels) {
       try {
@@ -317,6 +363,14 @@ export function createTaskosLiveFeedServer(opts = {}) {
         }
         if (msg.kind === "discord_message_batch" && Array.isArray(msg.rows)) {
           publishNew(msg.rows.map(mapCollectUiMessage).filter(Boolean));
+        }
+        if (msg.kind === "telegram_message" && msg.message) {
+          const mapped = mapTelegramLiveMessage(msg.message);
+          if (mapped) publishNew([mapped]);
+        }
+        if (msg.kind === "telegram_live" && msg.message) {
+          const mapped = mapTelegramLiveMessage(msg.message);
+          if (mapped) publishNew([mapped]);
         }
       });
       collectWs.on("close", () => { collectWs = null; scheduleCollectRetry(); });
@@ -399,6 +453,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
     const port = opts.port ?? feedPort();
     return new Promise((resolve, reject) => {
       server.listen(port, host, () => {
+        snapshotCopyFromOperate().catch(() => {});
         timer = setInterval(() => {
           try {
             const dayFiles = todayFiles();

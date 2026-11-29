@@ -271,6 +271,14 @@ export function notifyTradeSignalAiPublish(card, opts = {}) {
     channel: channelName,
     channelName,
     cardOpenedAt,
+    signal: {
+      channel: channelName,
+      channelName,
+      symbol,
+      direction,
+      cardId: card?.id ?? null,
+      cardOpenedAt,
+    },
     async: true,
   };
   if (Array.isArray(config.tradeSignalAiPublishPlatforms) && config.tradeSignalAiPublishPlatforms.length) {

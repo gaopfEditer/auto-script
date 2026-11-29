@@ -18,6 +18,7 @@ import { kolvipScanVirtualChannelIdFrom, isDiscordSnowflakeMessageId, sqlKolvipS
 import { serializeRawJsonColumnForMysql } from "./mysql-json.js";
 import {
   buildSignalCardArchiveRangeSql,
+  isoToMysqlDatetimeShanghai,
   msToMysqlDatetimeShanghai,
 } from "./card-archive-mysql-time.js";
 
@@ -28,9 +29,11 @@ import {
 
 /** @param {string} iso */
 function isoToMysqlDatetime3(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 23).replace("T", " ");
-  return d.toISOString().slice(0, 23).replace("T", " ");
+  const out = isoToMysqlDatetimeShanghai(iso);
+  if (out) return out;
+  const s = String(iso ?? "").trim();
+  if (!s) return s;
+  return s.slice(0, 23).replace("T", " ");
 }
 
 /** @param {unknown} raw */
@@ -288,6 +291,10 @@ export async function openStore(cfg, log) {
     "ADD COLUMN google_sub VARCHAR(64) NULL AFTER email",
     "ADD COLUMN password_hash VARCHAR(255) NULL AFTER google_sub",
     "ADD COLUMN auth_provider VARCHAR(16) NOT NULL DEFAULT 'local' AFTER password_hash",
+    "ADD COLUMN membership_plan VARCHAR(32) NULL AFTER auth_provider",
+    "ADD COLUMN membership_expires_at DATETIME(3) NULL AFTER membership_plan",
+    "ADD COLUMN telegram_user_id VARCHAR(32) NULL AFTER google_sub",
+    "ADD COLUMN telegram_username VARCHAR(64) NULL AFTER telegram_user_id",
   ]) {
     try {
       await pool.query(`ALTER TABLE community_members ${col}`);
@@ -298,6 +305,7 @@ export async function openStore(cfg, log) {
   for (const idx of [
     "ADD UNIQUE KEY uk_community_email (email)",
     "ADD UNIQUE KEY uk_community_google_sub (google_sub)",
+    "ADD UNIQUE KEY uk_community_telegram_user_id (telegram_user_id)",
   ]) {
     try {
       await pool.query(`ALTER TABLE community_members ${idx}`);
@@ -1940,6 +1948,15 @@ export async function openStore(cfg, log) {
     return rows[0] ?? null;
   }
 
+  async function communityGetMemberByTelegramUserId(telegramUserId) {
+    const s = String(telegramUserId || "").trim();
+    if (!s) return null;
+    const [rows] = await pool.query(`SELECT * FROM community_members WHERE telegram_user_id = ? LIMIT 1`, [
+      s,
+    ]);
+    return rows[0] ?? null;
+  }
+
   async function communityGetMemberById(id) {
     const [rows] = await pool.query(`SELECT * FROM community_members WHERE id = ? LIMIT 1`, [id]);
     return rows[0] ?? null;
@@ -1950,10 +1967,10 @@ export async function openStore(cfg, log) {
     const [r] = await pool.execute(
       `INSERT INTO community_members (
         token, handle, display_name, avatar_url, bio,
-        email, google_sub, password_hash, auth_provider,
+        email, google_sub, telegram_user_id, telegram_username, password_hash, auth_provider,
         points, tip_balance,
         checkin_streak, last_checkin_day, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
       [
         p.token,
         p.handle,
@@ -1962,6 +1979,8 @@ export async function openStore(cfg, log) {
         p.bio || "",
         p.email ? String(p.email).toLowerCase().slice(0, 255) : null,
         p.googleSub ? String(p.googleSub).slice(0, 64) : null,
+        p.telegramUserId ? String(p.telegramUserId).slice(0, 32) : null,
+        p.telegramUsername ? String(p.telegramUsername).slice(0, 64) : null,
         p.passwordHash ? String(p.passwordHash).slice(0, 255) : null,
         String(p.authProvider || "local").slice(0, 16),
         Number(p.points) || 0,
@@ -2002,6 +2021,14 @@ export async function openStore(cfg, log) {
       sets.push("google_sub = ?");
       params.push(patch.googleSub ? String(patch.googleSub).slice(0, 64) : null);
     }
+    if (patch.telegramUserId !== undefined) {
+      sets.push("telegram_user_id = ?");
+      params.push(patch.telegramUserId ? String(patch.telegramUserId).slice(0, 32) : null);
+    }
+    if (patch.telegramUsername !== undefined) {
+      sets.push("telegram_username = ?");
+      params.push(patch.telegramUsername ? String(patch.telegramUsername).slice(0, 64) : null);
+    }
     if (patch.passwordHash !== undefined) {
       sets.push("password_hash = ?");
       params.push(patch.passwordHash ? String(patch.passwordHash).slice(0, 255) : null);
@@ -2009,6 +2036,18 @@ export async function openStore(cfg, log) {
     if (patch.authProvider != null) {
       sets.push("auth_provider = ?");
       params.push(String(patch.authProvider).slice(0, 16));
+    }
+    if (patch.membershipPlan !== undefined) {
+      sets.push("membership_plan = ?");
+      params.push(patch.membershipPlan ? String(patch.membershipPlan).slice(0, 32) : null);
+    }
+    if (patch.membershipExpiresAt !== undefined) {
+      sets.push("membership_expires_at = ?");
+      params.push(
+        patch.membershipExpiresAt
+          ? isoToMysqlDatetime3(String(patch.membershipExpiresAt))
+          : null,
+      );
     }
     params.push(id);
     await pool.execute(`UPDATE community_members SET ${sets.join(", ")} WHERE id = ?`, params);
@@ -2656,6 +2695,7 @@ export async function openStore(cfg, log) {
     communityGetMemberByHandle,
     communityGetMemberByEmail,
     communityGetMemberByGoogleSub,
+    communityGetMemberByTelegramUserId,
     communityGetMemberById,
     communityInsertMember,
     communityUpdateMember,
@@ -2800,6 +2840,7 @@ export function createOfflineStore() {
     communityGetMemberByHandle: async () => null,
     communityGetMemberByEmail: async () => null,
     communityGetMemberByGoogleSub: async () => null,
+    communityGetMemberByTelegramUserId: async () => null,
     communityGetMemberById: async () => null,
     communityInsertMember: async () => null,
     communityUpdateMember: async () => null,

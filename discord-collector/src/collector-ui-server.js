@@ -336,7 +336,7 @@ async function main() {
   registerTelegramBackfillRoutes(app);
   registerTwitterCdpRoutes(app, twitterCdp);
   registerKolvipCdpRoutes(app, kolvipCdp, store, kolvipBackfill);
-  registerKolvipSigRoutes(app);
+  registerKolvipSigRoutes(app, store);
   if (config.kolvipSigSyncIntervalMs > 0) {
     startKolvipSigPeriodicSync(config.kolvipSigSyncIntervalMs);
     void import("./kolvip-eval-rank.js").then((m) => m.ensureKolvipEvalRankFromSig());

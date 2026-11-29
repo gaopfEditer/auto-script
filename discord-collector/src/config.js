@@ -640,6 +640,14 @@ export const config = {
   cardSinkReconnectMs: Number(process.env.CARD_SINK_RECONNECT_MS ?? 3_000),
   /** OI Monitor（同仓 oi_mornitor）：健康检查与 UI 嵌入地址 */
   oiWebBaseUrl: (process.env.OI_WEB_BASE_URL ?? "http://127.0.0.1:8765").replace(/\/$/, ""),
+  /**
+   * python-ai-operate Console（信号/币安带单 API，默认 8787；勿与 OI 前端 8765 混用）。
+   */
+  operateConsoleBaseUrl: (
+    process.env.OPERATE_CONSOLE_URL ??
+    process.env.TRADE_SIGNAL_AI_PUBLISH_URL ??
+    "http://127.0.0.1:8787"
+  ).replace(/\/$/, ""),
   /** iframe 优先地址；空则用 oiWebBaseUrl。oi:dev 时可设 http://127.0.0.1:5173 */
   /** 本机 iframe 覆盖（如 oi:dev :5173）；勿用 VITE_*，避免与 Vue dev 端口混淆 */
   oiEmbedUrl: (process.env.OI_EMBED_URL ?? "").replace(/\/$/, ""),
@@ -778,9 +786,18 @@ export const config = {
    * 用于社区「使用 Google 登录」；留空则仅邮箱密码。
    */
   communityGoogleClientId: (process.env.COMMUNITY_GOOGLE_CLIENT_ID ?? "").trim(),
-  /** 邮箱密码注册是否仅允许 Gmail / Googlemail */
+  /** 邮箱密码注册是否仅允许 Gmail / QQ / Foxmail */
   communityEmailRequireGoogleMail: ["1", "true", "yes", "on"].includes(
     String(process.env.COMMUNITY_EMAIL_REQUIRE_GOOGLE_MAIL ?? "0").toLowerCase()
+  ),
+  /**
+   * Telegram Login Widget 所用 Bot 用户名（不含 @）。
+   * 留空则在首次请求 auth/config 时用 TELEGRAM_BOT_TOKEN 调 getMe。
+   */
+  communityTelegramLoginBot: (process.env.COMMUNITY_TELEGRAM_LOGIN_BOT ?? "").trim().replace(/^@/, ""),
+  /** 0 关闭 TG 登录；默认有 Bot Token 即尝试开启 */
+  communityTelegramLoginEnabled: !["0", "false", "no", "off"].includes(
+    String(process.env.COMMUNITY_TELEGRAM_LOGIN ?? "1").toLowerCase(),
   ),
   /** 公共聊天粘贴 URL 时抓取 og/meta 预览 */
   communityLinkPreviewEnabled: !["0", "false", "no", "off"].includes(

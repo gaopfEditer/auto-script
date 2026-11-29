@@ -10,9 +10,9 @@ if (!sig) throw new Error("kolvipSig provide missing");
 
 const { hideKolControlVisible, hideKolName, toggleHideKol, maskKolChannelLabel } = useHideKolName();
 
-/** @param {{ name?: string }} row */
+/** @param {{ name?: string, sigSource?: string }} row */
 function pickRow(row) {
-  if (row?.name) sig.pickBlogger(row.name);
+  if (row?.name) sig.pickBlogger(row.name, row.sigSource || "");
 }
 </script>
 
@@ -30,7 +30,7 @@ function pickRow(row) {
         {{ label }}
       </button>
       <button type="button" class="kv-sig-sync" :disabled="sig.syncing" @click="sig.onSync()">
-        {{ sig.syncing ? "同步中…" : "从巨鲸拉取" }}
+        {{ sig.syncing ? "同步中…" : "同步选中源" }}
       </button>
       <button
         v-if="hideKolControlVisible"
@@ -46,27 +46,53 @@ function pickRow(row) {
       <span v-if="sig.meta?.lastSyncAt" class="kv-sig-meta">同步 {{ sig.meta.lastSyncAt }}</span>
     </div>
 
+    <div class="kv-sig-sources" role="group" aria-label="数据来源">
+      <span class="kv-sig-sources-label">来源</span>
+      <label
+        v-for="(label, key) in sig.sourceLabels"
+        :key="key"
+        class="kv-sig-src"
+        :class="{ on: sig.sourceFlags[key] }"
+      >
+        <input
+          type="checkbox"
+          :checked="sig.sourceFlags[key]"
+          @change="sig.toggleSource(key)"
+        />
+        {{ label }}
+      </label>
+      <span v-if="sig.meta?.operateBase" class="kv-sig-operate" :title="String(sig.meta.operateBase)">
+        Operate {{ String(sig.meta.operateBase).replace(/^https?:\/\//, "") }}
+      </span>
+    </div>
+
     <p v-if="sig.error" class="kv-sig-err">{{ sig.error }}</p>
     <p v-else-if="sig.loading && !sig.rank" class="kv-sig-muted">加载中…</p>
 
     <div v-else class="kv-sig-rank-body">
       <p class="kv-sig-hint">
-        口径与 kolvip「博主胜率分析」一致；点左侧频道看消息，右侧为博主成交明细。
+        巨鲸口径与 kolvip「博主胜率分析」一致；实时带单来自本地 python-ai-operate（开平回合）；Telegram
+        为 channel_profiles 群组卡片 /eval 汇总。
       </p>
       <section class="card">
         <h2>榜单 <small>上榜需 ≥ {{ sig.rank?.min_count ?? 5 }} 单有结果</small></h2>
         <ul>
           <li
             v-for="(row, i) in sig.rankedList"
-            :key="row.name"
+            :key="`${row.sigSource || ''}-${row.name}`"
             class="kv-sig-row"
             :class="{ on: row.name === sig.selectedName }"
             @click="pickRow(row)"
           >
             <span class="rk">{{ ["🥇", "🥈", "🥉"][i] || i + 1 }}</span>
             <div class="t">
-              <b>{{ maskKolChannelLabel(row.name, i) }}</b>
-              <small>{{ row.count }} 单 · 盈亏比 {{ row.pl || "–" }} · {{ sig.fmtR(row.r) }}</small>
+              <b
+                >{{ maskKolChannelLabel(row.name, i)
+                }}<span v-if="row.sourceTag" class="kv-sig-tag">{{
+                  row.sourceTag === "币安带单" ? "实时带单" : row.sourceTag
+                }}</span></b
+              >
+              <small>{{ row.count }} 单 · 盈亏比 {{ row.pl || "–" }} · {{ sig.fmtRankYield(row) }}</small>
             </div>
             <span class="wr" :class="row.win_rate >= 50 ? 'up' : 'dn'">
               {{ row.count ? row.win_rate + "%" : "–" }}
@@ -78,15 +104,20 @@ function pickRow(row) {
           <ul>
             <li
               v-for="(row, j) in sig.moreList"
-              :key="'m-' + row.name"
+              :key="'m-' + (row.sigSource || '') + row.name"
               class="kv-sig-row alt"
               :class="{ on: row.name === sig.selectedName }"
               @click="pickRow(row)"
             >
               <span class="rk">–</span>
               <div class="t">
-                <b>{{ maskKolChannelLabel(row.name, sig.rankedList.length + j) }}</b>
-                <small>{{ row.count }} 单</small>
+                <b
+                  >{{ maskKolChannelLabel(row.name, sig.rankedList.length + j)
+                  }}<span v-if="row.sourceTag" class="kv-sig-tag">{{
+                    row.sourceTag === "币安带单" ? "实时带单" : row.sourceTag
+                  }}</span></b
+                >
+                <small>{{ row.count }} 单 · {{ sig.fmtRankYield(row) }}</small>
               </div>
               <span class="wr muted">{{ row.count ? row.win_rate + "%" : "–" }}</span>
             </li>
@@ -108,7 +139,51 @@ function pickRow(row) {
   align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+.kv-sig-sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   margin-bottom: 0.75rem;
+  font-size: 0.78rem;
+}
+.kv-sig-sources-label {
+  color: #949ba4;
+  font-weight: 600;
+}
+.kv-sig-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid #404249;
+  background: #2b2d31;
+  color: #b5bac1;
+  cursor: pointer;
+  user-select: none;
+}
+.kv-sig-src.on {
+  border-color: #5865f2;
+  background: rgba(88, 101, 242, 0.12);
+  color: #dbdee1;
+}
+.kv-sig-src input {
+  accent-color: #5865f2;
+}
+.kv-sig-operate {
+  font-size: 0.7rem;
+  color: #72767d;
+  margin-left: 0.15rem;
+}
+.kv-sig-tag {
+  margin-left: 0.35rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #949ba4;
+  vertical-align: middle;
 }
 .kv-sig-seg-btn {
   padding: 0.35rem 0.75rem;

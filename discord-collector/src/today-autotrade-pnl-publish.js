@@ -230,10 +230,74 @@ export function formatTodayPnlPublishText(input) {
 }
 
 /**
+ * @param {{ cardId?: unknown, uid?: string }} row
+ */
+function cardIdFromSettlementRow(row) {
+  if (row?.cardId != null && String(row.cardId).trim()) return String(row.cardId).trim();
+  const uid = String(row?.uid ?? "").trim();
+  const m = uid.match(/^SC-(\d+)$/i);
+  if (m) return m[1];
+  return uid.replace(/^SC-/i, "") || "";
+}
+
+/**
+ * 写入 operate publish 日志，供 Task OS CDP 气泡展示频道/币种/方向/卡号。
+ *
+ * @param {{
+ *   rows?: Array<Record<string, unknown>>,
+ *   dayLabel?: string,
+ * }} input
+ */
+export function buildTodayPnlPublishSignalMeta(input) {
+  const list = Array.isArray(input?.rows) ? input.rows : [];
+  const ids = [
+    ...new Set(list.map((r) => cardIdFromSettlementRow(r)).filter(Boolean)),
+  ];
+  let cardId = "";
+  if (ids.length === 1) cardId = ids[0];
+  else if (ids.length > 1) {
+    cardId =
+      ids.length <= 4 ? ids.join(",") : `${ids.slice(0, 3).join(",")}+${ids.length - 3}`;
+  }
+  const first = list[0] || {};
+  const channel =
+    list.length === 1
+      ? String(first.channelName || first.sourceLabel || "").trim()
+      : list.length > 1
+        ? `盈亏发布·${list.length}笔`
+        : "今日盈亏结算";
+  const symbols = new Set(
+    list.map((r) => String(r.symbol ?? "").trim()).filter(Boolean),
+  );
+  const symbol =
+    symbols.size === 1 ? [...symbols][0] : list.length > 1 ? "多笔" : "";
+  const dirs = new Set(
+    list.map((r) => String(r.direction ?? "").trim()).filter(Boolean),
+  );
+  const direction =
+    dirs.size === 1 ? [...dirs][0] : list.length > 1 && dirs.size ? "混合" : "";
+  let cardOpenedAt = "";
+  if (list.length === 1 && first.signalAt) {
+    cardOpenedAt = String(first.signalAt);
+  } else {
+    cardOpenedAt = new Date().toISOString();
+  }
+  /** @type {Record<string, string>} */
+  const out = { channel, channelName: channel, cardOpenedAt };
+  if (symbol) out.symbol = symbol;
+  if (direction) out.direction = direction;
+  if (cardId) out.cardId = cardId;
+  return out;
+}
+
+/**
  * @param {{
  *   title?: string,
  *   text: string,
  *   platforms?: string[],
+ *   rows?: Array<Record<string, unknown>>,
+ *   dayLabel?: string,
+ *   signalMeta?: Record<string, string>,
  * }} input
  */
 export async function postTodayPnlToOperatePublish(input) {
@@ -263,6 +327,14 @@ export async function postTodayPnlToOperatePublish(input) {
   if (Array.isArray(platforms) && platforms.length) {
     body.platforms = platforms;
   }
+  const signalMeta =
+    input?.signalMeta && typeof input.signalMeta === "object"
+      ? input.signalMeta
+      : buildTodayPnlPublishSignalMeta({
+          rows: input?.rows,
+          dayLabel: input?.dayLabel,
+        });
+  Object.assign(body, signalMeta);
 
   /** @type {Record<string, string>} */
   const headers = { "Content-Type": "application/json" };

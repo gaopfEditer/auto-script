@@ -165,5 +165,20 @@ export function startKolvipSigPeriodicSync(intervalMs) {
 
 export async function kolvipSigLocalStatus() {
   const meta = await loadKolvipSigMeta();
-  return { ok: true, local: true, dataDir: "data/kolvip-sig", ...meta };
+  const { loadBinanceCopySigMeta } = await import("./binance-copy-sig-store.js");
+  const { loadTelegramSigMeta } = await import("./telegram-sig-store.js");
+  const binanceCopy = await loadBinanceCopySigMeta();
+  const telegram = await loadTelegramSigMeta();
+  const stamps = [meta?.lastSyncAt, binanceCopy?.lastSyncAt, telegram?.lastSyncAt].filter(Boolean);
+  return {
+    ok: true,
+    local: true,
+    dataDir: "data/kolvip-sig",
+    ...meta,
+    kolvip: meta,
+    binanceCopy,
+    telegram,
+    operateBase: binanceCopy?.operateBase ?? null,
+    lastSyncAt: stamps.sort().pop() ?? meta?.lastSyncAt,
+  };
 }

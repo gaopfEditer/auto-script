@@ -106,6 +106,16 @@ export async function loginCommunityWithGoogle(idToken) {
   return data;
 }
 
+/** @param {Record<string, unknown>} widgetUser Telegram Login Widget 回调 */
+export async function loginCommunityWithTelegram(widgetUser) {
+  const data = await communityFetch("/api/community/auth/telegram", {
+    method: "POST",
+    json: widgetUser,
+  });
+  if (data.token) setCommunityToken(data.token);
+  return data;
+}
+
 export function fetchCommunityMe() {
   return communityFetch("/api/community/me");
 }

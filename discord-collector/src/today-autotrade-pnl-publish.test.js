@@ -1,10 +1,45 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  buildTodayPnlPublishSignalMeta,
   formatPlazaEveningPnlText,
   formatTodayPnlPublishText,
   pickPlazaEveningHighlightRows,
 } from "./today-autotrade-pnl-publish.js";
+
+describe("buildTodayPnlPublishSignalMeta", () => {
+  it("单笔带卡号与频道", () => {
+    const m = buildTodayPnlPublishSignalMeta({
+      rows: [
+        {
+          cardId: 3233,
+          channelName: "华尔街女王",
+          symbol: "BTCUSDT",
+          direction: "做多",
+          signalAt: "2026-11-28T02:59:00.000Z",
+        },
+      ],
+    });
+    assert.equal(m.cardId, "3233");
+    assert.equal(m.channel, "华尔街女王");
+    assert.equal(m.symbol, "BTCUSDT");
+    assert.equal(m.direction, "做多");
+    assert.equal(m.cardOpenedAt, "2026-11-28T02:59:00.000Z");
+  });
+
+  it("多笔汇总卡号", () => {
+    const m = buildTodayPnlPublishSignalMeta({
+      rows: [
+        { cardId: 1, symbol: "A", direction: "做多" },
+        { cardId: 2, symbol: "B", direction: "做空" },
+      ],
+    });
+    assert.equal(m.cardId, "1,2");
+    assert.equal(m.channel, "盈亏发布·2笔");
+    assert.equal(m.symbol, "多笔");
+    assert.equal(m.direction, "混合");
+  });
+});
 
 describe("formatTodayPnlPublishText", () => {
   it("生成多行结算正文", () => {

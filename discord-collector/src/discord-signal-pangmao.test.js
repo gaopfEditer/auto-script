@@ -1,6 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parsePangmao, parseSignalText, formatCardFallback } from "./discord-signal-parsers.js";
+import {
+  parsePangmao,
+  parsePangmaoSignals,
+  parseSignalText,
+  formatCardFallback,
+} from "./discord-signal-parsers.js";
 import { DEFAULT_SIGNAL_CHANNELS, isSignalChannel, getSignalChannelConfig } from "./discord-signal-config.js";
 import { isStagedTradeChannel, STAGED_TRADE_PARSERS } from "./discord-signal-staged-trade.js";
 
@@ -82,6 +87,9 @@ describe("胖猫社区 parser + 频道配置", () => {
     ["蚂蚁仓空evaa", "EVAA", "做空"],
     ["1837接个空", "ETH", "做空"],
     ["1795附近多  止损1780", "ETH", "做多"],
+    ["tag现在可以空进去，在均线处反弹了，轻仓试试，止损五个点", "TAG", "做空"],
+    ["elsa等一下回踩控制好仓位去做多", "ELSA", "做多"],
+    ["eth挂单一个2420附近的做多", "ETH", "做多"],
   ];
 
   for (const [text, symbol, direction] of oral) {
@@ -103,6 +111,45 @@ describe("胖猫社区 parser + 频道配置", () => {
   it("拒绝长文策略/复盘", () => {
     assert.equal(parsePangmao("闪迪策略：① 回踩1262 止损1255"), null);
     assert.equal(parsePangmao("兄弟们，复盘整理好了🐱 MAGMA多单"), null);
+  });
+
+  it("拒绝纯情绪/指引聊天", () => {
+    assert.equal(parsePangmao("不要现在进"), null);
+    assert.equal(parsePangmao("冷静一点！"), null);
+    assert.equal(parsePangmao("现在进场"), null);
+  });
+
+  it("币种/方向/激进 模板开仓", () => {
+    const text = `币种：ETH
+方向：空
+激进：1706
+稳健：1726-1731
+止损：1745
+建议止盈：1698-1677-1658`;
+    const r = parsePangmao(text);
+    assert.ok(r);
+    assert.equal(r.symbol, "ETH");
+    assert.equal(r.direction, "做空");
+    assert.equal(r.entry, "1706");
+    assert.equal(r.stopLoss, "1745");
+    assert.equal(r.signalPhase, "full");
+  });
+
+  it("parsePangmaoSignals 多空两段", () => {
+    const text = `币种：ETH
+方向：空
+激进：1706
+止损：1745
+建议止盈：1698-1677
+
+方向：多
+激进：1625
+止损：1596
+建议止盈：1651-1673`;
+    const list = parsePangmaoSignals(text);
+    assert.equal(list.length, 2);
+    assert.equal(list[0].direction, "做空");
+    assert.equal(list[1].direction, "做多");
   });
 
   it("短句仍可通过 parseSignalText(pangmao)（绕过 MIN_SIGNAL_TEXT_LEN）", () => {
