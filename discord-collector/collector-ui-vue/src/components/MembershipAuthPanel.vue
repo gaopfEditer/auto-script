@@ -152,9 +152,16 @@ onUnmounted(() => {
       </p>
       <p class="ms-auth-meta">
         @{{ session.me.handle }}
+        <span v-if="session.me.memberUid" class="muted"> · UID {{ session.me.memberUid }}</span>
         <span v-if="session.me.telegramUsername" class="muted"> · TG @{{ session.me.telegramUsername }}</span>
-        <span v-if="session.me.membershipActive" class="vip on">鲸享 VIP 有效</span>
-        <span v-else class="vip">未开通 VIP（可联系客服或使用顶部「会员」预览）</span>
+        <span v-if="session.me.role === 'admin'" class="vip on">管理员</span>
+        <span v-if="session.me.membershipActive" class="vip on">
+          鲸享 VIP{{ session.me.membershipPlan ? ` · ${session.me.membershipPlan}` : "" }}
+          <template v-if="session.me.membershipExpiresAt">
+            （至 {{ session.me.membershipExpiresAt.slice(0, 10) }}）
+          </template>
+        </span>
+        <span v-else class="vip">未开通 VIP（后台赠送后自动生效；也可先用顶部「会员」预览）</span>
       </p>
       <button type="button" class="ms-auth-out" @click="onLogout">退出登录</button>
     </template>

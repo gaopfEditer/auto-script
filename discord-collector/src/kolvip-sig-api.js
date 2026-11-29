@@ -21,14 +21,25 @@ import {
   parseSigSourcesFromQuery,
   tagSigRankRows,
 } from "./kolvip-sig-sources.js";
+import {
+  applySigBloggerAccess,
+  applySigRankAccess,
+  clampSigSourcesForAccess,
+  isAoyingBloggerName,
+  kolvipBloggerMemberAccess,
+  kolvipTop10BloggerNames,
+  isSigTradeDetailBlocked,
+  resolveContentAccess,
+} from "./community-content-access.js";
 
 const RANGE_OK = new Set(["7", "30", "all"]);
 
 /**
  * @param {string} range
  * @param {import("./kolvip-sig-sources.js").SigSourceFlags} sources
+ * @param {import("./community-content-access.js").ContentAccess | null} [access]
  */
-async function loadMergedSigRank(range, sources) {
+async function loadMergedSigRank(range, sources, access = null) {
   /** @type {Array<Record<string, unknown>|null|undefined>} */
   const chunks = [];
   if (sources.kolvip) {
@@ -37,7 +48,14 @@ async function loadMergedSigRank(range, sources) {
   }
   if (sources.copy) {
     const raw = await loadBinanceCopySigRank(range);
-    chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单"));
+    let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单");
+    if (access?.limited && tagged && Array.isArray(tagged.list)) {
+      tagged = {
+        ...tagged,
+        list: tagged.list.filter((r) => isAoyingBloggerName(String(r.name ?? ""))),
+      };
+    }
+    chunks.push(tagged);
   }
   if (sources.telegram) {
     const raw = await loadTelegramSigRank(range);
@@ -100,7 +118,8 @@ export function registerKolvipSigRoutes(app, cardStore) {
         res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
         return;
       }
-      const sources = parseSigSourcesFromQuery(req);
+      const access = await resolveContentAccess(req, cardStore);
+      const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
       const refresh = String(req.query.refresh ?? "") === "1";
       if (sources.telegram && cardStore) {
         try {
@@ -109,11 +128,11 @@ export function registerKolvipSigRoutes(app, cardStore) {
           log.warn(`Telegram 榜单现算失败: ${/** @type {Error} */ (e).message}`);
         }
       }
-      let data = await loadMergedSigRank(range, sources);
+      let data = await loadMergedSigRank(range, sources, access);
       if (!data && sources.telegram && !sources.kolvip && !sources.copy && cardStore) {
         try {
           await ensureTelegramSigRange(cardStore, range, { force: true });
-          data = await loadMergedSigRank(range, sources);
+          data = await loadMergedSigRank(range, sources, access);
         } catch {
           /* ignore */
         }
@@ -128,7 +147,8 @@ export function registerKolvipSigRoutes(app, cardStore) {
         });
         return;
       }
-      res.json({ ok: true, range, local: true, sources, ...data });
+      const payload = applySigRankAccess({ ...data }, access);
+      res.json({ ok: true, range, local: true, sources, ...payload });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
@@ -147,7 +167,18 @@ export function registerKolvipSigRoutes(app, cardStore) {
         res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
         return;
       }
-      const sources = parseSigSourcesFromQuery(req);
+      const access = await resolveContentAccess(req, cardStore);
+      const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
+      if (access.limited && sources.copy && !sources.kolvip && !sources.telegram) {
+        if (!isAoyingBloggerName(name)) {
+          res.status(403).json({
+            ok: false,
+            error: "非会员实时带单仅开放「熬鹰」博主",
+            contentAccess: "limited",
+          });
+          return;
+        }
+      }
       const wantsTg =
         sources.telegram && (sigSource === "telegram" || !sigSource || sigSource === "tg");
       if (wantsTg && cardStore) {
@@ -173,7 +204,36 @@ export function registerKolvipSigRoutes(app, cardStore) {
         });
         return;
       }
-      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...hit.data });
+      let memberAccess = "full";
+      if (access.limited && hit.sigSource === "kolvip") {
+        const kolvipOnly = await loadMergedSigRank(
+          range,
+          {
+            kolvip: true,
+            copy: false,
+            telegram: false,
+          },
+          access,
+        );
+        const top10 = kolvipTop10BloggerNames(
+          Array.isArray(kolvipOnly?.list) ? kolvipOnly.list : [],
+        );
+        memberAccess = kolvipBloggerMemberAccess(name, "kolvip", top10);
+      }
+      if (access.limited && hit.sigSource === "binance_copy" && !isAoyingBloggerName(name)) {
+        res.status(403).json({
+          ok: false,
+          error: "非会员实时带单仅开放「熬鹰」博主",
+          contentAccess: "limited",
+        });
+        return;
+      }
+      const detail = applySigBloggerAccess(hit.data, access, {
+        name,
+        sigSource: hit.sigSource,
+        memberAccess,
+      });
+      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...detail });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
@@ -181,6 +241,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
 
   app.get("/api/kolvip/sig/detail", async (req, res) => {
     try {
+      const access = await resolveContentAccess(req, cardStore);
+      if (isSigTradeDetailBlocked(access)) {
+        res.status(403).json({
+          ok: false,
+          error: "非会员不可查看巨鲸单笔详情",
+          contentAccess: "limited",
+        });
+        return;
+      }
       const id = String(req.query.id ?? "").trim();
       if (!id) {
         res.status(400).json({ ok: false, error: "缺少 id" });

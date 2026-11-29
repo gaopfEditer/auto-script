@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { newMemberUid } from "./community-member-uid.js";
 
 /** @param {string} iso */
 function isoToDatetime3(iso) {
@@ -51,6 +52,8 @@ function ensureCommunitySchema(db) {
     "ALTER TABLE community_members ADD COLUMN membership_expires_at TEXT",
     "ALTER TABLE community_members ADD COLUMN telegram_user_id TEXT",
     "ALTER TABLE community_members ADD COLUMN telegram_username TEXT",
+    "ALTER TABLE community_members ADD COLUMN member_uid TEXT",
+    "ALTER TABLE community_members ADD COLUMN role TEXT NOT NULL DEFAULT 'user'",
   ]) {
     try {
       db.exec(sql);
@@ -65,6 +68,23 @@ function ensureCommunitySchema(db) {
   } catch {
     /* ignore */
   }
+  try {
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS uk_community_member_uid ON community_members(member_uid) WHERE member_uid IS NOT NULL`);
+  } catch {
+    /* ignore */
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS community_admin_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      admin_member_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      target_member_id INTEGER,
+      detail_json TEXT,
+      client_ip TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_admin_audit_time ON community_admin_audit(id DESC);
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS community_posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,7 +184,20 @@ export function openCommunitySqliteStore(dbPath, log) {
   ensureCommunitySchema(db);
   log.info(`社区 SQLite 就绪: ${dbPath}`);
 
-  async function communityEnsureSchema() {}
+  async function communityEnsureSchema() {
+    const missing = db
+      .prepare(`SELECT id FROM community_members WHERE member_uid IS NULL OR member_uid = '' LIMIT 200`)
+      .all();
+    for (const row of missing) {
+      let uid = newMemberUid();
+      for (let i = 0; i < 10; i += 1) {
+        const clash = db.prepare(`SELECT 1 AS n FROM community_members WHERE member_uid = ? LIMIT 1`).get(uid);
+        if (!clash) break;
+        uid = newMemberUid();
+      }
+      db.prepare(`UPDATE community_members SET member_uid = ? WHERE id = ?`).run(uid, row.id);
+    }
+  }
 
   async function communityGetMemberByToken(token) {
     return db.prepare(`SELECT * FROM community_members WHERE token = ? LIMIT 1`).get(String(token)) ?? null;
@@ -203,15 +236,116 @@ export function openCommunitySqliteStore(dbPath, log) {
     return db.prepare(`SELECT * FROM community_members WHERE id = ? LIMIT 1`).get(id) ?? null;
   }
 
+  async function communityGetMemberByUid(uid) {
+    const u = String(uid ?? "").trim().toUpperCase();
+    if (!u) return null;
+    return db.prepare(`SELECT * FROM community_members WHERE member_uid = ? LIMIT 1`).get(u) ?? null;
+  }
+
+  async function communitySearchMembers(q, limit = 30) {
+    const cap = Math.min(100, Math.max(1, Number(limit) || 30));
+    const raw = String(q ?? "").trim();
+    if (!raw) {
+      return db
+        .prepare(`SELECT * FROM community_members ORDER BY id DESC LIMIT ?`)
+        .all(cap);
+    }
+    const like = `%${raw.replace(/%/g, "")}%`;
+    if (/^\d+$/.test(raw)) {
+      const byId = await communityGetMemberById(Number(raw));
+      return byId ? [byId] : [];
+    }
+    const uid = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (uid.length >= 6) {
+      const byUid = await communityGetMemberByUid(uid);
+      if (byUid) return [byUid];
+    }
+    const handle = raw.toLowerCase().replace(/^@/, "");
+    return db
+      .prepare(
+        `SELECT * FROM community_members
+         WHERE handle LIKE ? OR display_name LIKE ? OR email LIKE ? OR member_uid LIKE ?
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(like, like, like, like, cap);
+  }
+
+  async function communityInsertAdminAudit(p) {
+    const now = isoToDatetime3(new Date().toISOString());
+    const r = db
+      .prepare(
+        `INSERT INTO community_admin_audit (admin_member_id, action, target_member_id, detail_json, client_ip, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        p.adminMemberId,
+        String(p.action).slice(0, 64),
+        p.targetMemberId != null ? Number(p.targetMemberId) : null,
+        jsonCol(p.detail),
+        p.clientIp ? String(p.clientIp).slice(0, 64) : "",
+        now,
+      );
+    return Number(r.lastInsertRowid);
+  }
+
+  async function communityCountAdminAuditByAction(action, sinceAt) {
+    const since = String(sinceAt || "").trim();
+    if (!since) return 0;
+    const row = db
+      .prepare(
+        `SELECT COUNT(1) AS n FROM community_admin_audit WHERE action = ? AND created_at >= ?`,
+      )
+      .get(String(action).slice(0, 64), since);
+    return Number(row?.n) || 0;
+  }
+
+  async function communityListAdminAudit(limit = 50, offset = 0) {
+    const cap = Math.min(200, Math.max(1, Number(limit) || 50));
+    const off = Math.max(0, Number(offset) || 0);
+    const rows = db
+      .prepare(
+        `SELECT a.*, m.handle AS admin_handle, m.display_name AS admin_display_name,
+                t.handle AS target_handle, t.display_name AS target_display_name
+         FROM community_admin_audit a
+         LEFT JOIN community_members m ON m.id = a.admin_member_id
+         LEFT JOIN community_members t ON t.id = a.target_member_id
+         ORDER BY a.id DESC LIMIT ? OFFSET ?`,
+      )
+      .all(cap, off);
+    return rows.map((row) => ({
+      id: row.id,
+      adminMemberId: row.admin_member_id,
+      adminHandle: row.admin_handle,
+      adminDisplayName: row.admin_display_name,
+      action: row.action,
+      targetMemberId: row.target_member_id,
+      targetHandle: row.target_handle,
+      targetDisplayName: row.target_display_name,
+      detail: row.detail_json ? JSON.parse(row.detail_json) : null,
+      clientIp: row.client_ip,
+      createdAt: row.created_at,
+    }));
+  }
+
   async function communityInsertMember(p) {
     const now = isoToDatetime3(new Date().toISOString());
+    let memberUid = String(p.memberUid || "").trim().toUpperCase();
+    if (!memberUid) {
+      memberUid = newMemberUid();
+      for (let i = 0; i < 10; i += 1) {
+        const clash = db.prepare(`SELECT 1 AS n FROM community_members WHERE member_uid = ? LIMIT 1`).get(memberUid);
+        if (!clash) break;
+        memberUid = newMemberUid();
+      }
+    }
     const r = db
       .prepare(
         `INSERT INTO community_members (
           token, handle, display_name, avatar_url, bio,
           email, google_sub, telegram_user_id, telegram_username, password_hash, auth_provider,
+          member_uid, role,
           points, tip_balance, checkin_streak, last_checkin_day, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`
       )
       .run(
         p.token,
@@ -225,6 +359,8 @@ export function openCommunitySqliteStore(dbPath, log) {
         p.telegramUsername ? String(p.telegramUsername).slice(0, 64) : null,
         p.passwordHash ? String(p.passwordHash).slice(0, 255) : null,
         String(p.authProvider || "local").slice(0, 16),
+        memberUid,
+        String(p.role || "user").slice(0, 16),
         Number(p.points) || 0,
         Number(p.tipBalance) || 0,
         now,
@@ -283,6 +419,14 @@ export function openCommunitySqliteStore(dbPath, log) {
     if (patch.membershipExpiresAt !== undefined) {
       sets.push("membership_expires_at = ?");
       params.push(patch.membershipExpiresAt ? String(patch.membershipExpiresAt) : null);
+    }
+    if (patch.memberUid !== undefined) {
+      sets.push("member_uid = ?");
+      params.push(patch.memberUid ? String(patch.memberUid).toUpperCase().slice(0, 16) : null);
+    }
+    if (patch.role !== undefined) {
+      sets.push("role = ?");
+      params.push(String(patch.role || "user").slice(0, 16));
     }
     params.push(id);
     db.prepare(`UPDATE community_members SET ${sets.join(", ")} WHERE id = ?`).run(...params);
@@ -669,6 +813,11 @@ export function openCommunitySqliteStore(dbPath, log) {
     communityGetMemberByGoogleSub,
     communityGetMemberByTelegramUserId,
     communityGetMemberById,
+    communityGetMemberByUid,
+    communitySearchMembers,
+    communityInsertAdminAudit,
+    communityCountAdminAuditByAction,
+    communityListAdminAudit,
     communityInsertMember,
     communityUpdateMember,
     communityAddPoints,
@@ -712,6 +861,11 @@ export const COMMUNITY_SQLITE_METHODS = [
   "communityGetMemberByEmail",
   "communityGetMemberByGoogleSub",
   "communityGetMemberById",
+  "communityGetMemberByUid",
+  "communitySearchMembers",
+  "communityInsertAdminAudit",
+  "communityCountAdminAuditByAction",
+  "communityListAdminAudit",
   "communityInsertMember",
   "communityUpdateMember",
   "communityAddPoints",

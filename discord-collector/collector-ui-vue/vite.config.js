@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
     uiMode !== "dev" &&
     uiMode !== "full";
   /** 本机 Local 模块：deploy 构建强制关闭（Telegram 顶栏模块可打包） */
-  const LOCAL_ONLY = new Set(["manual-stats", "membership", "fetch", "archives", "debug"]);
+  const LOCAL_ONLY = new Set(["manual-stats", "membership", "community-admin", "fetch", "archives", "debug"]);
   const pagesCsv =
     String(env.VITE_UI_PAGES ?? "show,cards,eval,community,oi,news,telegram").trim() ||
     "show,cards,eval,community,oi,news,telegram";
@@ -72,6 +72,7 @@ export default defineConfig(({ mode }) => {
       __UI_PAGE_DEBUG__: JSON.stringify(pageOn("debug")),
       __UI_PAGE_CONTENT__: JSON.stringify(pageOn("content")),
       __UI_PAGE_MANUAL_STATS__: JSON.stringify(pageOn("manual-stats")),
+      __UI_PAGE_COMMUNITY_ADMIN__: JSON.stringify(pageOn("community-admin")),
       __UI_PAGE_HOME__: JSON.stringify(pageOn("home") || !isDeployBuild),
     },
     plugins: [

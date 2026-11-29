@@ -173,8 +173,12 @@ export function useKolvipSig() {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
     const resolved = resolveBloggerName(name, list);
     if (resolved) {
-      selectedName.value = resolved;
       const hit = list.find((x) => x.name === resolved);
+      if (hit?.memberAccess === "hidden") {
+        error.value = "非会员不可查看该博主（实时带单仅熬鹰）";
+        return;
+      }
+      selectedName.value = resolved;
       selectedSigSource.value = sigSource || String(hit?.sigSource || "");
     }
   }

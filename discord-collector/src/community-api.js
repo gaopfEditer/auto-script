@@ -8,6 +8,8 @@ import express from "express";
 import multer from "multer";
 import { config } from "./config.js";
 import { createCommunityService } from "./community-service.js";
+import { createCommunityAdminService } from "./community-admin-service.js";
+import { contentAccessPayload, resolveContentAccess } from "./community-content-access.js";
 
 const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp"]);
 const VIDEO_EXTS = new Set([".mp4", ".webm"]);
@@ -29,6 +31,10 @@ function ensureUploadRoot() {
  */
 export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
   const community = createCommunityService(store, log, broadcast);
+  const admin = createCommunityAdminService(store, log);
+  void admin.applyBootstrapAdmins().catch((e) => {
+    log.warn?.(`community admin bootstrap: ${/** @type {Error} */ (e).message}`);
+  });
   const communityFeed = deps.communityFeed ?? null;
   const uploadRoot = ensureUploadRoot();
 
@@ -92,6 +98,10 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
     }
     if (code === "UNAUTHORIZED") {
       res.status(401).json({ ok: false, error: err.message });
+      return;
+    }
+    if (code === "FORBIDDEN") {
+      res.status(403).json({ ok: false, error: err.message });
       return;
     }
     if (code === "BAD_REQUEST" || code === "CONFLICT" || code === "INSUFFICIENT" || code === "LIMIT_FILE_SIZE") {
@@ -190,6 +200,15 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
       res.json({ ok: true, ...(await community.me(tokenOf(req))) });
     } catch (e) {
       handleErr(res, e);
+    }
+  });
+
+  app.get("/api/community/content-access", async (req, res) => {
+    try {
+      const access = await resolveContentAccess(req, store);
+      res.json({ ok: true, ...contentAccessPayload(access) });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
   });
 
@@ -411,6 +430,79 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
       }
       const authors = await communityFeed.listAuthors(Number(req.query.limit) || 200);
       res.json({ ok: true, authors });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.get("/api/community/admin/me", async (req, res) => {
+    try {
+      res.json({ ok: true, ...(await admin.adminMe(tokenOf(req))) });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.get("/api/community/admin/members", async (req, res) => {
+    try {
+      const q = String(req.query.q ?? "");
+      const limit = Number(req.query.limit) || 30;
+      res.json({ ok: true, ...(await admin.searchMembers(tokenOf(req), q, limit)) });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/admin/members/:id/membership", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      res.json({
+        ok: true,
+        ...(await admin.grantMembership(tokenOf(req), id, req.body ?? {}, req)),
+      });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/admin/members/:id/role", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      res.json({
+        ok: true,
+        ...(await admin.setMemberRole(tokenOf(req), id, req.body ?? {}, req)),
+      });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/admin/members/:id/password", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      res.json({
+        ok: true,
+        ...(await admin.resetMemberPassword(tokenOf(req), id, req.body ?? {}, req)),
+      });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/admin/members/:id/uid", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      res.json({ ok: true, ...(await admin.ensureMemberUid(tokenOf(req), id, req)) });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.get("/api/community/admin/audit", async (req, res) => {
+    try {
+      const limit = Number(req.query.limit) || 50;
+      const offset = Number(req.query.offset) || 0;
+      res.json({ ok: true, ...(await admin.listAudit(tokenOf(req), limit, offset)) });
     } catch (e) {
       handleErr(res, e);
     }

@@ -77,6 +77,12 @@ import { createKolvipCdpService } from "./kolvip-cdp-service.js";
 import { createKolvipBackfillService } from "./kolvip-cdp-backfill.js";
 import { registerKolvipCdpRoutes } from "./kolvip-cdp-api.js";
 import { registerKolvipSigRoutes } from "./kolvip-sig-api.js";
+import {
+  isFreshShowMessageBlocked,
+  isSigTradeDetailBlocked,
+  resolveContentAccess,
+  sanitizeDiscordMessageRows,
+} from "./community-content-access.js";
 import { startKolvipSigPeriodicSync } from "./kolvip-sig-sync.js";
 import { registerKolvipManualBackfillRoutes } from "./kolvip-backfill-manual-api.js";
 import { registerTodayAutotradePnlRoutes } from "./today-autotrade-pnl-api.js";
@@ -1293,6 +1299,21 @@ async function main() {
         res.status(404).json({ ok: false, error: "message not found" });
         return;
       }
+      const contentAccess = await resolveContentAccess(req, store);
+      const channelId = String(rawJson.channel_id ?? rawJson.channelId ?? "");
+      const snowflake = String(rawJson.id ?? messageId);
+      let createdAtMs = 0;
+      if (/^\d{17,20}$/.test(snowflake)) {
+        try {
+          createdAtMs = Number((BigInt(snowflake) >> 22n) + 1420070400000n);
+        } catch {
+          createdAtMs = 0;
+        }
+      }
+      if (isFreshShowMessageBlocked(contentAccess, channelId, createdAtMs)) {
+        res.status(403).json({ ok: false, error: "近24小时消息附件仅会员可查看", contentAccess: "limited" });
+        return;
+      }
       res.json({
         ok: true,
         messageId,
@@ -1334,6 +1355,9 @@ async function main() {
       }
       let clientRows = discordMessageRowsForClient(rows);
       if (wantChronological) clientRows = clientRows.reverse();
+      const contentAccess = await resolveContentAccess(req, store);
+      const sanitized = sanitizeDiscordMessageRows(clientRows, contentAccess, channelId);
+      clientRows = sanitized.rows;
       const showHistory = channelId
         ? await showHistoryCachePayload(channelId, beforeMessageId)
         : null;
@@ -1341,6 +1365,8 @@ async function main() {
         ok: true,
         debugMode: isDebugMode(),
         rows: clientRows,
+        freshBlocked: sanitized.freshBlocked,
+        contentAccess: contentAccess.tier,
         fromMs: fallbackOlder ? null : fromMs ?? null,
         fallbackOlder,
         showHistory,
@@ -1377,6 +1403,9 @@ async function main() {
       /** @type {Record<string, Record<string, unknown>[]>} */
       const byChannel = {};
       const concurrency = 6;
+      const contentAccess = await resolveContentAccess(req, store);
+      /** @type {Record<string, { count: number, hasSignal: boolean } | null>} */
+      const freshBlockedByChannel = {};
       for (let i = 0; i < channelIds.length; i += concurrency) {
         const batch = channelIds.slice(i, i + concurrency);
         await Promise.all(
@@ -1393,7 +1422,15 @@ async function main() {
                 { includeRaw: true }
               );
             }
-            byChannel[channelId] = discordMessageRowsForClient(rows).reverse();
+            const client = discordMessageRowsForClient(rows).reverse();
+            const sanitized = sanitizeDiscordMessageRows(client, contentAccess, channelId);
+            byChannel[channelId] = sanitized.rows;
+            if (sanitized.freshBlocked) {
+              freshBlockedByChannel[channelId] = {
+                count: sanitized.freshBlocked.count,
+                hasSignal: sanitized.freshBlocked.hasSignal,
+              };
+            }
           })
         );
       }
@@ -1405,6 +1442,8 @@ async function main() {
         perChannel,
         channelCount: channelIds.length,
         byChannel,
+        freshBlockedByChannel,
+        contentAccess: contentAccess.tier,
         kolvipShowIsolation: kolvipShowIsolationPayload(),
       });
     } catch (e) {

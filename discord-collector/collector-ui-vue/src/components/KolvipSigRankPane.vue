@@ -97,6 +97,9 @@ function pickRow(row) {
             <span class="wr" :class="row.win_rate >= 50 ? 'up' : 'dn'">
               {{ row.count ? row.win_rate + "%" : "–" }}
             </span>
+            <span v-if="row.memberAccess === 'history'" class="kv-sig-lock" title="前10：近24h模糊"
+              >部分</span
+            >
           </li>
         </ul>
         <template v-if="sig.moreList.length">
@@ -227,6 +230,14 @@ function pickRow(row) {
   color: #949ba4;
   margin: 0 0 0.75rem;
   line-height: 1.45;
+}
+.kv-sig-lock {
+  font-size: 0.65rem;
+  color: #faa61a;
+  border: 1px solid #faa61a55;
+  border-radius: 4px;
+  padding: 0 0.25rem;
+  margin-left: 0.25rem;
 }
 .card {
   background: #2b2d31;

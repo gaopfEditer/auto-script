@@ -59,7 +59,13 @@ const navPages = computed(() => {
       ...discordRest,
     ];
   }
-  if (isLocal.value) return getNavPages("local");
+  if (isLocal.value) {
+    const localPages = getNavPages("local");
+    if (communityMe.value?.role !== "admin") {
+      return localPages.filter((p) => p.name !== "community-admin");
+    }
+    return localPages;
+  }
   return [{ path: "/show/rank", name: "show-rank", label: "博主胜率" }, ...discordRest];
 });
 const showDebugToggle = computed(
@@ -71,9 +77,13 @@ const isContentStandalone = computed(() => activeModule.value === "content");
 const {
   isMember,
   canViewMemberContent,
+  contentLimited,
+  accountInTrial,
+  serverTrialEndsAt,
   setMember,
   openContact,
   messages,
+  communityMe,
 } = useMembership();
 const showMemberToggle = computed(() => !isContentStandalone.value && !isDeployUi());
 const showMemberLock = computed(() => {
@@ -287,6 +297,17 @@ async function toggleDebug() {
         </KeepAlive>
       </RouterView>
       <MemberLockOverlay v-if="showMemberLock" />
+      <p v-if="contentLimited && route.path.startsWith('/show')" class="guest-access-banner">
+        非会员模式：巨鲸前10频道近24h模糊；实时带单仅熬鹰；Telegram 全开。开通 VIP 或等待体验期结束后按此规则浏览。
+      </p>
+      <p v-else-if="accountInTrial && route.path.startsWith('/show')" class="guest-access-banner trial">
+        体验期中，可完整浏览 Show/胜率（约至
+        {{
+          serverTrialEndsAt
+            ? new Date(serverTrialEndsAt).toLocaleString("zh-CN", { hour12: false })
+            : "—"
+        }}）。
+      </p>
     </main>
     <OnboardingGuide v-if="(!isOi && !isNews && !isTelegram) || onboardingState.open" />
     <NewCardToastStack v-if="!isOi && !isNews && !isTelegram" />
@@ -403,6 +424,20 @@ async function toggleDebug() {
   50% {
     opacity: 0.72;
   }
+}
+.guest-access-banner {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
+  color: #faa61a;
+  background: #faa61a14;
+  border-bottom: 1px solid #faa61a33;
+  flex-shrink: 0;
+}
+.guest-access-banner.trial {
+  color: #57f287;
+  background: #57f28712;
+  border-bottom-color: #57f28733;
 }
 .ws-down-banner {
   display: flex;

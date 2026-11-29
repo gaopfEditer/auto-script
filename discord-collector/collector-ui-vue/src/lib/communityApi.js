@@ -237,3 +237,66 @@ export function fetchTwitterAuthors(limit = 200) {
 export function upsertTwitterAuthor(body) {
   return communityFetch("/api/community/twitter/authors", { method: "POST", json: body });
 }
+
+export function fetchCommunityAdminMe() {
+  return communityFetch("/api/community/admin/me");
+}
+
+/**
+ * @param {string} [q]
+ * @param {number} [limit]
+ */
+export function fetchCommunityAdminMembers(q = "", limit = 30) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (limit) params.set("limit", String(limit));
+  const qs = params.toString();
+  return communityFetch(`/api/community/admin/members${qs ? `?${qs}` : ""}`);
+}
+
+/**
+ * @param {number} memberId
+ * @param {{ plan?: string, days?: number, expiresAt?: string }} body
+ */
+export function grantCommunityAdminMembership(memberId, body) {
+  return communityFetch(`/api/community/admin/members/${memberId}/membership`, {
+    method: "POST",
+    json: body,
+  });
+}
+
+/**
+ * @param {number} memberId
+ * @param {"user" | "admin"} role
+ */
+export function setCommunityAdminRole(memberId, role) {
+  return communityFetch(`/api/community/admin/members/${memberId}/role`, {
+    method: "POST",
+    json: { role },
+  });
+}
+
+/**
+ * @param {number} memberId
+ * @param {{ password?: string }} [body] 留空则服务端生成 12 位临时密码
+ */
+export function resetCommunityAdminPassword(memberId, body = {}) {
+  return communityFetch(`/api/community/admin/members/${memberId}/password`, {
+    method: "POST",
+    json: body,
+  });
+}
+
+/** @param {number} memberId */
+export function ensureCommunityAdminUid(memberId) {
+  return communityFetch(`/api/community/admin/members/${memberId}/uid`, { method: "POST" });
+}
+
+/**
+ * @param {number} [limit]
+ * @param {number} [offset]
+ */
+export function fetchCommunityAdminAudit(limit = 50, offset = 0) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return communityFetch(`/api/community/admin/audit?${params}`);
+}

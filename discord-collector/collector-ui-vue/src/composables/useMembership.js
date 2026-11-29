@@ -1,5 +1,9 @@
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useCommunitySession } from "./useCommunitySession.js";
+import {
+  contentAccessRequestHeaders,
+  ensureGuestTrialStartMs,
+} from "../lib/httpAccessHeaders.js";
 
 /** 本地会员体验：默认会员（全部可见），切换结果写在 localStorage，不发到外部。 */
 export const MEMBER_STATE_KEY = "discord-collector.membership.v1";
@@ -16,7 +20,9 @@ const DEFAULT_PLAN = "quarterly";
 
 /** @typedef {{ id: string, role: "user" | "agent", text: string, ts: number, planId?: string }} MemberMessage */
 
-const isMember = ref(true);
+const isMember = ref(false);
+const serverAccessTier = ref("limited");
+const serverTrialEndsAt = ref(/** @type {number | null} */ (null));
 const planId = ref(DEFAULT_PLAN);
 /** @type {import("vue").Ref<MemberMessage[]>} */
 const messages = ref([]);
@@ -40,7 +46,7 @@ function hydrate() {
     const pid = String(state.planId || "");
     planId.value = MEMBER_PLANS.some((p) => p.id === pid) ? pid : DEFAULT_PLAN;
   } else {
-    isMember.value = true;
+    isMember.value = false;
     planId.value = DEFAULT_PLAN;
   }
   const list = safeParse(localStorage.getItem(MEMBER_MESSAGES_KEY), []);
@@ -82,7 +88,6 @@ function newId() {
  */
 export function isMemberLockedPath(path) {
   const p = String(path || "").replace(/\/+$/, "") || "/";
-  if (p === "/show/rank" || p === "/show") return true;
   if (p === "/local/manual-stats") return true;
   if (p === "/local/manual-stats/kolvip-sig") return true;
   return false;
@@ -134,18 +139,52 @@ export function formatMessageTime(ts) {
   return `${mon}-${day} ${hh}:${mm}`;
 }
 
+async function refreshServerContentAccess() {
+  ensureGuestTrialStartMs();
+  try {
+    const res = await fetch("/api/community/content-access", {
+      cache: "no-store",
+      headers: contentAccessRequestHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data.ok !== false) {
+      serverAccessTier.value = String(data.tier || "limited");
+      serverTrialEndsAt.value =
+        data.trialEndsAt != null ? Number(data.trialEndsAt) : null;
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 export function useMembership() {
   hydrate();
   const community = useCommunitySession();
   void community.ensureSession();
+  onMounted(() => {
+    void refreshServerContentAccess();
+  });
 
   const selectedPlan = computed(
     () => MEMBER_PLANS.find((p) => p.id === planId.value) || MEMBER_PLANS[1],
   );
 
-  /** 本地「会员」预览开关 或 账号 VIP 有效期内 */
+  const accountInTrial = computed(
+    () =>
+      serverAccessTier.value === "trial" ||
+      (serverTrialEndsAt.value != null && serverTrialEndsAt.value > Date.now()),
+  );
+
+  /** 本地预览 / VIP / 体验期 */
   const canViewMemberContent = computed(
-    () => isMember.value || Boolean(community.me.value?.membershipActive),
+    () =>
+      isMember.value ||
+      Boolean(community.me.value?.membershipActive) ||
+      accountInTrial.value,
+  );
+
+  const contentLimited = computed(
+    () => !canViewMemberContent.value && serverAccessTier.value === "limited",
   );
 
   const accountVipActive = computed(() => Boolean(community.me.value?.membershipActive));
@@ -231,11 +270,16 @@ export function useMembership() {
 
   async function onCommunityLoggedIn() {
     await community.refreshMe();
+    await refreshServerContentAccess();
   }
 
   return {
     isMember,
     canViewMemberContent,
+    contentLimited,
+    accountInTrial,
+    serverAccessTier,
+    refreshServerContentAccess,
     accountVipActive,
     communityMe: community.me,
     onCommunityLoggedIn,

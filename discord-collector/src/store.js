@@ -3,6 +3,7 @@ import mysql from "mysql2/promise";
 
 import { bufferToPlainPayloadText } from "./collect-ws-decode.js";
 import { bindCommunitySqliteToStore, openCommunitySqliteStore } from "./community-sqlite-store.js";
+import { newMemberUid } from "./community-member-uid.js";
 import { isPlaceholderDiscordChannelName } from "./discord-channel-name.js";
 import { config } from "./config.js";
 import {
@@ -295,6 +296,8 @@ export async function openStore(cfg, log) {
     "ADD COLUMN membership_expires_at DATETIME(3) NULL AFTER membership_plan",
     "ADD COLUMN telegram_user_id VARCHAR(32) NULL AFTER google_sub",
     "ADD COLUMN telegram_username VARCHAR(64) NULL AFTER telegram_user_id",
+    "ADD COLUMN member_uid CHAR(16) NULL AFTER telegram_username",
+    "ADD COLUMN role VARCHAR(16) NOT NULL DEFAULT 'user' AFTER member_uid",
   ]) {
     try {
       await pool.query(`ALTER TABLE community_members ${col}`);
@@ -312,6 +315,25 @@ export async function openStore(cfg, log) {
     } catch {
       /* 索引已存在 */
     }
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_admin_audit (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      admin_member_id BIGINT NOT NULL,
+      action VARCHAR(64) NOT NULL,
+      target_member_id BIGINT NULL,
+      detail_json JSON NULL,
+      client_ip VARCHAR(64) NOT NULL DEFAULT '',
+      created_at DATETIME(3) NOT NULL,
+      KEY idx_community_admin_audit_time (id DESC)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  try {
+    await pool.query(`ALTER TABLE community_members ADD UNIQUE KEY uk_community_member_uid (member_uid)`);
+  } catch {
+    /* 索引已存在 */
   }
 
   await pool.query(`
@@ -1913,7 +1935,22 @@ export async function openStore(cfg, log) {
 
   // —— 社区 ——
   async function communityEnsureSchema() {
-    /* 表已在 openStore 创建；保留钩子供 service 调用 */
+    /* 表已在 openStore 创建；补历史会员 UID */
+    const [rows] = await pool.query(
+      `SELECT id FROM community_members WHERE member_uid IS NULL OR member_uid = '' LIMIT 200`,
+    );
+    for (const row of rows) {
+      let uid = newMemberUid();
+      for (let i = 0; i < 10; i += 1) {
+        const [clash] = await pool.query(
+          `SELECT 1 AS n FROM community_members WHERE member_uid = ? LIMIT 1`,
+          [uid],
+        );
+        if (!clash.length) break;
+        uid = newMemberUid();
+      }
+      await pool.execute(`UPDATE community_members SET member_uid = ? WHERE id = ?`, [uid, row.id]);
+    }
   }
 
   async function communityGetMemberByToken(token) {
@@ -1962,15 +1999,129 @@ export async function openStore(cfg, log) {
     return rows[0] ?? null;
   }
 
+  async function communityGetMemberByUid(uid) {
+    const u = String(uid ?? "").trim().toUpperCase();
+    if (!u) return null;
+    const [rows] = await pool.query(`SELECT * FROM community_members WHERE member_uid = ? LIMIT 1`, [u]);
+    return rows[0] ?? null;
+  }
+
+  async function communitySearchMembers(q, limit = 30) {
+    const cap = Math.min(100, Math.max(1, Number(limit) || 30));
+    const raw = String(q ?? "").trim();
+    if (!raw) {
+      const [rows] = await pool.query(
+        `SELECT * FROM community_members ORDER BY id DESC LIMIT ?`,
+        [cap],
+      );
+      return rows;
+    }
+    const like = `%${raw.replace(/%/g, "")}%`;
+    if (/^\d+$/.test(raw)) {
+      const byId = await communityGetMemberById(Number(raw));
+      return byId ? [byId] : [];
+    }
+    const uid = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (uid.length >= 6) {
+      const byUid = await communityGetMemberByUid(uid);
+      if (byUid) return [byUid];
+    }
+    const [rows] = await pool.query(
+      `SELECT * FROM community_members
+       WHERE handle LIKE ? OR display_name LIKE ? OR email LIKE ? OR member_uid LIKE ?
+       ORDER BY id DESC LIMIT ?`,
+      [like, like, like, like, cap],
+    );
+    return rows;
+  }
+
+  async function communityInsertAdminAudit(p) {
+    const now = isoToMysqlDatetime3(new Date().toISOString());
+    const [r] = await pool.execute(
+      `INSERT INTO community_admin_audit (admin_member_id, action, target_member_id, detail_json, client_ip, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        p.adminMemberId,
+        String(p.action).slice(0, 64),
+        p.targetMemberId != null ? Number(p.targetMemberId) : null,
+        serializeRawJsonColumnForMysql(p.detail ?? null),
+        p.clientIp ? String(p.clientIp).slice(0, 64) : "",
+        now,
+      ],
+    );
+    return /** @type {{ insertId: number }} */ (r).insertId;
+  }
+
+  async function communityCountAdminAuditByAction(action, sinceAt) {
+    const since = String(sinceAt || "").trim();
+    if (!since) return 0;
+    const [rows] = await pool.query(
+      `SELECT COUNT(1) AS n FROM community_admin_audit WHERE action = ? AND created_at >= ?`,
+      [String(action).slice(0, 64), since],
+    );
+    return Number(rows[0]?.n) || 0;
+  }
+
+  async function communityListAdminAudit(limit = 50, offset = 0) {
+    const cap = Math.min(200, Math.max(1, Number(limit) || 50));
+    const off = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+      `SELECT a.*, m.handle AS admin_handle, m.display_name AS admin_display_name,
+              t.handle AS target_handle, t.display_name AS target_display_name
+       FROM community_admin_audit a
+       LEFT JOIN community_members m ON m.id = a.admin_member_id
+       LEFT JOIN community_members t ON t.id = a.target_member_id
+       ORDER BY a.id DESC LIMIT ? OFFSET ?`,
+      [cap, off],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      adminMemberId: row.admin_member_id,
+      adminHandle: row.admin_handle,
+      adminDisplayName: row.admin_display_name,
+      action: row.action,
+      targetMemberId: row.target_member_id,
+      targetHandle: row.target_handle,
+      targetDisplayName: row.target_display_name,
+      detail:
+        row.detail_json == null
+          ? null
+          : typeof row.detail_json === "object"
+            ? row.detail_json
+            : (() => {
+                try {
+                  return JSON.parse(String(row.detail_json));
+                } catch {
+                  return null;
+                }
+              })(),
+      clientIp: row.client_ip,
+      createdAt: row.created_at,
+    }));
+  }
+
   async function communityInsertMember(p) {
     const now = isoToMysqlDatetime3(new Date().toISOString());
+    let memberUid = String(p.memberUid || "").trim().toUpperCase();
+    if (!memberUid) {
+      memberUid = newMemberUid();
+      for (let i = 0; i < 10; i += 1) {
+        const [clash] = await pool.query(
+          `SELECT 1 AS n FROM community_members WHERE member_uid = ? LIMIT 1`,
+          [memberUid],
+        );
+        if (!clash.length) break;
+        memberUid = newMemberUid();
+      }
+    }
     const [r] = await pool.execute(
       `INSERT INTO community_members (
         token, handle, display_name, avatar_url, bio,
         email, google_sub, telegram_user_id, telegram_username, password_hash, auth_provider,
+        member_uid, role,
         points, tip_balance,
         checkin_streak, last_checkin_day, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`,
       [
         p.token,
         p.handle,
@@ -1983,6 +2134,8 @@ export async function openStore(cfg, log) {
         p.telegramUsername ? String(p.telegramUsername).slice(0, 64) : null,
         p.passwordHash ? String(p.passwordHash).slice(0, 255) : null,
         String(p.authProvider || "local").slice(0, 16),
+        memberUid,
+        String(p.role || "user").slice(0, 16),
         Number(p.points) || 0,
         Number(p.tipBalance) || 0,
         now,
@@ -2048,6 +2201,14 @@ export async function openStore(cfg, log) {
           ? isoToMysqlDatetime3(String(patch.membershipExpiresAt))
           : null,
       );
+    }
+    if (patch.memberUid !== undefined) {
+      sets.push("member_uid = ?");
+      params.push(patch.memberUid ? String(patch.memberUid).toUpperCase().slice(0, 16) : null);
+    }
+    if (patch.role !== undefined) {
+      sets.push("role = ?");
+      params.push(String(patch.role || "user").slice(0, 16));
     }
     params.push(id);
     await pool.execute(`UPDATE community_members SET ${sets.join(", ")} WHERE id = ?`, params);
@@ -2697,6 +2858,11 @@ export async function openStore(cfg, log) {
     communityGetMemberByGoogleSub,
     communityGetMemberByTelegramUserId,
     communityGetMemberById,
+    communityGetMemberByUid,
+    communitySearchMembers,
+    communityInsertAdminAudit,
+    communityCountAdminAuditByAction,
+    communityListAdminAudit,
     communityInsertMember,
     communityUpdateMember,
     communityAddPoints,
@@ -2842,6 +3008,11 @@ export function createOfflineStore() {
     communityGetMemberByGoogleSub: async () => null,
     communityGetMemberByTelegramUserId: async () => null,
     communityGetMemberById: async () => null,
+    communityGetMemberByUid: async () => null,
+    communitySearchMembers: async () => [],
+    communityInsertAdminAudit: async () => 0,
+    communityCountAdminAuditByAction: async () => 0,
+    communityListAdminAudit: async () => [],
     communityInsertMember: async () => null,
     communityUpdateMember: async () => null,
     communityAddPoints: async () => null,

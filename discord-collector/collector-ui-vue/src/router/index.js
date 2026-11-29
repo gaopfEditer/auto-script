@@ -7,7 +7,8 @@ import { createRouter, createWebHistory } from "vue-router";
  */
 /* global __UI_DEPLOY__, __UI_PAGE_SHOW__, __UI_PAGE_FETCH__, __UI_PAGE_OI__, __UI_PAGE_NEWS__,
    __UI_PAGE_CARDS__,    __UI_PAGE_EVAL__, __UI_PAGE_TELEGRAM__, __UI_PAGE_ARCHIVES__, __UI_PAGE_COMMUNITY__,
-   __UI_PAGE_DEBUG__, __UI_PAGE_HOME__, __UI_PAGE_CONTENT__, __UI_PAGE_MANUAL_STATS__ */
+   __UI_PAGE_DEBUG__, __UI_PAGE_HOME__, __UI_PAGE_CONTENT__, __UI_PAGE_MANUAL_STATS__,
+   __UI_PAGE_COMMUNITY_ADMIN__ */
 
 const IS_DEPLOY = __UI_DEPLOY__;
 const DEFAULT_PATH = __UI_PAGE_SHOW__
@@ -142,6 +143,13 @@ function buildRoutes() {
       path: "/local/membership",
       name: "membership",
       component: () => import("../views/MembershipCenterView.vue"),
+    });
+  }
+  if (__UI_PAGE_COMMUNITY_ADMIN__) {
+    routes.push({
+      path: "/local/community-admin",
+      name: "community-admin",
+      component: () => import("../views/CommunityAdminView.vue"),
     });
   }
   if (__UI_PAGE_FETCH__) {

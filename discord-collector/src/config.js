@@ -785,6 +785,16 @@ export const config = {
    * Google Identity Services Client ID（OAuth 网页客户端）。
    * 用于社区「使用 Google 登录」；留空则仅邮箱密码。
    */
+  /** 启动时若账号已注册则自动升为 admin（逗号分隔邮箱） */
+  communityAdminEmails: String(process.env.COMMUNITY_ADMIN_EMAILS ?? "")
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.includes("@")),
+  /** 全站每日管理员重置密码次数上限（按审计表 reset_password 计，上海日历日） */
+  communityAdminPasswordResetDailyMax: Math.min(
+    50,
+    Math.max(1, Number(process.env.COMMUNITY_ADMIN_PASSWORD_RESET_DAILY_MAX ?? 5) || 5),
+  ),
   communityGoogleClientId: (process.env.COMMUNITY_GOOGLE_CLIENT_ID ?? "").trim(),
   /** 邮箱密码注册是否仅允许 Gmail / QQ / Foxmail */
   communityEmailRequireGoogleMail: ["1", "true", "yes", "on"].includes(
@@ -798,6 +808,15 @@ export const config = {
   /** 0 关闭 TG 登录；默认有 Bot Token 即尝试开启 */
   communityTelegramLoginEnabled: !["0", "false", "no", "off"].includes(
     String(process.env.COMMUNITY_TELEGRAM_LOGIN ?? "1").toLowerCase(),
+  ),
+  /** 非会员首次进入 Show/胜率 的体验时长（分钟）；0=关闭体验期 */
+  communityGuestTrialMinutes: Math.min(
+    24 * 60,
+    Math.max(0, Number(process.env.COMMUNITY_GUEST_TRIAL_MINUTES ?? 30) || 0),
+  ),
+  /** 1=信任 X-Member-Preview（本机预览开关）；公网默认关，仅本地 .env 开 */
+  communityTrustMemberPreview: ["1", "true", "yes", "on"].includes(
+    String(process.env.COMMUNITY_TRUST_MEMBER_PREVIEW ?? "0").toLowerCase(),
   ),
   /** 公共聊天粘贴 URL 时抓取 og/meta 预览 */
   communityLinkPreviewEnabled: !["0", "false", "no", "off"].includes(

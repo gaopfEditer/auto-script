@@ -1,4 +1,5 @@
 import { readJsonResponse } from "./httpJson.js";
+import { contentAccessRequestHeaders } from "./httpAccessHeaders.js";
 
 /** @typedef {'7'|'30'|'all'} KolvipSigRange */
 
@@ -13,7 +14,10 @@ export async function fetchKolvipSigMeta() {
  */
 export async function fetchKolvipSigRank(range = "30", sources = "kolvip,copy,telegram") {
   const q = new URLSearchParams({ range, sources });
-  const res = await fetch(`/api/kolvip/sig/rank?${q}`, { cache: "no-store" });
+  const res = await fetch(`/api/kolvip/sig/rank?${q}`, {
+    cache: "no-store",
+    headers: contentAccessRequestHeaders(),
+  });
   return readJsonResponse(res, "加载博主胜率榜单失败");
 }
 
@@ -30,7 +34,10 @@ export async function fetchKolvipSigRank(range = "30", sources = "kolvip,copy,te
 export async function fetchKolvipSigBlogger(name, range = "30", sources = "kolvip,copy,telegram", sigSource = "") {
   const q = new URLSearchParams({ name, range, sources });
   if (sigSource) q.set("sigSource", sigSource);
-  const res = await fetch(`/api/kolvip/sig/blogger?${q}`, { cache: "no-store" });
+  const res = await fetch(`/api/kolvip/sig/blogger?${q}`, {
+    cache: "no-store",
+    headers: contentAccessRequestHeaders(),
+  });
   return readJsonResponse(res, "加载博主详情失败");
 }
 

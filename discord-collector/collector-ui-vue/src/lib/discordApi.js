@@ -1,4 +1,5 @@
 import { readOkJson } from "./httpJson.js";
+import { contentAccessRequestHeaders } from "./httpAccessHeaders.js";
 
 /** @returns {Promise<{ filterEnabled: boolean, channelIds: string[], namesByChannelId: Record<string, string> }>} */
 export async function fetchShowDiscordGroups() {
@@ -42,7 +43,9 @@ export async function fetchChannelMessages(q) {
   if (q.guildId) params.set("guild_id", q.guildId);
   if (q.before) params.set("before", q.before);
   else if (q.days) params.set("days", String(q.days));
-  const res = await fetch(`/api/discord/messages?${params}`);
+  const res = await fetch(`/api/discord/messages?${params}`, {
+    headers: contentAccessRequestHeaders(),
+  });
   const data = await readOkJson(res, "加载消息失败");
   return {
     rows: /** @type {Array<Record<string, unknown>>} */ (data.rows ?? []),
@@ -50,6 +53,9 @@ export async function fetchChannelMessages(q) {
     showHistory: /** @type {Record<string, unknown> | null} */ (data.showHistory ?? null),
     kolvipShowIsolation: /** @type {Record<string, unknown> | null} */ (
       data.kolvipShowIsolation ?? null
+    ),
+    freshBlocked: /** @type {{ count: number, hasSignal: boolean, sinceIso?: string } | null} */ (
+      data.freshBlocked ?? null
     ),
   };
 }

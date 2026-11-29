@@ -24,6 +24,7 @@
 export const LOCAL_ONLY_PAGE_NAMES = Object.freeze([
   "manual-stats",
   "membership",
+  "community-admin",
   "fetch",
   "archives",
   "debug",
@@ -38,6 +39,7 @@ export const ALL_UI_PAGES = [
   { path: "/community", name: "community", label: "社区", nav: true, module: "discord" },
   { path: "/local/manual-stats", name: "manual-stats", label: "手动统计", nav: true, module: "local" },
   { path: "/local/membership", name: "membership", label: "会员中心", nav: true, module: "local" },
+  { path: "/local/community-admin", name: "community-admin", label: "用户管理", nav: true, module: "local" },
   { path: "/telegram", name: "telegram", label: "Telegram", nav: false, module: "telegram" },
   { path: "/fetch", name: "fetch", label: "拉取", nav: true, module: "local" },
   { path: "/archives", name: "archives", label: "文稿", nav: true, module: "local" },

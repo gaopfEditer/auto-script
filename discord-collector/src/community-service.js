@@ -123,6 +123,7 @@ function memberPublic(row, opts = {}) {
       nextMinLevel: progress.next?.minLevel ?? null,
     },
     createdAt: row.created_at,
+    memberUid: row.member_uid || row.memberUid || "",
     membershipPlan: row.membership_plan || null,
     membershipExpiresAt: row.membership_expires_at || null,
     membershipActive: isMembershipActive(row),
@@ -133,6 +134,7 @@ function memberPublic(row, opts = {}) {
     out.hasPassword = Boolean(row.password_hash);
     out.telegramUserId = row.telegram_user_id || null;
     out.telegramUsername = row.telegram_username || null;
+    out.role = row.role || "user";
   }
   return out;
 }

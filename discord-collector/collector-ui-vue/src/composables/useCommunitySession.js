@@ -71,6 +71,7 @@ export function useCommunitySession() {
   async function loginWithEmail(body) {
     const data = await loginCommunityWithEmail(body);
     me.value = data.member ?? null;
+    await refreshMe();
     return data;
   }
 
@@ -80,6 +81,7 @@ export function useCommunitySession() {
   async function registerWithEmail(body) {
     const data = await registerCommunityWithEmail(body);
     me.value = data.member ?? null;
+    await refreshMe();
     return data;
   }
 
@@ -89,6 +91,7 @@ export function useCommunitySession() {
   async function loginWithGoogle(idToken) {
     const data = await loginCommunityWithGoogle(idToken);
     me.value = data.member ?? null;
+    await refreshMe();
     return data;
   }
 
@@ -96,6 +99,7 @@ export function useCommunitySession() {
   async function loginWithTelegram(widgetUser) {
     const data = await loginCommunityWithTelegram(widgetUser);
     me.value = data.member ?? null;
+    await refreshMe();
     return data;
   }
 

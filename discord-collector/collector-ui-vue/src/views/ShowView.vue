@@ -54,7 +54,7 @@ import {
 import { resetAttachmentImgDeadCache } from "../lib/showAttachmentImages.js";
 import { fetchOiReportQueue } from "../lib/oiReportQueueApi.js";
 import MemberLockOverlay from "../components/MemberLockOverlay.vue";
-import { memberLockedChannelIds, useMembership } from "../composables/useMembership.js";
+import { useMembership } from "../composables/useMembership.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 
 defineOptions({ name: "ShowView" });
@@ -240,9 +240,20 @@ const membershipDefaultChannelIds = computed(() => {
   return (currentGuildChannels.value || []).map((c) => c.channelId);
 });
 
-const memberLockedChannelSet = computed(
-  () => new Set(memberLockedChannelIds(membershipDefaultChannelIds.value)),
-);
+const PANGMAO_SHOW_CHANNEL_ID = "1562351038277619783";
+
+const memberLockedChannelSet = computed(() => {
+  if (canViewMemberContent.value) return new Set();
+  /** @type {Set<string>} */
+  const set = new Set();
+  for (const raw of membershipDefaultChannelIds.value) {
+    const cid = String(raw ?? "").trim();
+    if (!cid || cid === PANGMAO_SHOW_CHANNEL_ID) continue;
+    set.add(cid);
+    if (set.size >= 10) break;
+  }
+  return set;
+});
 
 /** @param {string} [channelId] */
 function isChannelMemberLocked(channelId) {
@@ -251,10 +262,8 @@ function isChannelMemberLocked(channelId) {
   return Boolean(cid && memberLockedChannelSet.value.has(cid));
 }
 
-const showChannelMessageLock = computed(() => {
-  if (canViewMemberContent.value || reportQueueOpen.value) return false;
-  return isChannelMemberLocked(selectedChannel.value?.channelId);
-});
+/** 非会员可进频道看历史；近 24h 由 API 模糊，不再整页挡消息 */
+const showChannelMessageLock = computed(() => false);
 const selectedMessages = computed(() => {
   const ch = selectedChannel.value?.channelId;
   if (!ch) return [];
@@ -2371,8 +2380,8 @@ onUnmounted(() => {
               <span
                 v-if="isChannelMemberLocked(item.ch.channelId)"
                 class="channel-member-lock"
-                title="会员频道：非会员无法查看完整消息"
-                aria-label="会员频道已锁定"
+                title="巨鲸榜前10频道：可查看24小时前历史，近24小时内容模糊"
+                aria-label="近24小时内容受限"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2" />
