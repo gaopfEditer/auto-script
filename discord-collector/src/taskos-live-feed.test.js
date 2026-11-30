@@ -10,6 +10,7 @@ import {
   AUTOSCRIPT_CDP_SOURCE,
   AUTOSCRIPT_ORDER_SOURCE,
   feedSourceList,
+  hongKongDay,
   loadFeedItemsFromFiles,
   mapCollectUiCard,
   mapCollectUiMessage,
@@ -422,9 +423,9 @@ test("enrichCdpItemsFromRunStart copies signal meta from run_start", () => {
 test("HTTP and WS follow the pangmao priority protocol", async () => {
   const pipelineDir = path.join(tmp, "srv-pipe");
   fs.mkdirSync(pipelineDir, { recursive: true });
-  const day = "2026-11-25";
+  const day = hongKongDay();
   fs.writeFileSync(path.join(pipelineDir, `${day}.jsonl`), `${JSON.stringify({
-    at: "2026-11-25T02:00:00.000Z",
+    at: `${day}T02:00:00.000+08:00`,
     event: "card_create",
     channelId: "kolvip-scan-37",
     cardId: 42,
@@ -483,6 +484,33 @@ test("HTTP and WS follow the pangmao priority protocol", async () => {
     });
     assert.equal(got[0].source, AUTOSCRIPT_CDP_SOURCE.id);
     assert.equal(got[0].type, "priority_card");
+
+    const pushRes = await fetch(`http://127.0.0.1:${port}/queue/priority/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cards: [
+          mapOperateCopyTradeCard({
+            source_mode: "binance_copy_trading",
+            list_id: "binance:copy:123",
+            author: "测试带单",
+            tweet_id: "push_ws_test_id",
+            created_at: "2026-11-30T08:00:00+08:00",
+            signal: {
+              coins: ["BTC"],
+              direction: "long",
+              raw_action: "开多",
+              copy_settlement: { status: "open", role: "open", symbol: "BTCUSDT", side: "long" },
+            },
+            text: "开多 BTC",
+          }),
+        ],
+      }),
+    });
+    assert.equal(pushRes.status, 200);
+    const pushBody = await pushRes.json();
+    assert.equal(pushBody.ok, true);
+    assert.ok(pushBody.emitted >= 1);
   } finally {
     await svc.close();
   }
