@@ -2,6 +2,7 @@
  * 本机对外优先队列兼容服务（与胖猫 msg-relay 协议对齐）：
  *   GET /queue/priority/sources
  *   GET /queue/priority?source=&limit=
+ *   POST /queue/priority/push  { cards: operate卡片[] | priority_card[] }
  *   GET /health
  *   WS  /ws/priority?token=
  * 只读文件与 collect:ui，不重启、不接入第二套实盘。
@@ -100,6 +101,39 @@ function sendJson(res, status, body) {
     "Access-Control-Allow-Origin": "*",
   });
   res.end(text);
+}
+
+function readRequestBody(req, limitBytes = 2 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (buf) => {
+      size += buf.length;
+      if (size > limitBytes) {
+        reject(new Error("body_too_large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(buf);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+/** @param {unknown[]} cards operate /api/signals/cards 行或已映射 priority_card */
+function mapIncomingPushCards(cards) {
+  const out = [];
+  for (const raw of cards || []) {
+    if (!raw || typeof raw !== "object") continue;
+    if (raw.type === "priority_card" && raw.id && raw.source) {
+      out.push(raw);
+      continue;
+    }
+    const mapped = mapOperateCopyTradeCard(raw);
+    if (mapped) out.push(mapped);
+  }
+  return out;
 }
 
 function capItems(items, limit = QUEUE_LIMIT) {
@@ -392,7 +426,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
       res.writeHead(204, {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Headers": "Authorization, X-Relay-Secret, Content-Type",
-        "Access-Control-Allow-Methods": "GET, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       });
       res.end();
       return;
@@ -404,6 +438,42 @@ export function createTaskosLiveFeedServer(opts = {}) {
         items: items.length,
         port: feedPort(),
       });
+      return;
+    }
+    if (url.pathname === "/queue/priority/push" && req.method === "POST") {
+      if (!requestAllowed(req, url, secret)) {
+        sendJson(res, 401, { error: "unauthorized" });
+        return;
+      }
+      readRequestBody(req)
+        .then((text) => {
+          let body;
+          try {
+            body = text ? JSON.parse(text) : {};
+          } catch {
+            sendJson(res, 400, { error: "invalid_json" });
+            return;
+          }
+          const list = Array.isArray(body?.cards)
+            ? body.cards
+            : Array.isArray(body?.items)
+              ? body.items
+              : body?.card && typeof body.card === "object"
+                ? [body.card]
+                : [];
+          const mapped = mapIncomingPushCards(list);
+          const pushed = publishNew(mapped, { mirror: false });
+          sendJson(res, 200, {
+            ok: true,
+            received: list.length,
+            mapped: mapped.length,
+            emitted: (pushed || []).length,
+          });
+        })
+        .catch((err) => {
+          const code = err && err.message === "body_too_large" ? 413 : 500;
+          sendJson(res, code, { error: err && err.message ? err.message : "push_failed" });
+        });
       return;
     }
     if (!requestAllowed(req, url, secret)) {
@@ -480,6 +550,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
         if (!disableCollect) {
           pollCollectUi().catch(() => {});
           setInterval(() => { if (!closed) pollCollectUi().catch(() => {}); }, 20000);
+          setInterval(() => { if (!closed) snapshotCopyFromOperate().catch(() => {}); }, 5000);
           openCollectWs();
         }
         const addr = server.address();
