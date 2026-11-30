@@ -146,6 +146,131 @@ function holdHoursFromCard(card) {
   return (closeMs - openMs) / 3_600_000;
 }
 
+/** @param {string} tip1 */
+export function truncateCopyLeadTip(tip1, maxLen = 80) {
+  const t = String(tip1 ?? "").trim();
+  if (!t) return null;
+  if (t.length <= maxLen) return t;
+  return `${t.slice(0, Math.max(1, maxLen - 1))}…`;
+}
+
+/** @param {string} tip1 */
+export function extractScaleHintFromTip1(tip1) {
+  const t = String(tip1 ?? "").trim();
+  if (!t || !/(资金|本金|杠杆|滚仓|AUM|aum)/i.test(t)) return null;
+  const parts = t.split(/[。；\n]/).map((s) => s.trim()).filter(Boolean);
+  for (const part of parts) {
+    if (/(资金|本金|杠杆|滚仓|AUM|aum)/i.test(part)) {
+      const hint = part.length > 56 ? `${part.slice(0, 55)}…` : part;
+      return hint;
+    }
+  }
+  return null;
+}
+
+/**
+ * 规则模板生成带单员可读画像（不调用 LLM）。
+ * @param {{
+ *   sigRange?: string,
+ *   windowLabel?: string,
+ *   winRate?: number|null,
+ *   settledTrips?: number,
+ *   tradeFrequency?: { per_day?: number, per_week?: number, basis_days?: number|null },
+ *   performance?: { sum_r?: number, avg_r?: number|null, sum_net_u_5?: number|null, wins?: number, losses?: number },
+ *   style?: { long_short_ratio?: string, avg_hold_hours?: number|null, long_count?: number, short_count?: number },
+ *   scale?: { value?: number, label?: string }|null,
+ *   tip1?: string|null,
+ * }} input
+ */
+export function buildCopyLeadPortrait(input) {
+  const sigRange = String(input.sigRange ?? "30");
+  const windowShort =
+    sigRange === "7"
+      ? "近7天"
+      : sigRange === "30"
+        ? "近30天"
+        : sigRange === "all"
+          ? "全部"
+          : String(input.windowLabel ?? "近30天").replace(/\s/g, "");
+
+  const settled = Number(input.settledTrips ?? 0) || 0;
+  const wr = input.winRate;
+  const clauses = [];
+
+  if (wr != null && Number.isFinite(Number(wr)) && settled > 0) {
+    clauses.push(`${windowShort}胜率 ${wr}%（${settled} 回合）`);
+  } else if (settled > 0) {
+    clauses.push(`${windowShort}已结算 ${settled} 回合，胜率暂无`);
+  } else {
+    clauses.push(`${windowShort}窗口内暂无已结算回合`);
+  }
+
+  const freq = input.tradeFrequency;
+  const perDay = freq?.per_day != null ? Number(freq.per_day) : 0;
+  const perWeek = freq?.per_week != null ? Number(freq.per_week) : 0;
+  if (perDay > 0) {
+    clauses.push(`约 ${perDay} 单/天、${perWeek} 单/周`);
+  }
+
+  const perf = input.performance ?? {};
+  const sumR = Number(perf.sum_r);
+  const avgR = perf.avg_r;
+  if (Number.isFinite(sumR) && settled > 0) {
+    const sign = sumR > 0 ? "+" : "";
+    let rClause = `累计 ${sign}${sumR}R`;
+    if (avgR != null && Number.isFinite(Number(avgR))) rClause += `（均 ${avgR}R）`;
+    clauses.push(rClause);
+  }
+  if (perf.sum_net_u_5 != null && Number.isFinite(Number(perf.sum_net_u_5))) {
+    const nu = Number(perf.sum_net_u_5);
+    const sign = nu > 0 ? "+" : "";
+    clauses.push(`净 U（5x）${sign}${nu}U`);
+  }
+
+  const scale = input.scale;
+  const hasConfigScale =
+    scale?.value != null &&
+    Number.isFinite(Number(scale.value)) &&
+    scale?.source !== "cards.net_u_5 均值" &&
+    scale?.field !== "net_u_5";
+  if (hasConfigScale) {
+    const v = Math.round(Number(scale.value) * 10) / 10;
+    clauses.push(`资产规模约 ${v >= 10000 ? Math.round(v) : v} U`);
+  } else if (scale?.value != null && scale?.field === "net_u_5") {
+    clauses.push(`开单保证金均值约 ${Math.round(Number(scale.value) * 10) / 10} U（非带单总 AUM）`);
+  } else {
+    let scaleClause = "配置未提供带单资产规模";
+    const hint = extractScaleHintFromTip1(input.tip1 ?? "");
+    if (hint) scaleClause += `；备注提及：${hint}`;
+    clauses.push(scaleClause);
+  }
+
+  const style = input.style ?? {};
+  const lc = Number(style.long_count ?? 0);
+  const sc = Number(style.short_count ?? 0);
+  const ratio = String(style.long_short_ratio ?? "–");
+  if (lc + sc > 0 && ratio !== "–") {
+    let styleClause = `多空 ${ratio}`;
+    if (style.avg_hold_hours != null && Number.isFinite(Number(style.avg_hold_hours))) {
+      styleClause += `，均持仓 ${style.avg_hold_hours}h`;
+    }
+    clauses.push(styleClause);
+  } else if (style.avg_hold_hours != null && Number.isFinite(Number(style.avg_hold_hours))) {
+    clauses.push(`均持仓 ${style.avg_hold_hours}h`);
+  }
+
+  const w = Number(perf.wins ?? 0);
+  const l = Number(perf.losses ?? 0);
+  if (w + l > 0 && settled > 0) {
+    clauses.push(`盈 ${w} · 亏 ${l}`);
+  }
+
+  const tipNote = truncateCopyLeadTip(input.tip1 ?? "", 80);
+  if (tipNote) clauses.push(`备注：${tipNote}`);
+
+  return clauses.join("；") + "。";
+}
+
 /**
  * @param {{
  *   name: string,
@@ -276,6 +401,77 @@ export function buildCopyLeadProfile(input) {
       ? Math.round((holdHours.reduce((a, b) => a + b, 0) / holdHours.length) * 10) / 10
       : null;
 
+  let wins = Number(stat.wins) || 0;
+  let losses = Number(stat.losses) || 0;
+  if (useLeadRow && leadRow) {
+    const lw = leadRow.wins ?? leadRow.win_count;
+    const ll = leadRow.losses ?? leadRow.loss_count;
+    if (lw != null && Number.isFinite(Number(lw))) wins = Number(lw);
+    if (ll != null && Number.isFinite(Number(ll))) losses = Number(ll);
+    if (wins + losses === 0 && settledCount > 0 && winRate != null && Number.isFinite(Number(winRate))) {
+      wins = Math.round((settledCount * Number(winRate)) / 100);
+      wins = Math.min(wins, settledCount);
+      losses = Math.max(0, settledCount - wins);
+    }
+  }
+
+  const tip1Raw =
+    leadConfig?.tip1 != null && String(leadConfig.tip1).trim()
+      ? String(leadConfig.tip1).trim()
+      : null;
+  const urlRaw =
+    leadConfig?.url != null && String(leadConfig.url).trim() ? String(leadConfig.url).trim() : null;
+
+  const portraitDraft = {
+    name: input.name,
+    sigSource: "binance_copy",
+    window: {
+      sig_range: sigRange,
+      api_range: apiRange,
+      label: windowOverride?.label ? String(windowOverride.label) : windowLabel,
+    },
+    win_rate_pct: winRate,
+    settled_trips: settledCount,
+    trade_frequency: {
+      per_day: freqPerDay,
+      per_week: freqPerWeek,
+      basis_days: coverageDays ?? spanDays,
+    },
+    performance: {
+      sum_r: Math.round(sumR * 100) / 100,
+      avg_r: avgR,
+      sum_net_u_5: plU != null ? Math.round(plU * 10) / 10 : null,
+      wins,
+      losses,
+    },
+    style: {
+      long_short_ratio:
+        shortCount > 0
+          ? `${longCount}:${shortCount}`
+          : longCount > 0
+            ? `${longCount}:0`
+            : "–",
+      avg_hold_hours: avgHoldHours,
+      long_count: longCount,
+      short_count: shortCount,
+    },
+    scale: scaleDisplay,
+    tip1: tip1Raw,
+    url: urlRaw,
+  };
+
+  const portraitText = buildCopyLeadPortrait({
+    sigRange,
+    windowLabel: portraitDraft.window.label,
+    winRate,
+    settledTrips: settledCount,
+    tradeFrequency: portraitDraft.trade_frequency,
+    performance: portraitDraft.performance,
+    style: portraitDraft.style,
+    scale: scaleDisplay,
+    tip1: tip1Raw,
+  });
+
   return {
     name: input.name,
     sigSource: "binance_copy",
@@ -307,9 +503,13 @@ export function buildCopyLeadProfile(input) {
       sum_r: Math.round(sumR * 100) / 100,
       avg_r: avgR,
       sum_net_u_5: plU != null ? Math.round(plU * 10) / 10 : null,
-      wins: Number(stat.wins) || 0,
-      losses: Number(stat.losses) || 0,
+      wins,
+      losses,
     },
+    tip1: tip1Raw,
+    url: urlRaw,
+    portrait: portraitText,
+    summary: portraitText,
     style: {
       long_count: longCount,
       short_count: shortCount,
@@ -393,5 +593,7 @@ export function sanitizeCopyLeadConfig(lead) {
     if (out[k] != null) continue;
     if (/aum|equity|wallet|margin|notional|scale/i.test(k) && v != null) out[k] = v;
   }
+  if (o.tip1 != null && String(o.tip1).trim()) out.tip1 = String(o.tip1).trim();
+  if (o.url != null && String(o.url).trim()) out.url = String(o.url).trim();
   return out;
 }

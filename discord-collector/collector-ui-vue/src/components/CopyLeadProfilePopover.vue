@@ -86,6 +86,19 @@ const coverageLine = computed(() => {
       <p v-if="loading" class="copy-lead-profile-muted">加载画像…</p>
       <p v-else-if="error" class="copy-lead-profile-err">{{ error }}</p>
       <template v-else-if="profile">
+        <p
+          v-if="profile.portrait || profile.summary"
+          class="copy-lead-profile-portrait"
+        >
+          {{ profile.portrait || profile.summary }}
+        </p>
+        <p
+          v-else-if="profile.tip1"
+          class="copy-lead-profile-tip"
+        >
+          备注：{{ profile.tip1 }}
+        </p>
+
         <p class="copy-lead-profile-cover">{{ coverageLine }}</p>
 
         <div class="copy-lead-profile-grid">
@@ -169,6 +182,17 @@ const coverageLine = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.copy-lead-profile-portrait {
+  margin: 0 0 0.45rem;
+  font-size: 0.74rem;
+  color: #e3e5e8;
+  line-height: 1.45;
+}
+.copy-lead-profile-tip {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  color: #b5bac1;
 }
 .copy-lead-profile-cover {
   margin: 0 0 0.45rem;
