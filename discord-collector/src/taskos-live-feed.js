@@ -175,7 +175,21 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
     });
   }
   return [...map.values()]
+    .map(attachCopyLeadCatalogAliases)
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh"));
+}
+
+/** task-os #98 读 total_r / settled；与 round_count / actual_r 同源 */
+export function attachCopyLeadCatalogAliases(row) {
+  if (!row || typeof row !== "object") return row;
+  const next = { ...row };
+  if (next.round_count != null && Number.isFinite(Number(next.round_count))) {
+    next.settled = Number(next.round_count);
+  }
+  if (next.actual_r != null && Number.isFinite(Number(next.actual_r))) {
+    next.total_r = Number(next.actual_r);
+  }
+  return next;
 }
 
 /** @param {Array<Record<string, unknown>>} leadRows */
@@ -193,9 +207,11 @@ export function copyLeadRowsToFeedSources(leadRows) {
     }
     if (row.round_count != null && Number.isFinite(Number(row.round_count))) {
       entry.round_count = Number(row.round_count);
+      entry.settled = Number(row.round_count);
     }
     if (row.actual_r != null && Number.isFinite(Number(row.actual_r))) {
       entry.actual_r = Number(row.actual_r);
+      entry.total_r = Number(row.actual_r);
     }
     if (row.enabled === false) entry.enabled = false;
     return entry;
