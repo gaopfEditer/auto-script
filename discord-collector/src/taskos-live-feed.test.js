@@ -49,12 +49,26 @@ test("copy lead sources carry win_rate from by_lead and rank", () => {
     rankRows: [{ name: "爽翻翻", win_rate: 55, count: 6, r: 1.2 }],
   });
   const sources = copyLeadRowsToFeedSources(rows);
-  assert.equal(sources.find((s) => s.leadId === "507")?.win_rate, 62.5);
-  assert.equal(sources.find((s) => s.leadId === "507")?.actual_r, 2.4);
+  const row507 = rows.find((r) => r.id === "507");
+  assert.equal(row507?.round_count, 8);
+  assert.equal(row507?.settled, 8);
+  assert.equal(row507?.actual_r, 2.4);
+  assert.equal(row507?.total_r, 2.4);
+  const src507 = sources.find((s) => s.leadId === "507");
+  assert.equal(src507?.win_rate, 62.5);
+  assert.equal(src507?.actual_r, 2.4);
+  assert.equal(src507?.total_r, 2.4);
+  assert.equal(src507?.round_count, 8);
+  assert.equal(src507?.settled, 8);
   const shuang = sources.find((s) => s.leadId === "x");
   assert.equal(shuang?.win_rate, 55);
+  assert.equal(shuang?.settled, 6);
+  assert.equal(shuang?.total_r, 1.2);
   const body = sourcesPayload({ copyLeads: rows });
-  assert.ok(body.sources.some((s) => s.id === "copy_lead_507" && s.win_rate === 62.5));
+  const api507 = body.sources.find((s) => s.id === "copy_lead_507");
+  assert.equal(api507?.win_rate, 62.5);
+  assert.equal(api507?.total_r, 2.4);
+  assert.equal(api507?.settled, 8);
 });
 
 test("dedupeCopyPriorityItems keeps settled round and drops stale open ghost", () => {
