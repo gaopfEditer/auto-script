@@ -55,10 +55,16 @@ const coverageLine = computed(() => {
   const from = fmtIsoShort(w.coverage_from);
   const to = fmtIsoShort(w.coverage_to);
   if (from === "–" && to === "–") {
-    return `统计窗口：${w.label || "–"}（Operate ${w.api_range || "–"}）· 本地无成交时间戳`;
+    return `${w.label || "统计窗口"} · 本地无成交时间戳`;
   }
   const days = w.coverage_days != null ? `，覆盖约 ${w.coverage_days} 天` : "";
-  return `数据覆盖 ${from} ～ ${to}${days} · API ${w.api_range || "–"}`;
+  const note =
+    w.local_all || props.range === "all"
+      ? " · 「全部」= 本地已同步数据（Operate last_90d + cards.db）"
+      : w.api_note
+        ? ` · ${w.api_note}`
+        : "";
+  return `数据覆盖 ${from} ～ ${to}${days} · ${w.label || "–"}${note}`;
 });
 </script>
 

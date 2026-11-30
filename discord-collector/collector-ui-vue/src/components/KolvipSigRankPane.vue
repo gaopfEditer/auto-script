@@ -100,8 +100,8 @@ function onRowLeave() {
 
     <div v-else class="kv-sig-rank-body">
       <p class="kv-sig-hint">
-        巨鲸口径与 kolvip「博主胜率分析」一致；实时带单来自本地 python-ai-operate（开平回合）；Telegram
-        为 channel_profiles 群组卡片 /eval 汇总。实时带单行悬停可查看带单员画像（胜率/频率/规模等，附数据覆盖区间）。
+        巨鲸口径与 kolvip「博主胜率分析」一致；实时带单来自本地 python-ai-operate（开平回合）；「全部」=
+        本地 Operate + cards.db 已同步回合（覆盖见明细/画像）。Telegram 为 channel_profiles /eval 汇总。实时带单行悬停可查看带单员画像。
       </p>
       <section class="card">
         <h2>榜单 <small>上榜需 ≥ {{ sig.rank?.min_count ?? 5 }} 单有结果</small></h2>

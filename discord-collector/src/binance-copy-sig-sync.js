@@ -21,13 +21,22 @@ import {
   mergeEnabledCopyLeadsIntoRankList,
   sanitizeCopyLeadConfig,
 } from "./copy-lead-profile.js";
+import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
+import {
+  buildSigWindowMeta,
+  computeSigCoverageFromRows,
+  dedupeCopyTradeRows,
+  filterCopyCardsBySigRange,
+  mergeCopyCardPools,
+} from "./binance-copy-sig-range.js";
+import { saveBinanceCopySigCardsPool } from "./binance-copy-sig-store.js";
 
 const log = createLogger("binance-copy-sig-sync");
 
-const RANGE_TO_API = Object.freeze({
+export const RANGE_TO_API = Object.freeze({
   7: "last_7d",
   30: "last_30d",
-  all: "last_30d",
+  all: "last_90d",
 });
 
 /**
@@ -75,14 +84,27 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   const st = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
   const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
   const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
+  const legs =
+    sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
   const sym = String(st.symbol || rt.symbol || sig.symbol_pair || (sig.coins || [])[0] || "").trim();
   const coin = sym.replace(/USDT.*$/i, "").replace(/USD$/i, "").trim() || sym;
-  const pnlRaw = st.pnl_pct ?? rt.actual_pnl_pct;
+  const pnlRaw = st.pnl_pct ?? rt.actual_pnl_pct ?? legs.pnl_pct;
   const pnl = pnlRaw != null ? Number(pnlRaw) : null;
-  const rRaw = st.actual_r ?? path.actual_r ?? rt.actual_r;
+  const rRaw = st.actual_r ?? path.actual_r ?? rt.actual_r ?? legs.actual_r;
   const r = rRaw != null ? Number(rRaw) : null;
   const openTime =
-    st.open_time ?? rt.open_time ?? st.open_time_label ?? rt.open_time_label ?? card.created_at ?? "";
+    st.open_time ??
+    rt.open_time ??
+    legs.open_time ??
+    st.open_time_label ??
+    rt.open_time_label ??
+    card.created_at ??
+    "";
+  const closeTime = st.close_time ?? rt.close_time ?? legs.close_time ?? st.settled_at ?? "";
+  const entryRaw = legs.open_entry_px ?? legs.entry_px ?? st.entry_px ?? sig.entry ?? path.entry;
+  const exitRaw = legs.close_exit_px ?? st.exit_px ?? rt.exit_px ?? legs.exit_px ?? path.exit;
+  const entry = entryRaw != null ? Number(entryRaw) : null;
+  const exitPx = exitRaw != null ? Number(exitRaw) : null;
   /** @type {Record<string, unknown>} */
   const row = {
     id: rowIdFromCard(card),
@@ -92,10 +114,14 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     status: st.status === "settled" ? "done" : st.status === "open" ? "open" : "signal",
     r: Number.isFinite(r) ? r : null,
     pnl_pct: Number.isFinite(pnl) ? pnl : null,
+    entry_px: Number.isFinite(entry) && entry > 0 ? entry : null,
+    exit_px: Number.isFinite(exitPx) && exitPx > 0 ? exitPx : null,
     open_time: String(openTime || ""),
+    close_time: String(closeTime || ""),
     at: String(card.created_at || card.display_time || openTime || ""),
     text: String(card.text || sig.summary || "").slice(0, 200),
     settled: st.status === "settled",
+    lead_id: leadIdFromCard(card),
   };
   if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
   return row;
@@ -172,32 +198,55 @@ function buildRankPayload(cards, leadNames, extras = {}) {
  * @param {Record<string, Record<string, unknown>>} [overlays]
  * @param {{ snapshotAt?: string, timezone?: string }} [nightlyMeta]
  */
-export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, nightlyMeta = {}) {
+export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, nightlyMeta = {}, opts = {}) {
+  const sigRange = String(opts.sigRange ?? "30");
+  const useLeadSummary = opts.useLeadSummary === true && sigRange === "30";
   const rows = (cards || []).filter((c) => String(c?.author || "").trim() === name);
-  const history = rows
+  let history = rows
     .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
     .filter((r) => r.id);
-  const settled = history.filter(
-    (h) => h.status === "done" || (h.pnl_pct != null && h.status !== "open" && h.pnl_kind !== "snapshot"),
-  );
-  const open = history
+  let open = history
     .filter((h) => h.status === "open")
     .map((h) => (h.pnl_kind === "snapshot" ? h : applyCopySnapshotOverlay(h, overlays[h.id] ?? null)));
+
+  const settledRaw = history.filter(
+    (h) => h.status === "done" || (h.pnl_pct != null && h.status !== "open" && h.pnl_kind !== "snapshot"),
+  );
+  const settledDeduped = dedupeCopyTradeRows(settledRaw);
+  const openDeduped = dedupeCopyTradeRows(open);
+  const settled = settledDeduped.rows;
+  open = openDeduped.rows;
+  const dedupeNote =
+    settledDeduped.removedDuplicates + openDeduped.removedDuplicates > 0
+      ? `已去重 ${settledDeduped.removedDuplicates + openDeduped.removedDuplicates} 条完全重复记录（同 id / 同开单指纹）`
+      : null;
 
   const wins = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) > 0.01).length;
   const losses = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) < -0.01).length;
   const count = settled.length;
   const sumR = settled.reduce((s, h) => s + (Number(h.r) || 0), 0);
+  const sumU = settled.reduce((s, h) => {
+    const nu = Number(h.net_u_5);
+    return Number.isFinite(nu) ? s + nu : s;
+  }, 0);
   const lr = leadRow && typeof leadRow === "object" ? leadRow : null;
-  const statR = lr?.sum_actual_r != null ? Number(lr.sum_actual_r) : sumR;
-  const statCount = lr?.trip_count != null ? Number(lr.trip_count) : count;
+  const statR = useLeadSummary && lr?.sum_actual_r != null ? Number(lr.sum_actual_r) : sumR;
+  const statCount = useLeadSummary && lr?.trip_count != null ? Number(lr.trip_count) : count;
   const statWr =
-    lr?.win_rate_pct != null
+    useLeadSummary && lr?.win_rate_pct != null
       ? Number(lr.win_rate_pct)
       : count
         ? Math.round((wins / count) * 1000) / 10
         : 0;
-  const plU = lr?.sum_net_u != null ? Number(lr.sum_net_u) : null;
+  const plU =
+    useLeadSummary && lr?.sum_net_u != null
+      ? Number(lr.sum_net_u)
+      : sumU
+        ? sumU
+        : null;
+
+  const coverage = computeSigCoverageFromRows([...settled, ...open]);
+  const window = buildSigWindowMeta(sigRange, coverage);
 
   const nightlyRows = [
     ...settled.map((h) => ({ ...h, settlement_state: "settled", pnl_kind: "settled" })),
@@ -214,9 +263,13 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
       wins,
       losses,
       sourceTag: "实时带单",
+      window,
+      dedupe_note: dedupeNote,
     },
     history: settled,
     open,
+    window,
+    dedupe_note: dedupeNote,
     nightly_stats: nightlyMeta.snapshotAt
       ? {
           timezone: nightlyMeta.timezone || COPY_SNAPSHOT_TZ,
@@ -278,20 +331,36 @@ export async function syncBinanceCopySigLocal(opts = {}) {
   const allNames = new Set();
   let nightlyOpenSnapshots = 0;
 
-  for (const range of ranges) {
-    const apiRange = RANGE_TO_API[range] || "last_30d";
-    let cards = [];
-    let byLead = {};
+  /** @type {unknown[]} */
+  let mergedPool = [];
+  /** @type {unknown[]} */
+  const poolChunks = [];
+  for (const apiRange of ["last_90d", "last_30d", "last_7d"]) {
     try {
       const data = await fetchJson(
         base,
-        `/api/signals/cards?limit=500&merge=1&source_mode=binance_copy_trading&range=${encodeURIComponent(apiRange)}`,
-        20000,
+        `/api/signals/cards?limit=4000&merge=1&source_mode=binance_copy_trading&range=${encodeURIComponent(apiRange)}`,
+        25000,
       );
-      cards = Array.isArray(data?.items) ? data.items : [];
+      const items = Array.isArray(data?.items) ? data.items : [];
+      if (items.length) poolChunks.push(items);
     } catch (e) {
-      throw new Error(`Operate 带单卡片不可用 (${base}): ${/** @type {Error} */ (e).message}`);
+      log.warn(`Operate cards ${apiRange}: ${/** @type {Error} */ (e).message}`);
     }
+  }
+  if (!poolChunks.length) {
+    throw new Error(`Operate 带单卡片不可用 (${base})`);
+  }
+  mergedPool = mergeCopyCardPools(...poolChunks, loadOperateCopyCardsFromLocalDb());
+  await saveBinanceCopySigCardsPool({
+    count: mergedPool.length,
+    merged_at: new Date().toISOString(),
+    sources: ["operate:last_90d/30d/7d", "local:cards.db"],
+  });
+
+  for (const range of ranges) {
+    const cards = filterCopyCardsBySigRange(mergedPool, range);
+    let byLead = {};
     try {
       const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
       byLead = cfg?.round_trip_summary?.by_lead || {};
@@ -313,13 +382,16 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     /** @type {Record<string, Record<string, unknown>>} */
     let overlays = {};
     let nightlyStatsForRank = null;
-    if (nightlySnapshot) {
-      const snap = await enrichCopyCardsOpenSnapshots(cards, {
+    {
+      const openOnly = cards.filter((c) => isCopySettlementOpen(c));
+      const snap = await enrichCopyCardsOpenSnapshots(openOnly, {
         snapshotAtMs,
         fetchPrice: opts.fetchPrice,
       });
       overlays = snap.overlays;
       nightlyOpenSnapshots += snap.enriched;
+    }
+    if (nightlySnapshot) {
       const nightlyRows = cards
         .filter((c) => isCopySettlementOpen(c))
         .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
@@ -368,6 +440,7 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
         overlays,
         bloggerMeta,
+        { sigRange: range, useLeadSummary: range === "30" },
       );
       blogger.profile = buildCopyLeadProfile({
         name,
@@ -376,9 +449,13 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         history: blogger.history,
         open: blogger.open,
         stat: blogger.stat,
-        leadRow: /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
+        leadRow:
+          range === "30"
+            ? /** @type {Record<string, unknown>|null} */ (leadSummary ?? null)
+            : null,
         leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
         syncedAt,
+        window: blogger.window,
       });
       await saveBinanceCopySigBlogger(name, range, blogger);
       bloggersDone += 1;

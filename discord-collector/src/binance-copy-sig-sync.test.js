@@ -71,6 +71,38 @@ test("applyCopySnapshotOverlay labels unsettled snapshot", () => {
   assert.match(String(next.display_pnl), /^-0\.80%$/);
 });
 
+test("buildBloggerPayload all range stats from cards not leadRow", () => {
+  const card30 = {
+    tweet_id: "c30",
+    author: "博主",
+    created_at: "2026-11-20T08:00:00+08:00",
+    signal: {
+      copy_settlement: { status: "settled", pnl_pct: 5, actual_r: 1 },
+      copy_round_legs: { open_time: "2026-11-20T08:00:00+08:00" },
+    },
+  };
+  const cardOld = {
+    tweet_id: "cold",
+    author: "博主",
+    created_at: "2026-10-01T08:00:00+08:00",
+    signal: {
+      copy_settlement: { status: "settled", pnl_pct: -3, actual_r: -0.5 },
+      copy_round_legs: { open_time: "2026-10-01T08:00:00+08:00" },
+    },
+  };
+  const only30 = buildBloggerPayload("博主", [card30], { trip_count: 1, win_rate_pct: 100 }, {}, {}, {
+    sigRange: "30",
+    useLeadSummary: true,
+  });
+  const allLocal = buildBloggerPayload("博主", [card30, cardOld], { trip_count: 1, win_rate_pct: 100 }, {}, {}, {
+    sigRange: "all",
+    useLeadSummary: false,
+  });
+  assert.equal(only30.stat.count, 1);
+  assert.equal(allLocal.stat.count, 2);
+  assert.notEqual(only30.stat.win_rate, allLocal.stat.win_rate);
+});
+
 test("enrichCopyCardsOpenSnapshots attaches snapshot pnl to open copy card", async () => {
   const { enrichCopyCardsOpenSnapshots } = await import("./binance-copy-open-snapshot.js");
   const cards = [

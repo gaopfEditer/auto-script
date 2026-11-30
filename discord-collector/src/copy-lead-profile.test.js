@@ -74,16 +74,23 @@ test("buildCopyLeadProfile marks window and coverage from card times", () => {
   assert.ok(profile.style.avg_hold_hours > 0);
 });
 
-test("buildCopyLeadProfile all range does not claim full history", () => {
+test("buildCopyLeadProfile all range uses local label", () => {
   const profile = buildCopyLeadProfile({
     name: "X",
     sigRange: "all",
-    history: [],
+    history: [{ status: "done", r: 1, open_time: "2026-09-01T08:00:00+08:00" }],
     open: [],
-    stat: {},
+    stat: { win_rate: 100, count: 1 },
+    window: {
+      label: "全部（本地已同步数据）",
+      local_all: true,
+      coverage_from: "2026-09-01T08:00:00.000Z",
+      coverage_to: "2026-11-30T08:00:00.000Z",
+    },
   });
-  assert.match(profile.window.label, /last_30d/);
-  assert.equal(profile.win_rate_pct, null);
+  assert.equal(profile.window.local_all, true);
+  assert.match(profile.window.label, /本地/);
+  assert.equal(profile.win_rate_pct, 100);
 });
 
 test("parseTradeTimeMs accepts seconds timestamp", () => {

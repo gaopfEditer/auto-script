@@ -348,6 +348,11 @@ async function main() {
     void import("./kolvip-eval-rank.js").then((m) => m.ensureKolvipEvalRankFromSig());
     void import("./kolvip-api-catalog.js").then((m) => m.loadKolvipCatalogCache());
   }
+  if (config.binanceCopyPnlSnapshotIntervalMs > 0) {
+    void import("./binance-copy-pnl-snapshot.js").then((m) =>
+      m.startBinanceCopyPnlSnapshotJob(config.binanceCopyPnlSnapshotIntervalMs),
+    );
+  }
   registerKolvipManualBackfillRoutes(app, { store, signalCards });
   registerTodayAutotradePnlRoutes(app, { store });
   registerCommunityRoutes(app, store, createLogger("community"), broadcast, { communityFeed });
