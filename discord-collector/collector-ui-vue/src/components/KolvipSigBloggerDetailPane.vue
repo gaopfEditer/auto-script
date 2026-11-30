@@ -24,7 +24,12 @@ const displayChannelLabel = computed(() => {
   return maskKolChannelLabel(props.channelLabel);
 });
 
-// sig 为 reactive 包裹，模板直接读字段
+const coverageLine = computed(() => sig.fmtCoverageLine());
+const dedupeNote = computed(() => String(sig.blogger?.dedupe_note || sig.stat?.dedupe_note || ""));
+const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
+const snapHistory = computed(() =>
+  Array.isArray(sig.pnlSnapshots?.history) ? sig.pnlSnapshots.history.slice(0, 6) : [],
+);
 </script>
 
 <template>
@@ -39,6 +44,9 @@ const displayChannelLabel = computed(() => {
     </template>
     <template v-else>
       <h2 class="kolvip-sig-detail-name">{{ displayBloggerName }}</h2>
+      <p v-if="coverageLine" class="kolvip-sig-cover">{{ coverageLine }}</p>
+      <p v-if="dedupeNote" class="kolvip-sig-dedupe">{{ dedupeNote }}</p>
+
       <div v-if="sig.stat" class="kolvip-sig-kpis">
         <div>
           <b :class="sig.stat.win_rate >= 50 ? 'up' : 'dn'">{{ sig.stat.count ? sig.stat.win_rate + "%" : "–" }}</b>
@@ -62,21 +70,60 @@ const displayChannelLabel = computed(() => {
         </div>
       </div>
 
+      <section v-if="latestSnap" class="kv-snap-block">
+        <h3>
+          浮动盈亏快照
+          <small class="kv-time">{{ sig.fmtOpenTime({ at: latestSnap.snapshot_at }) }}</small>
+        </h3>
+        <p class="kolvip-sig-detail-muted kv-snap-sum">
+          合计
+          <span
+            class="n"
+            :class="Number(latestSnap.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'"
+          >
+            {{ latestSnap.total_unrealized_pnl_pct != null ? `${latestSnap.total_unrealized_pnl_pct > 0 ? "+" : ""}${latestSnap.total_unrealized_pnl_pct}%` : "–" }}
+          </span>
+          · {{ latestSnap.open_count ?? 0 }} 笔未平
+        </p>
+        <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
+          <li v-for="(h, i) in snapHistory" :key="i">
+            {{ sig.fmtOpenTime({ at: h.snapshot_at }) }}
+            <span :class="Number(h.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'">
+              {{ h.total_unrealized_pnl_pct }}%
+            </span>
+          </li>
+        </ul>
+      </section>
+
       <h3>进行中 <span v-if="sig.openList.length" class="kv-live">● {{ sig.openList.length }}</span></h3>
       <p v-if="!sig.openList.length" class="kolvip-sig-detail-muted">无进行中单子</p>
-      <ul v-else class="kv-open">
-        <li v-for="s in sig.openList" :key="s.id">
-          <b>{{ sig.rowCoin(s) }}</b> {{ sig.sideLabel(s.side) }}
-          <span
-            v-if="s.pnl_pct != null"
-            class="n"
-            :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
-          >
-            {{ sig.fmtRowYield(s) }}
-          </span>
-          <small v-else>{{ s.status }}</small>
-        </li>
-      </ul>
+      <div v-else class="kv-tbl-wrap kv-open-wrap">
+        <table class="kv-tbl">
+          <thead>
+            <tr>
+              <th>币种</th>
+              <th>方向</th>
+              <th>开单时间</th>
+              <th>开仓价</th>
+              <th>浮动盈亏</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in sig.openList" :key="sig.rowKey(s)">
+              <td><b>{{ sig.rowCoin(s) }}</b></td>
+              <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+              <td class="kv-time">{{ sig.fmtOpenTime(s) }}</td>
+              <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
+              <td
+                class="n"
+                :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+              >
+                {{ s.pnl_pct != null ? sig.fmtRowYield(s) : "–" }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h3>历史单子 <small>{{ sig.history.length }} 笔</small></h3>
       <div class="kv-tbl-wrap">
@@ -88,10 +135,13 @@ const displayChannelLabel = computed(() => {
               <th>结果</th>
               <th>收益</th>
               <th>开单时间</th>
+              <th>开仓价</th>
+              <th>平仓时间</th>
+              <th>平仓价</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in sig.history" :key="s.id">
+            <tr v-for="s in sig.history" :key="sig.rowKey(s)">
               <td><b>{{ sig.rowCoin(s) }}</b></td>
               <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
               <td>{{ s.status }}</td>
@@ -102,6 +152,9 @@ const displayChannelLabel = computed(() => {
                 {{ sig.fmtRowYield(s) }}
               </td>
               <td class="kv-time" :title="sig.fmtOpenTime(s)">{{ sig.fmtOpenTime(s) }}</td>
+              <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
+              <td class="kv-time">{{ sig.fmtCloseTime(s) }}</td>
+              <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
             </tr>
           </tbody>
         </table>
@@ -150,6 +203,17 @@ const displayChannelLabel = computed(() => {
   margin: 0.55rem 0 0.35rem;
   font-size: 0.9rem;
 }
+.kolvip-sig-cover {
+  margin: 0 0 0.35rem;
+  font-size: 0.68rem;
+  color: #949ba4;
+  line-height: 1.35;
+}
+.kolvip-sig-dedupe {
+  margin: 0 0 0.35rem;
+  font-size: 0.65rem;
+  color: #72767d;
+}
 .kolvip-sig-detail-muted {
   color: #949ba4;
   padding: 0.75rem 0.65rem;
@@ -181,18 +245,28 @@ h3 small {
 .kv-live {
   color: #49e57a;
 }
-.kv-open {
+.kv-open-wrap {
+  max-height: 220px;
+}
+.kv-snap-block {
+  margin-bottom: 0.25rem;
+}
+.kv-snap-sum {
+  padding: 0 !important;
+  margin: 0 0 0.35rem;
+}
+.kv-snap-hist {
   list-style: none;
-  margin: 0;
+  margin: 0 0 0.5rem;
   padding: 0;
-}
-.kv-open li {
-  padding: 0.2rem 0;
-  border-bottom: 1px solid rgba(64, 66, 73, 0.6);
-}
-.kv-open small {
+  font-size: 0.68rem;
   color: #949ba4;
-  margin-left: 0.35rem;
+}
+.kv-snap-hist li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.12rem 0;
 }
 .kv-tbl-wrap {
   flex: 1;

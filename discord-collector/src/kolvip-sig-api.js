@@ -318,6 +318,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
         sigSource: hit.sigSource,
         memberAccess,
       });
+      if (hit.sigSource === "binance_copy") {
+        try {
+          const { loadCopyPnlSnapshotHistoryForLead } = await import("./binance-copy-pnl-snapshot.js");
+          const snaps = await loadCopyPnlSnapshotHistoryForLead(name, 8);
+          if (snaps.latest) detail.pnl_snapshots = snaps;
+        } catch {
+          /* optional */
+        }
+      }
       res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...detail });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });

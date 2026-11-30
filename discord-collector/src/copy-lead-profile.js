@@ -29,14 +29,14 @@ export const COPY_LEAD_SCALE_KEYS = Object.freeze([
 export const COPY_API_RANGE_BY_SIG_RANGE = Object.freeze({
   7: "last_7d",
   30: "last_30d",
-  all: "last_30d",
+  all: "local_all",
 });
 
 /** @type {Record<string, string>} */
 export const COPY_WINDOW_LABEL_BY_SIG_RANGE = Object.freeze({
   7: "近 7 天",
   30: "近 30 天",
-  all: "近 30 天（榜单「全部」= Operate last_30d）",
+  all: "全部（本地已同步数据）",
 });
 
 /**
@@ -157,12 +157,15 @@ function holdHoursFromCard(card) {
  *   leadRow?: Record<string, unknown>|null,
  *   leadConfig?: Record<string, unknown>|null,
  *   syncedAt?: string,
+ *   window?: Record<string, unknown>|null,
  * }} input
  */
 export function buildCopyLeadProfile(input) {
   const sigRange = String(input.sigRange ?? "30");
   const apiRange = COPY_API_RANGE_BY_SIG_RANGE[sigRange] || "last_30d";
   const windowLabel = COPY_WINDOW_LABEL_BY_SIG_RANGE[sigRange] || "近 30 天";
+  const windowOverride =
+    input.window && typeof input.window === "object" ? /** @type {Record<string, unknown>} */ (input.window) : null;
 
   const history = Array.isArray(input.history) ? input.history : [];
   const open = Array.isArray(input.open) ? input.open : [];
@@ -185,10 +188,12 @@ export function buildCopyLeadProfile(input) {
     if (Number.isFinite(ms)) allTimes.push(ms);
   }
 
-  let coverageFrom = null;
-  let coverageTo = null;
-  let coverageDays = null;
-  if (allTimes.length) {
+  let coverageFrom =
+    windowOverride?.coverage_from != null ? String(windowOverride.coverage_from) : null;
+  let coverageTo = windowOverride?.coverage_to != null ? String(windowOverride.coverage_to) : null;
+  let coverageDays =
+    windowOverride?.coverage_days != null ? Number(windowOverride.coverage_days) : null;
+  if ((!coverageFrom || !coverageTo) && allTimes.length) {
     const min = Math.min(...allTimes);
     const max = Math.max(...allTimes);
     coverageFrom = new Date(min).toISOString();
@@ -196,21 +201,23 @@ export function buildCopyLeadProfile(input) {
     coverageDays = Math.max(1, Math.round((max - min) / 86_400_000) + 1);
   }
 
+  const cardSettledCount = history.filter((h) => h.status === "done" || h.settled === true).length || history.length;
+  const useLeadRow = sigRange === "30" && leadRow;
   const settledCount =
-    leadRow?.trip_count != null && Number.isFinite(Number(leadRow.trip_count))
+    useLeadRow && leadRow.trip_count != null && Number.isFinite(Number(leadRow.trip_count))
       ? Number(leadRow.trip_count)
-      : history.filter((h) => h.status === "done" || h.settled === true).length || history.length;
+      : cardSettledCount;
 
   const hasSettled = settledCount > 0;
   const winRate =
-    leadRow?.win_rate_pct != null && Number.isFinite(Number(leadRow.win_rate_pct))
+    useLeadRow && leadRow.win_rate_pct != null && Number.isFinite(Number(leadRow.win_rate_pct))
       ? Number(leadRow.win_rate_pct)
       : stat.win_rate != null && Number.isFinite(Number(stat.win_rate)) && hasSettled
         ? Number(stat.win_rate)
         : null;
 
   const sumR =
-    leadRow?.sum_actual_r != null && Number.isFinite(Number(leadRow.sum_actual_r))
+    useLeadRow && leadRow.sum_actual_r != null && Number.isFinite(Number(leadRow.sum_actual_r))
       ? Number(leadRow.sum_actual_r)
       : history.reduce((s, h) => s + (Number(h.r) || 0), 0);
   const avgR = settledCount > 0 ? Math.round((sumR / settledCount) * 1000) / 1000 : null;
@@ -235,10 +242,8 @@ export function buildCopyLeadProfile(input) {
   }
 
   const signalCount = (input.cards || []).length || history.length + open.length;
-  const spanDays =
-    coverageDays ??
-    (sigRange === "7" ? 7 : sigRange === "30" || sigRange === "all" ? 30 : 30);
-  const freqPerDay = signalCount > 0 ? Math.round((signalCount / spanDays) * 100) / 100 : 0;
+  const spanDays = coverageDays ?? (sigRange === "7" ? 7 : sigRange === "30" ? 30 : 30);
+  const freqPerDay = signalCount > 0 ? Math.round((signalCount / Math.max(1, spanDays)) * 100) / 100 : 0;
   const freqPerWeek = Math.round(freqPerDay * 7 * 100) / 100;
 
   const scale = pickCopyLeadScaleField(leadConfig, leadRow);
@@ -262,7 +267,7 @@ export function buildCopyLeadProfile(input) {
       : null);
 
   const plU =
-    leadRow?.sum_net_u != null && Number.isFinite(Number(leadRow.sum_net_u))
+    useLeadRow && leadRow.sum_net_u != null && Number.isFinite(Number(leadRow.sum_net_u))
       ? Number(leadRow.sum_net_u)
       : null;
 
@@ -277,10 +282,12 @@ export function buildCopyLeadProfile(input) {
     window: {
       sig_range: sigRange,
       api_range: apiRange,
-      label: windowLabel,
+      label: windowOverride?.label ? String(windowOverride.label) : windowLabel,
+      local_all: sigRange === "all",
       coverage_from: coverageFrom,
       coverage_to: coverageTo,
       coverage_days: coverageDays,
+      api_note: windowOverride?.api_note ? String(windowOverride.api_note) : null,
       synced_at: input.syncedAt || null,
     },
     scale: scaleDisplay,

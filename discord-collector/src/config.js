@@ -1005,6 +1005,11 @@ export const config = {
     0,
     Number(process.env.KOLVIP_SIG_SYNC_INTERVAL_MS ?? 120_000) || 0
   ),
+  /** 币安带单未平仓浮动盈亏快照间隔（默认 30 分钟；0=关）。写入 data/binance-copy-sig/pnl-snapshots/ */
+  binanceCopyPnlSnapshotIntervalMs: Math.max(
+    0,
+    Number(process.env.BINANCE_COPY_PNL_SNAPSHOT_INTERVAL_MS ?? 1_800_000) || 0
+  ),
   /** OI → Telegram 形态卡片回测（validate backtestPolicy=telegram_oi） */
   tgSignalBacktestMajorStepPct: Number(process.env.TG_SIGNAL_BACKTEST_MAJOR_STEP_PCT ?? 0.5),
   tgSignalBacktestMajorInitialH: Number(process.env.TG_SIGNAL_BACKTEST_MAJOR_INITIAL_H ?? 3),

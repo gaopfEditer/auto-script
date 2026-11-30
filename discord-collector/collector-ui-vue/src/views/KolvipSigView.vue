@@ -21,7 +21,7 @@ const rank = ref(null);
 const blogger = ref(null);
 const selectedName = ref("");
 
-const rangeLabels = { 7: "近 7 天", 30: "近 30 天", all: "全部" };
+const rangeLabels = { 7: "近 7 天", 30: "近 30 天", all: "全部（本地）" };
 
 async function loadRank() {
   loading.value = true;

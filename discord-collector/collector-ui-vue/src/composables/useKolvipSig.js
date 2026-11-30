@@ -65,7 +65,11 @@ export function useKolvipSig() {
   const selectedSigSource = ref("");
   const sourceFlags = ref(loadSourceFlags());
 
-  const rangeLabels = { 7: "近 7 天", 30: "近 30 天", all: "全部" };
+  const rangeLabels = {
+    7: "近 7 天",
+    30: "近 30 天",
+    all: "全部（本地）",
+  };
   const sourceLabels = { kolvip: "巨鲸", copy: "实时带单", telegram: "Telegram" };
 
   function persistSourceFlags() {
@@ -93,6 +97,15 @@ export function useKolvipSig() {
   const stat = computed(() => blogger.value?.stat || null);
   const history = computed(() => (Array.isArray(blogger.value?.history) ? blogger.value.history : []));
   const openList = computed(() => (Array.isArray(blogger.value?.open) ? blogger.value.open : []));
+  const coverageMeta = computed(() => {
+    const w = blogger.value?.window || blogger.value?.stat?.window || blogger.value?.profile?.window;
+    return w && typeof w === "object" ? w : null;
+  });
+  const pnlSnapshots = computed(() =>
+    blogger.value?.pnl_snapshots && typeof blogger.value.pnl_snapshots === "object"
+      ? blogger.value.pnl_snapshots
+      : null,
+  );
 
   async function loadRank() {
     loading.value = true;
@@ -278,6 +291,44 @@ export function useKolvipSig() {
   }
 
   /** @param {{ entry_time?: number, call_time?: number, at?: string }} row */
+  function fmtPrice(px) {
+    const n = Number(px);
+    if (!Number.isFinite(n) || n <= 0) return "–";
+    if (n >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    if (n >= 1) return String(Math.round(n * 1000) / 1000);
+    return String(Math.round(n * 1e6) / 1e6);
+  }
+
+  function fmtCoverageLine() {
+    const w = coverageMeta.value;
+    if (!w) return "";
+    const from = fmtOpenTime({ at: w.coverage_from });
+    const to = fmtOpenTime({ at: w.coverage_to });
+    const label = String(w.label || rangeLabels[range.value] || "");
+    if (from === "–" && to === "–") {
+      return `${label} · 暂无可解析的开平时间`;
+    }
+    const days = w.coverage_days != null ? `（约 ${w.coverage_days} 天）` : "";
+    const note =
+      w.local_all || range.value === "all"
+        ? "「全部」= 本地 Operate + cards.db 已同步回合，非官方 180 天接口"
+        : "";
+    return `覆盖 ${from} ～ ${to}${days} · ${label}${note ? ` · ${note}` : ""}`;
+  }
+
+  /** @param {{ close_time?: string, at?: string }} row */
+  function fmtCloseTime(row) {
+    const raw = row?.close_time;
+    if (!raw) return "–";
+    return fmtOpenTime({ at: raw, open_time: raw });
+  }
+
+  function rowKey(row) {
+    const id = String(row?.id ?? "").trim();
+    if (id) return id;
+    return `${row?.coin || ""}-${row?.open_time || ""}-${row?.entry_px || ""}`;
+  }
+
   function fmtOpenTime(row) {
     const openLabel = String(row?.open_time ?? "").trim();
     if (openLabel && !/^\d{10,}$/.test(openLabel)) return openLabel;
@@ -325,6 +376,8 @@ export function useKolvipSig() {
     stat,
     history,
     openList,
+    coverageMeta,
+    pnlSnapshots,
     loadRank,
     loadBlogger,
     loadMeta,
@@ -340,6 +393,10 @@ export function useKolvipSig() {
     rowCoin,
     rowSideUp,
     fmtOpenTime,
+    fmtCloseTime,
+    fmtPrice,
+    fmtCoverageLine,
+    rowKey,
     init,
   });
 }
