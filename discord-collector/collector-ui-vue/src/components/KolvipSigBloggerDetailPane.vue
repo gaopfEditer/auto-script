@@ -30,6 +30,17 @@ const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
 const snapHistory = computed(() =>
   Array.isArray(sig.pnlSnapshots?.history) ? sig.pnlSnapshots.history.slice(0, 6) : [],
 );
+const historyCountDisplay = computed(() => {
+  const official = Number(sig.stat?.count);
+  const local = sig.history.length;
+  if (Number.isFinite(official) && official > 0) {
+    const note = String(sig.stat?.settled_count_note || sig.blogger?.settled_count_note || "");
+    if (note) return `${official} 笔 · ${note}`;
+    if (official > local) return `${official} 笔 · 官方已结算 ${official}，本地明细 ${local}`;
+    return `${official} 笔`;
+  }
+  return `${local} 笔`;
+});
 </script>
 
 <template>
@@ -55,6 +66,10 @@ const snapHistory = computed(() =>
         <div>
           <b>{{ sig.stat.pl || "–" }}</b>
           <small>盈亏比</small>
+        </div>
+        <div>
+          <b>{{ sig.stat.count ?? 0 }}</b>
+          <small>已结算（单）</small>
         </div>
         <div>
           <b :class="sig.stat.r >= 0 ? 'up' : 'dn'">{{ sig.fmtR(sig.stat.r) }}</b>
@@ -130,7 +145,7 @@ const snapHistory = computed(() =>
         </table>
       </div>
 
-      <h3>历史单子 <small>{{ sig.history.length }} 笔</small></h3>
+      <h3>历史单子 <small>{{ historyCountDisplay }}</small></h3>
       <div class="kv-tbl-wrap">
         <table class="kv-tbl">
           <thead>

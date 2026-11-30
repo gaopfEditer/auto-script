@@ -14,10 +14,21 @@ test("mergeEnabledCopyLeadsIntoRankList 7d does not stamp last_30d trip_count", 
     [{ id: "5221328836951983617", name: "Eth孙满仓", enabled: true }],
     { 5221328836951983617: { trip_count: 36, win_rate_pct: 70, sum_actual_r: 3 } },
     {},
-    { sigRange: "7" },
+    { sigRange: "7", byLead30: { 5221328836951983617: { trip_count: 36 } } },
   );
   assert.equal(merged.length, 1);
   assert.equal(merged[0].count, 0);
+});
+
+test("mergeEnabledCopyLeadsIntoRankList 7d uses last_7d when present", () => {
+  const merged = mergeEnabledCopyLeadsIntoRankList(
+    [],
+    [{ id: "9", name: "Eth孙满仓", enabled: true }],
+    { 9: { trip_count: 5, win_rate_pct: 55 } },
+    {},
+    { sigRange: "7", byLead30: { 9: { trip_count: 36 } } },
+  );
+  assert.equal(merged[0].count, 5);
 });
 
 test("mergeEnabledCopyLeadsIntoRankList adds enabled lead with zero trips", () => {

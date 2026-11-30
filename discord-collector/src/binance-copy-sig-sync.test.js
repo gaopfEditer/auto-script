@@ -5,11 +5,8 @@ import {
   applyCopySnapshotOverlay,
   copyOpenUnrealizedPnlPct,
 } from "./binance-copy-open-snapshot.js";
-import {
-  augmentCopyStatFromLeadRow,
-  buildBloggerPayload,
-  cardToHistoryRow,
-} from "./binance-copy-sig-sync.js";
+import { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
+import { buildBloggerPayload, cardToHistoryRow } from "./binance-copy-sig-sync.js";
 
 test("copy open snapshot pnl matches operate price move percent", () => {
   assert.equal(copyOpenUnrealizedPnlPct(100, 102, false), 2);
@@ -118,18 +115,26 @@ test("buildBloggerPayload all stat count 不低于 30d by_lead", () => {
   const leadRow = { trip_count: 36, win_rate_pct: 70, sum_actual_r: 5.2 };
   const w30 = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "30" });
   const wall = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "all" });
-  const w7 = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "7" });
+  const w7 = buildBloggerPayload(
+    "Eth孙满仓",
+    cards,
+    { trip_count: 8, win_rate_pct: 60 },
+    {},
+    {},
+    { sigRange: "7" },
+  );
   assert.equal(w30.stat.count, 36);
   assert.equal(wall.stat.count, 36);
-  assert.equal(w7.stat.count, 6);
+  assert.equal(w7.stat.count, 8);
   assert.ok(wall.stat.count >= w30.stat.count);
-  assert.ok(w30.stat.count >= w7.stat.count);
+  assert.equal(wall.settled_count_note, "官方已结算 36，本地明细 6");
+  assert.equal(wall.stat.settled_count_note, "官方已结算 36，本地明细 6");
 });
 
-test("augmentCopyStatFromLeadRow 7d ignores lead summary", () => {
+test("augmentCopyStatFromLeadRow 7d uses 7d lead summary when higher", () => {
   const base = { count: 3, wins: 2, losses: 1, sumR: 1, sumU: 10, winRate: 66.7 };
-  const next = augmentCopyStatFromLeadRow("7", base, { trip_count: 99 });
-  assert.equal(next.count, 3);
+  const next = augmentCopyStatFromLeadRow("7", base, { trip_count: 99, win_rate_pct: 80 });
+  assert.equal(next.count, 99);
 });
 
 test("enrichCopyCardsOpenSnapshots attaches snapshot pnl to open copy card", async () => {
