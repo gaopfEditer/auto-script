@@ -28,6 +28,7 @@ function bloggerPath(name, range) {
 }
 
 const META_PATH = path.join(BINANCE_COPY_SIG_DATA_DIR, "meta.json");
+const LEADS_INDEX_PATH = path.join(BINANCE_COPY_SIG_DATA_DIR, "leads-index.json");
 
 async function ensureDirs() {
   await fs.mkdir(path.join(BINANCE_COPY_SIG_DATA_DIR, "blogger"), { recursive: true });
@@ -110,4 +111,28 @@ export async function loadBinanceCopySigBlogger(name, range) {
   } catch {
     return null;
   }
+}
+
+/**
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function loadBinanceCopyLeadsIndex() {
+  try {
+    const raw = await fs.readFile(LEADS_INDEX_PATH, "utf8");
+    return JSON.parse(raw);
+  } catch {
+    return { leads: [], by_lead: {} };
+  }
+}
+
+/**
+ * @param {Record<string, unknown>} data
+ */
+export async function saveBinanceCopyLeadsIndex(data) {
+  await ensureDirs();
+  await fs.writeFile(
+    LEADS_INDEX_PATH,
+    `${JSON.stringify({ ...data, updatedAt: new Date().toISOString() }, null, 2)}\n`,
+    "utf8",
+  );
 }
