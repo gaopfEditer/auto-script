@@ -99,7 +99,7 @@ export function filterCopyCardsBySigRange(cards, sigRange, nowMs = Date.now()) {
   const cutoff = nowMs - days * 86_400_000;
   return (cards || []).filter((card) => {
     const ms = copyCardTradeAnchorMs(card);
-    return !Number.isFinite(ms) || ms >= cutoff;
+    return Number.isFinite(ms) && ms >= cutoff;
   });
 }
 

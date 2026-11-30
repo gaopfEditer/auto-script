@@ -10,6 +10,40 @@ import { buildCopyPnlSnapshotPayload } from "./binance-copy-pnl-snapshot.js";
 
 const NOW = Date.parse("2026-11-30T12:00:00+08:00");
 
+test("filterCopyCardsBySigRange separates 7 30 and drops untimed from bounded windows", () => {
+  const untimed = {
+    tweet_id: "u",
+    author: "A",
+    signal: { copy_settlement: { status: "settled" } },
+  };
+  const mid = {
+    tweet_id: "mid",
+    author: "A",
+    signal: {
+      copy_settlement: { status: "settled", open_time: "2026-11-20T08:00:00+08:00" },
+    },
+  };
+  const recent = {
+    tweet_id: "new",
+    author: "A",
+    signal: {
+      copy_settlement: { status: "settled", open_time: "2026-11-28T08:00:00+08:00" },
+    },
+  };
+  const pool = [untimed, mid, recent];
+  const r7 = filterCopyCardsBySigRange(pool, "7", NOW);
+  const r30 = filterCopyCardsBySigRange(pool, "30", NOW);
+  const rall = filterCopyCardsBySigRange(pool, "all", NOW);
+  assert.equal(r7.length, 1);
+  assert.equal(r7[0].tweet_id, "new");
+  assert.equal(r30.length, 2);
+  assert.equal(rall.length, 3);
+  assert.notDeepEqual(
+    r7.map((c) => c.tweet_id).sort(),
+    r30.map((c) => c.tweet_id).sort(),
+  );
+});
+
 test("filterCopyCardsBySigRange all keeps older than 30d", () => {
   const old = {
     tweet_id: "old",

@@ -338,7 +338,9 @@ export function buildCopyLeadProfile(input) {
  * @param {Record<string, Record<string, unknown>>} byLead
  * @param {Record<string, string>} idToName
  */
-export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, idToName) {
+export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, idToName, opts = {}) {
+  const sigRange = String(opts.sigRange ?? "30");
+  const useLeadTripSummary = sigRange === "30" || sigRange === "all";
   const out = Array.isArray(list) ? [...list] : [];
   const names = new Set(out.map((r) => String(r.name ?? "").trim()).filter(Boolean));
   for (const lead of enabledLeads || []) {
@@ -348,7 +350,8 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
     const name = String(lead.name ?? idToName[lid] ?? "").trim() || lid;
     if (names.has(name)) continue;
     const lr = byLead?.[lid];
-    const count = lr?.trip_count != null ? Number(lr.trip_count) : 0;
+    const count =
+      useLeadTripSummary && lr?.trip_count != null ? Number(lr.trip_count) : 0;
     const wr =
       lr?.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
         ? Number(lr.win_rate_pct)
