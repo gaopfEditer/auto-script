@@ -1,15 +1,19 @@
 /**
- * 立即跑一轮评估待结算：node src/card-eval-pending-settle-cli.js [--scheduled]
+ * 立即跑一轮评估待结算：node src/card-eval-pending-settle-cli.js [--scheduled] [--maintain-stats]
  * 默认 force=全量未决；--scheduled 仅 16h+ 常规口径。
+ * --maintain-stats：结算扫后刷新 Telegram 频道胜率 + 跟单信号（未平写入「当时结算盈亏」快照，Asia/Shanghai）。
+ * 外部约 23:00 cron 推荐：pnpm run card-eval:nightly-maintain
  */
 import "./load-env.js";
 import { config } from "./config.js";
 import { createLogger } from "./logger.js";
 import { tryOpenStore } from "./store.js";
 import { runEvalPendingSettleSweep } from "./card-eval-pending-settle.js";
+import { runNightlySigStatsMaintain } from "./nightly-sig-stats-maintain.js";
 
 const log = createLogger("card-eval-settle");
 const scheduled = process.argv.includes("--scheduled");
+const maintainStats = process.argv.includes("--maintain-stats");
 const limitArg = process.argv.find((a) => a.startsWith("--limit="));
 const limit = limitArg ? Number(limitArg.split("=")[1]) : 2000;
 
@@ -34,9 +38,15 @@ async function main() {
     );
     if (!summary.ok || touched === 0 || (summary.failed || 0) > 0) break;
   }
-  console.log(JSON.stringify(summary, null, 2));
+  /** @type {Record<string, unknown>} */
+  const out = { settle: summary };
+  if (maintainStats) {
+    out.stats = await runNightlySigStatsMaintain(store, log);
+  }
+  console.log(JSON.stringify(maintainStats ? out : summary, null, 2));
   await store.close?.();
-  process.exit(summary.ok ? 0 : 1);
+  const statsOk = !maintainStats || out.stats?.ok !== false;
+  process.exit(summary.ok && statsOk ? 0 : 1);
 }
 
 main().catch((e) => {

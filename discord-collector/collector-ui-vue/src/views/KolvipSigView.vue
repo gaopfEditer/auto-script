@@ -105,6 +105,21 @@ function sideLabel(s) {
   return Number(s) > 0 ? "多" : "空";
 }
 
+/** @param {Record<string, unknown>} row */
+function fmtRowYield(row) {
+  const r = Number(row?.r);
+  if (Number.isFinite(r)) return fmtR(r);
+  const p = Number(row?.pnl_pct);
+  if (Number.isFinite(p)) {
+    const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+    if (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled") {
+      return `${base}（当时结算盈亏·未平）`;
+    }
+    return base;
+  }
+  return "–";
+}
+
 /** @param {{ name?: string }} row */
 function pickRow(row) {
   selectedName.value = row.name || "";
@@ -211,7 +226,10 @@ onMounted(() => {
         <ul v-else class="kv-sig-open">
           <li v-for="s in openList" :key="s.id">
             <b>{{ s.coin }}</b> {{ sideLabel(s.side) }}
-            <small>{{ s.status }}</small>
+            <span v-if="s.pnl_pct != null" class="n" :class="s.pnl_pct > 0 ? 'up' : s.pnl_pct < 0 ? 'dn' : ''">
+              {{ fmtRowYield(s) }}
+            </span>
+            <small v-else>{{ s.status }}</small>
           </li>
         </ul>
 
