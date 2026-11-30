@@ -210,27 +210,29 @@ export function registerKolvipSigRoutes(app, cardStore) {
         });
         return;
       }
+      const index = await loadBinanceCopyLeadsIndex();
+      const leads = Array.isArray(index.leads) ? index.leads : [];
+      const byLead =
+        index.by_lead && typeof index.by_lead === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
+          : {};
+      const leadConfig = leads.find((l) => String(l?.name ?? "").trim() === name) || null;
+      const lid = leadConfig?.id != null ? String(leadConfig.id) : "";
+      const leadRow = lid && byLead[lid] ? byLead[lid] : null;
       let profile =
         blogger.profile && typeof blogger.profile === "object" ? blogger.profile : null;
-      if (!profile) {
-        const index = await loadBinanceCopyLeadsIndex();
-        const leads = Array.isArray(index.leads) ? index.leads : [];
-        const byLead =
-          index.by_lead && typeof index.by_lead === "object"
-            ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
-            : {};
-        const leadConfig = leads.find((l) => String(l?.name ?? "").trim() === name) || null;
-        const lid = leadConfig?.id != null ? String(leadConfig.id) : "";
-        const leadRow = lid && byLead[lid] ? byLead[lid] : null;
+      const portraitMissing = !String(profile?.portrait ?? profile?.summary ?? "").trim();
+      if (!profile || portraitMissing) {
         profile = buildCopyLeadProfile({
           name,
           sigRange: range,
           history: blogger.history,
           open: blogger.open,
           stat: blogger.stat,
-          leadRow,
+          leadRow: range === "30" ? leadRow : null,
           leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
-          syncedAt: String(index.updatedAt || ""),
+          syncedAt: String(index.updatedAt || blogger.syncedAt || ""),
+          window: blogger.window,
         });
       }
       res.json({ ok: true, name, range, local: true, sigSource: "binance_copy", profile });

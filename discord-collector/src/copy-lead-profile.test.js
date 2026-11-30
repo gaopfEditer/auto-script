@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buildCopyLeadPortrait,
   buildCopyLeadProfile,
   mergeEnabledCopyLeadsIntoRankList,
   parseTradeTimeMs,
+  sanitizeCopyLeadConfig,
 } from "./copy-lead-profile.js";
 
 test("mergeEnabledCopyLeadsIntoRankList 7d does not stamp last_30d trip_count", () => {
@@ -108,4 +110,78 @@ test("buildCopyLeadProfile all range uses local label", () => {
 test("parseTradeTimeMs accepts seconds timestamp", () => {
   const ms = parseTradeTimeMs(1_700_000_000);
   assert.equal(ms, 1_700_000_000_000);
+});
+
+test("sanitizeCopyLeadConfig keeps tip1 and url", () => {
+  const row = sanitizeCopyLeadConfig({
+    id: "1",
+    name: "测试",
+    enabled: true,
+    tip1: "杠杆 5x，滚仓注意风控",
+    url: "https://example.com/lead",
+    secret_key: "drop-me",
+  });
+  assert.ok(row);
+  assert.equal(row.tip1, "杠杆 5x，滚仓注意风控");
+  assert.equal(row.url, "https://example.com/lead");
+  assert.equal(row.secret_key, undefined);
+});
+
+test("buildCopyLeadPortrait high win rate and frequency", () => {
+  const text = buildCopyLeadPortrait({
+    sigRange: "30",
+    winRate: 91.7,
+    settledTrips: 36,
+    tradeFrequency: { per_day: 2, per_week: 14, basis_days: 30 },
+    performance: { sum_r: 169.3, avg_r: 4.7, wins: 33, losses: 3 },
+    style: { long_short_ratio: "20:16", avg_hold_hours: 8.5, long_count: 20, short_count: 16 },
+    scale: { value: 50000, field: "aum", source: "operate config" },
+    tip1: null,
+  });
+  assert.match(text, /近30天胜率 91\.7%（36 回合）/);
+  assert.match(text, /约 2 单\/天、14 单\/周/);
+  assert.match(text, /\+169\.3R/);
+  assert.match(text, /资产规模约 50000 U/);
+  assert.doesNotMatch(text, /配置未提供带单资产规模/);
+});
+
+test("buildCopyLeadPortrait missing scale does not invent AUM", () => {
+  const text = buildCopyLeadPortrait({
+    sigRange: "30",
+    winRate: 60,
+    settledTrips: 10,
+    tradeFrequency: { per_day: 0.5, per_week: 3.5 },
+    performance: { sum_r: 2, avg_r: 0.2 },
+    style: { long_short_ratio: "–", long_count: 0, short_count: 0 },
+    scale: null,
+    tip1: "本金约 2000U，5倍杠杆",
+  });
+  assert.match(text, /配置未提供带单资产规模/);
+  assert.match(text, /备注提及：/);
+  assert.match(text, /杠杆/);
+  assert.doesNotMatch(text, /资产规模约 \d+ U/);
+});
+
+test("buildCopyLeadProfile includes portrait and leadRow wins", () => {
+  const profile = buildCopyLeadProfile({
+    name: "画像测试",
+    sigRange: "30",
+    history: [],
+    open: [],
+    stat: { wins: 0, losses: 0 },
+    leadRow: { trip_count: 36, win_rate_pct: 91.7, sum_actual_r: 169.3, wins: 33, losses: 3 },
+    leadConfig: {
+      id: "9",
+      name: "画像测试",
+      tip1: "滚仓需轻仓",
+    },
+    syncedAt: "2026-11-30T12:00:00.000Z",
+  });
+  assert.equal(profile.performance.wins, 33);
+  assert.equal(profile.performance.losses, 3);
+  assert.ok(profile.portrait);
+  assert.equal(profile.summary, profile.portrait);
+  assert.match(profile.portrait, /胜率 91\.7%/);
+  assert.match(profile.portrait, /备注：滚仓需轻仓/);
+  assert.equal(profile.tip1, "滚仓需轻仓");
 });
