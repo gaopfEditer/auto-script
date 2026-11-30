@@ -1714,6 +1714,25 @@ async function main() {
   const UI_HTML_CACHE = "no-cache, no-store, must-revalidate";
   const UI_ASSET_CACHE = "public, max-age=31536000, immutable";
 
+  const tgPriorityMiniAppDir = path.join(__dirname, "..", "public", "telegram-priority-miniapp");
+  fs.mkdirSync(tgPriorityMiniAppDir, { recursive: true });
+  app.use(
+    "/tg-priority",
+    express.static(tgPriorityMiniAppDir, {
+      fallthrough: false,
+      index: "index.html",
+      setHeaders(res, filePath) {
+        const base = path.basename(filePath);
+        if (base === "index.html") {
+          res.setHeader("Cache-Control", UI_HTML_CACHE);
+          res.setHeader("Pragma", "no-cache");
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader("Cache-Control", UI_ASSET_CACHE);
+        }
+      },
+    }),
+  );
+
   app.use(
     express.static(publicDir, {
       setHeaders(res, filePath) {
@@ -1735,6 +1754,7 @@ async function main() {
     if (req.path.startsWith("/telegram-avatars")) return next();
     if (req.path.startsWith("/kolvip-avatars")) return next();
     if (req.path.startsWith("/telegram-media")) return next();
+    if (req.path.startsWith("/tg-priority")) return next();
     if (/\.\w+$/.test(req.path)) return next();
     res.setHeader("Cache-Control", UI_HTML_CACHE);
     res.setHeader("Pragma", "no-cache");

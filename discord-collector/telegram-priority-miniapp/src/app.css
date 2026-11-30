@@ -1,0 +1,269 @@
+:root {
+  color-scheme: light dark;
+  --app-bg: var(--tg-theme-bg-color, #0f1115);
+  --app-text: var(--tg-theme-text-color, #e8eaed);
+  --app-hint: var(--tg-theme-hint-color, #9aa0a6);
+  --app-secondary: var(--tg-theme-secondary-bg-color, #1a1c20);
+  --app-accent: var(--tg-theme-button-color, #2ea6ff);
+  --app-accent-text: var(--tg-theme-button-text-color, #fff);
+  --app-link: var(--tg-theme-link-color, #6ab3f3);
+  --app-radius: 14px;
+  --app-gap: 12px;
+  --touch-min: 44px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--app-bg);
+  color: var(--app-text);
+  min-height: 100%;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top, 0px);
+  padding-bottom: calc(var(--safe-bottom, 0px) + 12px);
+  padding-left: calc(var(--safe-left, 0px) + 12px);
+  padding-right: calc(var(--safe-right, 0px) + 12px);
+  gap: var(--app-gap);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.status-line {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--app-hint);
+}
+
+.status-line.is-error {
+  color: var(--tg-theme-destructive-text-color, #ff6b6b);
+}
+
+.tab-scroll,
+.range-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tab-chip,
+.range-chip {
+  min-height: var(--touch-min);
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-hint) 35%, transparent);
+  background: var(--app-secondary);
+  color: var(--app-text);
+  font-size: 0.95rem;
+  white-space: nowrap;
+  position: relative;
+}
+
+.tab-chip.is-active,
+.range-chip.is-active {
+  border-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 25%, var(--app-secondary));
+}
+
+.tab-badge {
+  margin-left: 6px;
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+  border-radius: 10px;
+  font-size: 0.75rem;
+  padding: 1px 6px;
+}
+
+.source-list,
+.msg-list,
+.settings-wrap,
+.detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.source-card,
+.msg-row {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: var(--app-radius);
+  background: var(--app-secondary);
+  color: var(--app-text);
+  padding: 14px;
+  min-height: var(--touch-min);
+}
+
+.source-card.has-new {
+  box-shadow: inset 3px 0 0 var(--app-accent);
+}
+
+.source-card.is-muted {
+  opacity: 0.65;
+}
+
+.source-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.source-name {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.source-meta,
+.source-hint,
+.msg-sub,
+.empty-hint,
+.detail-sub {
+  color: var(--app-hint);
+  font-size: 0.88rem;
+}
+
+.source-hint,
+.msg-sub {
+  margin: 6px 0 0;
+}
+
+.msg-title {
+  font-weight: 600;
+  font-size: 0.98rem;
+}
+
+.msg-row.is-new {
+  box-shadow: inset 3px 0 0 var(--app-link);
+}
+
+.msg-row.is-card .msg-title {
+  color: var(--app-link);
+}
+
+.detail-title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.detail-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.field-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.field-label {
+  color: var(--app-hint);
+}
+
+.detail-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--app-secondary);
+  border-radius: var(--app-radius);
+  padding: 12px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.settings-field input {
+  min-height: var(--touch-min);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--app-hint) 40%, transparent);
+  padding: 10px 12px;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font-size: 1rem;
+}
+
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min);
+}
+
+.settings-lead,
+.settings-hint {
+  color: var(--app-hint);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.btn-primary {
+  min-height: var(--touch-min);
+  border: none;
+  border-radius: 12px;
+  background: var(--app-accent);
+  color: var(--app-accent-text);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.screen-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.screen-toolbar h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  flex: 1;
+}
+
+.text-btn {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  border: none;
+  background: transparent;
+  color: var(--app-link);
+  font-size: 0.95rem;
+}
