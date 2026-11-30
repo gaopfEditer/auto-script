@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import PageLoadingBlock from "./PageLoadingBlock.vue";
 import { aggregateEvalChannelRows, emptyEvalMetrics, fetchEvalChannel } from "../lib/cardEvalApi.js";
 import {
@@ -10,6 +10,7 @@ import {
   compareCardsByTimeDesc,
 } from "../lib/discordSignalApi.js";
 import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import { pnlToneClass } from "../lib/pnlTone.js";
 import {
@@ -401,7 +402,13 @@ function cardOutcomeLabel(card) {
 }
 
 /** @param {Record<string, unknown>} msg */
+const viewRouteActive = useViewRouteActive();
+
+/** @type {null | (() => void)} */
+let unsubCollectorSocket = null;
+
 function onSocketMsg(msg) {
+  if (!viewRouteActive.value) return;
   if (msg.channel !== "meta") return;
   if (msg.kind === "signal_card_updated" && msg.card && typeof msg.card === "object") {
     const updated = /** @type {import("../lib/discordSignalApi.js").SignalCard} */ (msg.card);
@@ -471,7 +478,12 @@ onMounted(async () => {
   } else {
     await loadOverview();
   }
-  subscribeCollectorSocket(onSocketMsg);
+  unsubCollectorSocket = subscribeCollectorSocket(onSocketMsg);
+});
+
+onUnmounted(() => {
+  unsubCollectorSocket?.();
+  unsubCollectorSocket = null;
 });
 </script>
 

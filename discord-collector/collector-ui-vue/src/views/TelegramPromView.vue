@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
 import {
   canToggleTelegramRealIdentity,
@@ -16,8 +16,11 @@ import {
 import { directionLabel, outcomeLabel } from "../lib/signalExecution.js";
 import TelegramChannelInsightModal from "../components/TelegramChannelInsightModal.vue";
 import TelegramEvalColoredMetrics from "../components/TelegramEvalColoredMetrics.vue";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 
 defineOptions({ name: "TelegramPromView" });
+
+const viewRouteActive = useViewRouteActive();
 
 /** @typedef {{ chatId: string, name: string, avatarUrl: string }} Channel */
 /** @typedef {{
@@ -471,6 +474,7 @@ async function saveEditPin() {
 
 /** @param {Record<string, unknown>} msg */
 function onWs(msg) {
+  if (!viewRouteActive.value) return;
   if (msg.channel !== "telegram_live") return;
   const kind = String(msg.kind ?? "");
   if (kind === "telegram_cleared") {
@@ -519,6 +523,23 @@ async function loadListenStatus() {
   }
 }
 
+function startPollTimer() {
+  stopPollTimer();
+  pollTimer = setInterval(() => {
+    if (!viewRouteActive.value) return;
+    void loadMessages();
+    void loadGroupEval();
+    void loadListenStatus();
+  }, 20_000);
+}
+
+function stopPollTimer() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
 onMounted(() => {
   void (async () => {
     await loadChannels();
@@ -526,21 +547,21 @@ onMounted(() => {
     await loadListenStatus();
   })();
   unsub = subscribeCollectorSocket(onWs);
-  pollTimer = setInterval(() => {
-    void loadMessages();
-    void loadGroupEval();
-    void loadListenStatus();
-  }, 20_000);
+  startPollTimer();
 });
 
 onActivated(() => {
-  // KeepAlive 切回时从库补最新
+  startPollTimer();
   void loadMessages();
+});
+
+onDeactivated(() => {
+  stopPollTimer();
 });
 
 onUnmounted(() => {
   unsub?.();
-  if (pollTimer) clearInterval(pollTimer);
+  stopPollTimer();
 });
 </script>
 

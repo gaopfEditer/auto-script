@@ -27,6 +27,10 @@ import {
 import MemberLockOverlay from "./components/MemberLockOverlay.vue";
 import MembershipContactModal from "./components/MembershipContactModal.vue";
 import { isMemberLockedPath, useMembership } from "./composables/useMembership.js";
+import {
+  KEEP_ALIVE_VIEW_NAMES,
+  collectorRouterViewKey,
+} from "./lib/routerViewCache.js";
 
 const route = useRoute();
 const { open: openOnboarding } = useOnboardingGuide();
@@ -289,11 +293,8 @@ async function toggleDebug() {
     <main class="main-outlet">
       <!-- OI / 平台热点 iframe 用 KeepAlive 保住 -->
       <RouterView v-slot="{ Component, route: r }">
-        <KeepAlive :include="['OiMonitorView', 'NewsHotView', 'TelegramPromView']" :max="12">
-          <component
-            :is="Component"
-            :key="r.name === 'oi' || r.name === 'news' || r.name === 'telegram' ? `${r.name}-persist` : `${viewEpoch}:${r.fullPath}`"
-          />
+        <KeepAlive :include="KEEP_ALIVE_VIEW_NAMES" :max="16">
+          <component :is="Component" :key="collectorRouterViewKey(r, viewEpoch)" />
         </KeepAlive>
       </RouterView>
       <MemberLockOverlay v-if="showMemberLock" />

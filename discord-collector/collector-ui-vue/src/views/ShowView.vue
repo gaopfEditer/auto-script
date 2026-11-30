@@ -1,5 +1,17 @@
 <script setup>
-import { ref, reactive, computed, shallowRef, onMounted, onUnmounted, watch, nextTick, provide } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  shallowRef,
+  onMounted,
+  onUnmounted,
+  onActivated,
+  onDeactivated,
+  watch,
+  nextTick,
+  provide,
+} from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ShowMessagePane from "../components/ShowMessagePane.vue";
 import OiReportQueuePane from "../components/OiReportQueuePane.vue";
@@ -8,6 +20,7 @@ import KolvipSigRankPane from "../components/KolvipSigRankPane.vue";
 import KolvipSigBloggerDetailPane from "../components/KolvipSigBloggerDetailPane.vue";
 import { useKolvipSig, normalizeBloggerLabel } from "../composables/useKolvipSig.js";
 import { useCollectorSocket } from "../composables/useCollectorSocket.js";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import {
   fetchGuilds,
   fetchChannels,
@@ -60,6 +73,7 @@ import { useHideKolName } from "../composables/useHideKolName.js";
 defineOptions({ name: "ShowView" });
 
 const kolvipSig = useKolvipSig();
+const viewRouteActive = useViewRouteActive();
 const route = useRoute();
 const { canViewMemberContent } = useMembership();
 const { hideKolControlVisible, hideKolName, namesHidden, toggleHideKol, maskKolChannelLabel } = useHideKolName();
@@ -76,6 +90,8 @@ const SHOW_SNAPSHOT_DAYS = 7;
 /** WS 消息批次合并后再刷 UI，避免 msg-row 高频重绘 */
 const SHOW_WS_BATCH_DEBOUNCE_MS = 3000;
 const SHOW_WS_BATCH_MAX_WAIT_MS = 8000;
+/** KeepAlive 后台积压 WS 行数上限，防长会话内存涨 */
+const SHOW_WS_PENDING_ROWS_CAP = 2500;
 const SHOW_CACHE_DEBOUNCE_MS = 2500;
 /** 默认固定服务器（…504831）；guild-rail 隐藏时不可切换 */
 const DEFAULT_SHOW_GUILD_ID = "1444959079209504831";
@@ -1842,6 +1858,9 @@ function enqueueDiscordMessageBatch(msg) {
       flushPendingDiscordBatchesImmediate();
     }
     pendingWsBatchRows.push(...batch);
+    if (pendingWsBatchRows.length > SHOW_WS_PENDING_ROWS_CAP) {
+      pendingWsBatchRows = pendingWsBatchRows.slice(-SHOW_WS_PENDING_ROWS_CAP);
+    }
   }
   pendingWsBatchMeta = {
     ...(pendingWsBatchMeta ?? {}),
@@ -1853,6 +1872,7 @@ function enqueueDiscordMessageBatch(msg) {
 }
 
 function scheduleDiscordBatchFlush() {
+  if (!viewRouteActive.value) return;
   const now = Date.now();
   if (!discordBatchFlushFirstAt) discordBatchFlushFirstAt = now;
   const delay =
@@ -2033,6 +2053,18 @@ function applyDiscordMessageBatch(msg) {
 
 /** @param {Record<string, unknown>} msg */
 function onSocketMsg(msg) {
+  if (!viewRouteActive.value) {
+    if (msg.channel === "meta") {
+      if (msg.kind === "cdp_active_channel") {
+        updateCdpActive(String(msg.channelId ?? ""), String(msg.guildId ?? ""));
+      }
+      return;
+    }
+    if (msg.channel === "message" && msg.kind === "discord_message_batch") {
+      enqueueDiscordMessageBatch(msg);
+    }
+    return;
+  }
   if (msg.channel === "meta") {
     if (msg.kind === "guilds_updated") void reloadGuilds();
     if (msg.kind === "channels_updated" && msg.guildId) {
@@ -2192,7 +2224,7 @@ onMounted(async () => {
     }
   }
   void loadChannelStripStats();
-  channelStripTimer = setInterval(() => void loadChannelStripStats(), 60_000);
+  startChannelStripTimer();
   syncPaneMessagesFromStore();
   if (selectedChannel.value) {
     channelStickBottom.value = true;
@@ -2211,16 +2243,40 @@ watch(
   },
 );
 
+function stopChannelStripTimer() {
+  if (channelStripTimer) {
+    clearInterval(channelStripTimer);
+    channelStripTimer = null;
+  }
+}
+
+function startChannelStripTimer() {
+  stopChannelStripTimer();
+  channelStripTimer = setInterval(() => void loadChannelStripStats(), 60_000);
+}
+
+onActivated(() => {
+  startChannelStripTimer();
+  flushPendingDiscordBatchesImmediate();
+  syncPaneMessagesFromStore();
+});
+
+onDeactivated(() => {
+  if (discordBatchFlushTimer) {
+    clearTimeout(discordBatchFlushTimer);
+    discordBatchFlushTimer = null;
+  }
+  discordBatchFlushFirstAt = 0;
+  stopChannelStripTimer();
+});
+
 onUnmounted(() => {
   flushPendingDiscordBatchesImmediate();
   if (idleJumpBottomTimer) {
     clearTimeout(idleJumpBottomTimer);
     idleJumpBottomTimer = null;
   }
-  if (channelStripTimer) {
-    clearInterval(channelStripTimer);
-    channelStripTimer = null;
-  }
+  stopChannelStripTimer();
 });
 </script>
 
