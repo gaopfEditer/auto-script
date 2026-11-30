@@ -25,10 +25,10 @@
   grid-template-columns: 72px 390px 1fr 280px 200px;
 }
 .show-app.has-kolvip-sig-detail {
-  grid-template-columns: 72px 390px 1fr minmax(260px, 320px);
+  grid-template-columns: 72px 390px 1fr minmax(520px, 640px);
 }
 .show-app.has-signal-cards.has-kolvip-sig-detail {
-  grid-template-columns: 72px 390px 1fr 280px minmax(260px, 320px);
+  grid-template-columns: 72px 390px 1fr 280px minmax(520px, 640px);
 }
 .show-app.no-guild-rail {
   grid-template-columns: 390px 1fr;
@@ -43,10 +43,10 @@
   grid-template-columns: 390px 1fr 280px 200px;
 }
 .show-app.no-guild-rail.has-kolvip-sig-detail {
-  grid-template-columns: 390px 1fr minmax(260px, 320px);
+  grid-template-columns: 390px 1fr minmax(520px, 640px);
 }
 .show-app.no-guild-rail.has-signal-cards.has-kolvip-sig-detail {
-  grid-template-columns: 390px 1fr 280px minmax(260px, 320px);
+  grid-template-columns: 390px 1fr 280px minmax(520px, 640px);
 }
 .show-app > .guild-rail,
 .show-app > .channel-panel,

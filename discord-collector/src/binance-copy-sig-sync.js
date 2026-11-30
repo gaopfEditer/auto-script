@@ -192,6 +192,54 @@ function buildRankPayload(cards, leadNames, extras = {}) {
 }
 
 /**
+ * 卡片聚合 KPI；7 天仅卡片。30 天在卡片不全时用 by_lead（近 30 天）；全部取 max(卡片, by_lead) 保证 all ≥ 30。
+ * @param {string} sigRange
+ * @param {{ count: number, wins: number, losses: number, sumR: number, sumU: number, winRate: number }} fromCards
+ * @param {Record<string, unknown>|null} leadRow
+ */
+export function augmentCopyStatFromLeadRow(sigRange, fromCards, leadRow) {
+  const lr = leadRow && typeof leadRow === "object" ? leadRow : null;
+  if (!lr || sigRange === "7") return fromCards;
+  const leadCount = lr.trip_count != null ? Number(lr.trip_count) : NaN;
+  if (!Number.isFinite(leadCount) || leadCount <= 0) return fromCards;
+  const cardCount = fromCards.count;
+  if (sigRange === "30" && leadCount > cardCount) {
+    return {
+      ...fromCards,
+      count: leadCount,
+      sumR: lr.sum_actual_r != null ? Number(lr.sum_actual_r) : fromCards.sumR,
+      sumU: lr.sum_net_u != null ? Number(lr.sum_net_u) : fromCards.sumU,
+      winRate:
+        lr.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
+          ? Number(lr.win_rate_pct)
+          : fromCards.winRate,
+    };
+  }
+  if (sigRange === "all") {
+    const count = Math.max(cardCount, leadCount);
+    if (count > cardCount) {
+      return {
+        ...fromCards,
+        count,
+        sumR:
+          lr.sum_actual_r != null && leadCount >= cardCount
+            ? Number(lr.sum_actual_r)
+            : fromCards.sumR,
+        sumU:
+          lr.sum_net_u != null && leadCount >= cardCount
+            ? Number(lr.sum_net_u)
+            : fromCards.sumU,
+        winRate:
+          lr.win_rate_pct != null && leadCount > cardCount
+            ? Number(lr.win_rate_pct)
+            : fromCards.winRate,
+      };
+    }
+  }
+  return fromCards;
+}
+
+/**
  * @param {string} name
  * @param {unknown[]} cards
  * @param {Record<string, unknown>|null} [leadRow]
@@ -200,7 +248,6 @@ function buildRankPayload(cards, leadNames, extras = {}) {
  */
 export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, nightlyMeta = {}, opts = {}) {
   const sigRange = String(opts.sigRange ?? "30");
-  const useLeadSummary = opts.useLeadSummary === true && sigRange === "30";
   const rows = (cards || []).filter((c) => String(c?.author || "").trim() === name);
   let history = rows
     .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
@@ -229,21 +276,19 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
     const nu = Number(h.net_u_5);
     return Number.isFinite(nu) ? s + nu : s;
   }, 0);
-  const lr = leadRow && typeof leadRow === "object" ? leadRow : null;
-  const statR = useLeadSummary && lr?.sum_actual_r != null ? Number(lr.sum_actual_r) : sumR;
-  const statCount = useLeadSummary && lr?.trip_count != null ? Number(lr.trip_count) : count;
-  const statWr =
-    useLeadSummary && lr?.win_rate_pct != null
-      ? Number(lr.win_rate_pct)
-      : count
-        ? Math.round((wins / count) * 1000) / 10
-        : 0;
-  const plU =
-    useLeadSummary && lr?.sum_net_u != null
-      ? Number(lr.sum_net_u)
-      : sumU
-        ? sumU
-        : null;
+  const baseWinRate = count ? Math.round((wins / count) * 1000) / 10 : 0;
+  const augmented = augmentCopyStatFromLeadRow(sigRange, {
+    count,
+    wins,
+    losses,
+    sumR,
+    sumU,
+    winRate: baseWinRate,
+  }, /** @type {Record<string, unknown>|null} */ (leadRow && typeof leadRow === "object" ? leadRow : null));
+  const statR = augmented.sumR;
+  const statCount = augmented.count;
+  const statWr = augmented.winRate;
+  const plU = augmented.sumU ? augmented.sumU : null;
 
   const coverage = computeSigCoverageFromRows([...settled, ...open]);
   const window = buildSigWindowMeta(sigRange, coverage);
@@ -408,7 +453,9 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     const enabledLeads = configLeads.filter((l) => l?.enabled !== false);
     payload = {
       ...payload,
-      list: mergeEnabledCopyLeadsIntoRankList(payload.list, enabledLeads, byLead, leadNames),
+      list: mergeEnabledCopyLeadsIntoRankList(payload.list, enabledLeads, byLead, leadNames, {
+        sigRange: range,
+      }),
     };
     await saveBinanceCopySigRank(range, payload);
     rankSyncedAt[range] = new Date().toISOString();
@@ -440,7 +487,7 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
         overlays,
         bloggerMeta,
-        { sigRange: range, useLeadSummary: range === "30" },
+        { sigRange: range },
       );
       blogger.profile = buildCopyLeadProfile({
         name,

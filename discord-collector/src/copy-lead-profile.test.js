@@ -6,6 +6,18 @@ import {
   parseTradeTimeMs,
 } from "./copy-lead-profile.js";
 
+test("mergeEnabledCopyLeadsIntoRankList 7d does not stamp last_30d trip_count", () => {
+  const merged = mergeEnabledCopyLeadsIntoRankList(
+    [],
+    [{ id: "5221328836951983617", name: "Eth孙满仓", enabled: true }],
+    { 5221328836951983617: { trip_count: 36, win_rate_pct: 70, sum_actual_r: 3 } },
+    {},
+    { sigRange: "7" },
+  );
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].count, 0);
+});
+
 test("mergeEnabledCopyLeadsIntoRankList adds enabled lead with zero trips", () => {
   const list = [{ name: "熬鹰", count: 5, ranked: true, win_rate: 60 }];
   const merged = mergeEnabledCopyLeadsIntoRankList(

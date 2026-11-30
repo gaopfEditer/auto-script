@@ -5,7 +5,11 @@ import {
   applyCopySnapshotOverlay,
   copyOpenUnrealizedPnlPct,
 } from "./binance-copy-open-snapshot.js";
-import { buildBloggerPayload, cardToHistoryRow } from "./binance-copy-sig-sync.js";
+import {
+  augmentCopyStatFromLeadRow,
+  buildBloggerPayload,
+  cardToHistoryRow,
+} from "./binance-copy-sig-sync.js";
 
 test("copy open snapshot pnl matches operate price move percent", () => {
   assert.equal(copyOpenUnrealizedPnlPct(100, 102, false), 2);
@@ -92,15 +96,40 @@ test("buildBloggerPayload all range stats from cards not leadRow", () => {
   };
   const only30 = buildBloggerPayload("博主", [card30], { trip_count: 1, win_rate_pct: 100 }, {}, {}, {
     sigRange: "30",
-    useLeadSummary: true,
   });
   const allLocal = buildBloggerPayload("博主", [card30, cardOld], { trip_count: 1, win_rate_pct: 100 }, {}, {}, {
     sigRange: "all",
-    useLeadSummary: false,
   });
   assert.equal(only30.stat.count, 1);
   assert.equal(allLocal.stat.count, 2);
   assert.notEqual(only30.stat.win_rate, allLocal.stat.win_rate);
+});
+
+test("buildBloggerPayload all stat count 不低于 30d by_lead", () => {
+  const cards = Array.from({ length: 6 }, (_, i) => ({
+    tweet_id: `c${i}`,
+    author: "Eth孙满仓",
+    created_at: "2026-11-28T08:00:00+08:00",
+    signal: {
+      copy_settlement: { status: "settled", pnl_pct: 1, actual_r: 0.2 },
+      copy_round_legs: { open_time: "2026-11-28T08:00:00+08:00" },
+    },
+  }));
+  const leadRow = { trip_count: 36, win_rate_pct: 70, sum_actual_r: 5.2 };
+  const w30 = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "30" });
+  const wall = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "all" });
+  const w7 = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "7" });
+  assert.equal(w30.stat.count, 36);
+  assert.equal(wall.stat.count, 36);
+  assert.equal(w7.stat.count, 6);
+  assert.ok(wall.stat.count >= w30.stat.count);
+  assert.ok(w30.stat.count >= w7.stat.count);
+});
+
+test("augmentCopyStatFromLeadRow 7d ignores lead summary", () => {
+  const base = { count: 3, wins: 2, losses: 1, sumR: 1, sumU: 10, winRate: 66.7 };
+  const next = augmentCopyStatFromLeadRow("7", base, { trip_count: 99 });
+  assert.equal(next.count, 3);
 });
 
 test("enrichCopyCardsOpenSnapshots attaches snapshot pnl to open copy card", async () => {

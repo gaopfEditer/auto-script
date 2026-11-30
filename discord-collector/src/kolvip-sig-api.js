@@ -72,7 +72,7 @@ async function loadMergedSigRank(range, sources, access = null) {
       const list = Array.isArray(raw.list) ? raw.list : [];
       raw = {
         ...raw,
-        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName),
+        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName, { sigRange: range }),
       };
     }
     let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单");
