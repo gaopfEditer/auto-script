@@ -30,6 +30,12 @@ import {
   mergeCopyCardPools,
 } from "./binance-copy-sig-range.js";
 import { saveBinanceCopySigCardsPool } from "./binance-copy-sig-store.js";
+import {
+  augmentCopyStatFromLeadRow,
+  buildCopySettledCountNote,
+} from "./binance-copy-stat-augment.js";
+
+export { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
 
 const log = createLogger("binance-copy-sig-sync");
 
@@ -44,6 +50,18 @@ export const RANGE_TO_API = Object.freeze({
  * @param {string} path
  * @param {number} timeoutMs
  */
+/**
+ * @param {string} base
+ * @param {string} [apiRange] last_7d | last_30d | …
+ */
+async function fetchBinanceCopyByLead(base, apiRange) {
+  const q = apiRange ? `?range=${encodeURIComponent(apiRange)}` : "";
+  const cfg = await fetchJson(base, `/api/signals/binance-copy/config${q}`, 12000);
+  return cfg?.round_trip_summary?.by_lead && typeof cfg.round_trip_summary.by_lead === "object"
+    ? cfg.round_trip_summary.by_lead
+    : {};
+}
+
 async function fetchJson(base, path, timeoutMs = 15000) {
   const url = `${String(base).replace(/\/$/, "")}${path}`;
   const ac = new AbortController();
@@ -165,11 +183,12 @@ function buildRankPayload(cards, leadNames, extras = {}) {
     if (Number.isFinite(nu)) bucket.sumU += nu;
   }
   const minCount = 3;
-  const list = [...agg.entries()].map(([, v]) => {
+  const list = [...agg.entries()].map(([lid, v]) => {
     const count = v.trips;
     const winRate = count ? Math.round((v.wins / count) * 1000) / 10 : 0;
     return {
       name: v.name,
+      leadId: lid,
       sigSource: "binance_copy",
       sourceTag: "实时带单",
       count,
@@ -189,54 +208,6 @@ function buildRankPayload(cards, leadNames, extras = {}) {
     copy_trading_included: true,
     ...(extras.nightlyStats ? { nightly_stats: extras.nightlyStats } : {}),
   };
-}
-
-/**
- * 卡片聚合 KPI；7 天仅卡片。30 天在卡片不全时用 by_lead（近 30 天）；全部取 max(卡片, by_lead) 保证 all ≥ 30。
- * @param {string} sigRange
- * @param {{ count: number, wins: number, losses: number, sumR: number, sumU: number, winRate: number }} fromCards
- * @param {Record<string, unknown>|null} leadRow
- */
-export function augmentCopyStatFromLeadRow(sigRange, fromCards, leadRow) {
-  const lr = leadRow && typeof leadRow === "object" ? leadRow : null;
-  if (!lr || sigRange === "7") return fromCards;
-  const leadCount = lr.trip_count != null ? Number(lr.trip_count) : NaN;
-  if (!Number.isFinite(leadCount) || leadCount <= 0) return fromCards;
-  const cardCount = fromCards.count;
-  if (sigRange === "30" && leadCount > cardCount) {
-    return {
-      ...fromCards,
-      count: leadCount,
-      sumR: lr.sum_actual_r != null ? Number(lr.sum_actual_r) : fromCards.sumR,
-      sumU: lr.sum_net_u != null ? Number(lr.sum_net_u) : fromCards.sumU,
-      winRate:
-        lr.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
-          ? Number(lr.win_rate_pct)
-          : fromCards.winRate,
-    };
-  }
-  if (sigRange === "all") {
-    const count = Math.max(cardCount, leadCount);
-    if (count > cardCount) {
-      return {
-        ...fromCards,
-        count,
-        sumR:
-          lr.sum_actual_r != null && leadCount >= cardCount
-            ? Number(lr.sum_actual_r)
-            : fromCards.sumR,
-        sumU:
-          lr.sum_net_u != null && leadCount >= cardCount
-            ? Number(lr.sum_net_u)
-            : fromCards.sumU,
-        winRate:
-          lr.win_rate_pct != null && leadCount > cardCount
-            ? Number(lr.win_rate_pct)
-            : fromCards.winRate,
-      };
-    }
-  }
-  return fromCards;
 }
 
 /**
@@ -289,6 +260,8 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
   const statCount = augmented.count;
   const statWr = augmented.winRate;
   const plU = augmented.sumU ? augmented.sumU : null;
+  const localHistoryCount = settled.length;
+  const settledCountNote = buildCopySettledCountNote(statCount, localHistoryCount);
 
   const coverage = computeSigCoverageFromRows([...settled, ...open]);
   const window = buildSigWindowMeta(sigRange, coverage);
@@ -310,11 +283,14 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
       sourceTag: "实时带单",
       window,
       dedupe_note: dedupeNote,
+      history_local_count: localHistoryCount,
+      settled_count_note: settledCountNote,
     },
     history: settled,
     open,
     window,
     dedupe_note: dedupeNote,
+    settled_count_note: settledCountNote,
     nightly_stats: nightlyMeta.snapshotAt
       ? {
           timezone: nightlyMeta.timezone || COPY_SNAPSHOT_TZ,
@@ -357,13 +333,23 @@ export async function syncBinanceCopySigLocal(opts = {}) {
   let configLeads = [];
   /** @type {Record<string, Record<string, unknown>>} */
   let lastByLead = {};
+  /** @type {Record<string, Record<string, unknown>>} */
+  let lastByLead7 = {};
   try {
     const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
     configLeads = Array.isArray(cfg?.config?.leads) ? cfg.config.leads : [];
-    lastByLead =
-      cfg?.round_trip_summary?.by_lead && typeof cfg.round_trip_summary.by_lead === "object"
-        ? cfg.round_trip_summary.by_lead
-        : {};
+    lastByLead = await fetchBinanceCopyByLead(base, "last_30d");
+    if (!Object.keys(lastByLead).length) {
+      lastByLead =
+        cfg?.round_trip_summary?.by_lead && typeof cfg.round_trip_summary.by_lead === "object"
+          ? cfg.round_trip_summary.by_lead
+          : {};
+    }
+    try {
+      lastByLead7 = await fetchBinanceCopyByLead(base, "last_7d");
+    } catch (e) {
+      log.warn(`Operate by_lead last_7d: ${/** @type {Error} */ (e).message}`);
+    }
     for (const lead of configLeads) {
       if (lead?.id) leadNames[String(lead.id)] = String(lead.name || lead.id);
     }
@@ -405,20 +391,44 @@ export async function syncBinanceCopySigLocal(opts = {}) {
 
   for (const range of ranges) {
     const cards = filterCopyCardsBySigRange(mergedPool, range);
+    const apiRange = RANGE_TO_API[range] || "last_30d";
+    /** @type {Record<string, Record<string, unknown>>} */
     let byLead = {};
+    let byLeadFetchAborted = false;
     try {
-      const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
-      byLead = cfg?.round_trip_summary?.by_lead || {};
-      lastByLead = byLead;
-      if (Array.isArray(cfg?.config?.leads) && cfg.config.leads.length) {
-        configLeads = cfg.config.leads;
-        for (const lead of configLeads) {
-          if (lead?.id) leadNames[String(lead.id)] = String(lead.name || lead.id);
-        }
+      if (range === "7") {
+        byLead = await fetchBinanceCopyByLead(base, "last_7d");
+        if (!Object.keys(byLead).length) byLead = lastByLead7;
+      } else if (range === "30") {
+        byLead = await fetchBinanceCopyByLead(base, "last_30d");
+        if (!Object.keys(byLead).length) byLead = lastByLead;
+        lastByLead = byLead;
+      } else {
+        byLead = await fetchBinanceCopyByLead(base, "last_30d");
+        if (!Object.keys(byLead).length) byLead = lastByLead;
       }
-    } catch {
-      byLead = lastByLead;
+      try {
+        const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
+        if (Array.isArray(cfg?.config?.leads) && cfg.config.leads.length) {
+          configLeads = cfg.config.leads;
+          for (const lead of configLeads) {
+            if (lead?.id) leadNames[String(lead.id)] = String(lead.name || lead.id);
+          }
+        }
+      } catch {
+        /* config optional this pass */
+      }
+    } catch (e) {
+      byLeadFetchAborted = true;
+      if (range === "7") {
+        byLead = lastByLead7;
+        log.warn(`Operate by_lead ${apiRange} 中断，7 天不用 30 天汇总: ${/** @type {Error} */ (e).message}`);
+      } else {
+        byLead = lastByLead;
+        log.warn(`Operate by_lead ${apiRange}: ${/** @type {Error} */ (e).message}`);
+      }
     }
+    if (range === "7" && Object.keys(byLead).length) lastByLead7 = byLead;
     for (const c of cards) {
       const lid = leadIdFromCard(c);
       if (lid && c?.author) leadNames[lid] = String(c.author);
@@ -455,6 +465,8 @@ export async function syncBinanceCopySigLocal(opts = {}) {
       ...payload,
       list: mergeEnabledCopyLeadsIntoRankList(payload.list, enabledLeads, byLead, leadNames, {
         sigRange: range,
+        byLead30: lastByLead,
+        byLeadFetchAborted: range === "7" && byLeadFetchAborted,
       }),
     };
     await saveBinanceCopySigRank(range, payload);
@@ -496,10 +508,10 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         history: blogger.history,
         open: blogger.open,
         stat: blogger.stat,
-        leadRow:
-          range === "30"
-            ? /** @type {Record<string, unknown>|null} */ (leadSummary ?? null)
-            : null,
+        leadRow: /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
+        leadRow30: /** @type {Record<string, unknown>|null} */ (
+          range === "all" ? lastByLead?.[lidForName ?? ""] ?? null : null
+        ),
         leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
         syncedAt,
         window: blogger.window,
@@ -514,6 +526,7 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     operateBase: base,
     leads: configLeads.map((l) => sanitizeCopyLeadConfig(l)).filter(Boolean),
     by_lead: lastByLead,
+    by_lead_7: lastByLead7,
     enabled_count: configLeads.filter((l) => l?.enabled !== false).length,
   });
 

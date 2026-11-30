@@ -2,6 +2,11 @@
  * 币安带单员画像：仅从 operate 卡片、round_trip_summary、config.leads 可核对字段汇总。
  * 不编造数据；窗口与 Operate range 一致（无 last_180d）。
  */
+import {
+  augmentCopyRankRowFromLeadRow,
+  augmentCopyStatFromLeadRow,
+  floorCopyStatWith30dLeadRow,
+} from "./binance-copy-stat-augment.js";
 
 /** @type {readonly string[]} */
 export const COPY_LEAD_SCALE_KEYS = Object.freeze([
@@ -327,23 +332,42 @@ export function buildCopyLeadProfile(input) {
   }
 
   const cardSettledCount = history.filter((h) => h.status === "done" || h.settled === true).length || history.length;
-  const useLeadRow = sigRange === "30" && leadRow;
-  const settledCount =
-    useLeadRow && leadRow.trip_count != null && Number.isFinite(Number(leadRow.trip_count))
-      ? Number(leadRow.trip_count)
+  const statCountRaw = stat.count != null ? Number(stat.count) : NaN;
+  let augmentedStats = null;
+  if (leadRow) {
+    augmentedStats = augmentCopyStatFromLeadRow(sigRange, {
+      count: cardSettledCount,
+      wins: Number(stat.wins) || 0,
+      losses: Number(stat.losses) || 0,
+      sumR: history.reduce((s, h) => s + (Number(h.r) || 0), 0),
+      sumU: null,
+      winRate:
+        stat.win_rate != null && Number.isFinite(Number(stat.win_rate)) ? Number(stat.win_rate) : 0,
+    }, leadRow);
+    const leadRow30 =
+      input.leadRow30 && typeof input.leadRow30 === "object" ? input.leadRow30 : null;
+    if (sigRange === "all" && leadRow30) {
+      augmentedStats = floorCopyStatWith30dLeadRow(augmentedStats, leadRow30);
+    }
+  }
+  const settledCount = Number.isFinite(statCountRaw)
+    ? statCountRaw
+    : augmentedStats
+      ? augmentedStats.count
       : cardSettledCount;
+  const useLeadAugment = Boolean(augmentedStats && augmentedStats.count > cardSettledCount);
 
   const hasSettled = settledCount > 0;
   const winRate =
-    useLeadRow && leadRow.win_rate_pct != null && Number.isFinite(Number(leadRow.win_rate_pct))
-      ? Number(leadRow.win_rate_pct)
+    useLeadAugment && augmentedStats
+      ? augmentedStats.winRate
       : stat.win_rate != null && Number.isFinite(Number(stat.win_rate)) && hasSettled
         ? Number(stat.win_rate)
         : null;
 
   const sumR =
-    useLeadRow && leadRow.sum_actual_r != null && Number.isFinite(Number(leadRow.sum_actual_r))
-      ? Number(leadRow.sum_actual_r)
+    useLeadAugment && augmentedStats
+      ? augmentedStats.sumR
       : history.reduce((s, h) => s + (Number(h.r) || 0), 0);
   const avgR = settledCount > 0 ? Math.round((sumR / settledCount) * 1000) / 1000 : null;
 
@@ -392,7 +416,7 @@ export function buildCopyLeadProfile(input) {
       : null);
 
   const plU =
-    useLeadRow && leadRow.sum_net_u != null && Number.isFinite(Number(leadRow.sum_net_u))
+    useLeadAugment && leadRow?.sum_net_u != null && Number.isFinite(Number(leadRow.sum_net_u))
       ? Number(leadRow.sum_net_u)
       : null;
 
@@ -403,7 +427,7 @@ export function buildCopyLeadProfile(input) {
 
   let wins = Number(stat.wins) || 0;
   let losses = Number(stat.losses) || 0;
-  if (useLeadRow && leadRow) {
+  if (useLeadAugment && leadRow) {
     const lw = leadRow.wins ?? leadRow.win_count;
     const ll = leadRow.losses ?? leadRow.loss_count;
     if (lw != null && Number.isFinite(Number(lw))) wins = Number(lw);
@@ -538,10 +562,50 @@ export function buildCopyLeadProfile(input) {
  * @param {Record<string, Record<string, unknown>>} byLead
  * @param {Record<string, string>} idToName
  */
+/**
+ * @param {Record<string, unknown>} row
+ * @param {Array<Record<string, unknown>>} enabledLeads
+ * @param {Record<string, string>} idToName
+ */
+function resolveCopyLeadIdFromRankRow(row, enabledLeads, idToName) {
+  const explicit = String(row.leadId ?? "").trim();
+  if (explicit) return explicit;
+  const name = String(row.name ?? "").trim();
+  if (!name) return "";
+  for (const lead of enabledLeads || []) {
+    if (String(lead?.name ?? "").trim() === name) return String(lead.id ?? "").trim();
+  }
+  for (const [id, n] of Object.entries(idToName || {})) {
+    if (String(n).trim() === name) return String(id).trim();
+  }
+  return "";
+}
+
 export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, idToName, opts = {}) {
   const sigRange = String(opts.sigRange ?? "30");
-  const useLeadTripSummary = sigRange === "30" || sigRange === "all";
-  const out = Array.isArray(list) ? [...list] : [];
+  const minRankCount = 3;
+  /** @type {Record<string, Record<string, unknown>>} */
+  const byLead30 =
+    opts.byLead30 && typeof opts.byLead30 === "object"
+      ? /** @type {Record<string, Record<string, unknown>>} */ (opts.byLead30)
+      : sigRange === "all" && byLead && typeof byLead === "object"
+        ? /** @type {Record<string, Record<string, unknown>>} */ (byLead)
+        : {};
+  const skip30dStampOn7d =
+    sigRange === "7" && opts.byLeadFetchAborted === true && !Object.keys(byLead || {}).length;
+
+  /** @type {Array<Record<string, unknown>>} */
+  const out = (Array.isArray(list) ? list : []).map((row) => {
+    const lid = resolveCopyLeadIdFromRankRow(row, enabledLeads, idToName);
+    if (!lid) return row;
+    const lr = byLead?.[lid];
+    if (sigRange === "7" && skip30dStampOn7d) return row;
+    return augmentCopyRankRowFromLeadRow(sigRange, row, lr ?? null, {
+      byLead30: byLead30[lid] ?? null,
+      minRankCount,
+    });
+  });
+
   const names = new Set(out.map((r) => String(r.name ?? "").trim()).filter(Boolean));
   for (const lead of enabledLeads || []) {
     if (lead?.enabled === false) continue;
@@ -550,25 +614,24 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
     const name = String(lead.name ?? idToName[lid] ?? "").trim() || lid;
     if (names.has(name)) continue;
     const lr = byLead?.[lid];
-    const count =
-      useLeadTripSummary && lr?.trip_count != null ? Number(lr.trip_count) : 0;
-    const wr =
-      lr?.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
-        ? Number(lr.win_rate_pct)
-        : null;
-    const sumR = lr?.sum_actual_r != null ? Number(lr.sum_actual_r) : 0;
-    const plU = lr?.sum_net_u != null ? Number(lr.sum_net_u) : null;
-    out.push({
+    const stub = {
       name,
       sigSource: "binance_copy",
       sourceTag: "实时带单",
       leadId: lid,
-      count,
-      win_rate: wr ?? (count ? 0 : null),
-      r: Number.isFinite(sumR) ? Math.round(sumR * 100) / 100 : 0,
-      pl: plU != null && Number.isFinite(plU) ? `${Math.round(plU * 10) / 10}U` : "–",
-      ranked: count >= 3,
-    });
+      count: 0,
+      win_rate: null,
+      r: 0,
+      pl: "–",
+      ranked: false,
+    };
+    const merged = augmentCopyRankRowFromLeadRow(
+      sigRange,
+      stub,
+      sigRange === "7" && skip30dStampOn7d ? null : lr ?? null,
+      { byLead30: byLead30[lid] ?? null, minRankCount },
+    );
+    out.push(merged);
     names.add(name);
   }
   return out;

@@ -60,10 +60,15 @@ async function loadMergedSigRank(range, sources, access = null) {
     if (raw && typeof raw === "object") {
       const index = await loadBinanceCopyLeadsIndex();
       const leads = Array.isArray(index.leads) ? index.leads : [];
-      const byLead =
+      const byLead30 =
         index.by_lead && typeof index.by_lead === "object"
           ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
           : {};
+      const byLead7 =
+        index.by_lead_7 && typeof index.by_lead_7 === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_7)
+          : {};
+      const byLead = range === "7" ? byLead7 : byLead30;
       /** @type {Record<string, string>} */
       const idToName = {};
       for (const l of leads) {
@@ -72,7 +77,10 @@ async function loadMergedSigRank(range, sources, access = null) {
       const list = Array.isArray(raw.list) ? raw.list : [];
       raw = {
         ...raw,
-        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName, { sigRange: range }),
+        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName, {
+          sigRange: range,
+          byLead30,
+        }),
       };
     }
     let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单");
@@ -212,10 +220,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
       }
       const index = await loadBinanceCopyLeadsIndex();
       const leads = Array.isArray(index.leads) ? index.leads : [];
-      const byLead =
+      const byLead30 =
         index.by_lead && typeof index.by_lead === "object"
           ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
           : {};
+      const byLead7 =
+        index.by_lead_7 && typeof index.by_lead_7 === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_7)
+          : {};
+      const byLead = range === "7" ? byLead7 : byLead30;
       const leadConfig = leads.find((l) => String(l?.name ?? "").trim() === name) || null;
       const lid = leadConfig?.id != null ? String(leadConfig.id) : "";
       const leadRow = lid && byLead[lid] ? byLead[lid] : null;
@@ -229,7 +242,8 @@ export function registerKolvipSigRoutes(app, cardStore) {
           history: blogger.history,
           open: blogger.open,
           stat: blogger.stat,
-          leadRow: range === "30" ? leadRow : null,
+          leadRow,
+          leadRow30: range === "all" && lid ? byLead30[lid] ?? null : null,
           leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
           syncedAt: String(index.updatedAt || blogger.syncedAt || ""),
           window: blogger.window,
