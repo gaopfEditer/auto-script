@@ -9,6 +9,12 @@ import {
   saveBinanceCopySigMeta,
   saveBinanceCopySigRank,
 } from "./binance-copy-sig-store.js";
+import {
+  COPY_SNAPSHOT_TZ,
+  applyCopySnapshotOverlay,
+  enrichCopyCardsOpenSnapshots,
+  isCopySettlementOpen,
+} from "./binance-copy-open-snapshot.js";
 
 const log = createLogger("binance-copy-sig-sync");
 
@@ -50,10 +56,15 @@ function leadIdFromCard(card) {
   return "";
 }
 
+function rowIdFromCard(card) {
+  return String(card?.tweet_id || card?.id || card?.content_id || "").trim();
+}
+
 /**
  * @param {Record<string, unknown>} card
+ * @param {Record<string, unknown>|null} [snapshotOverlay]
  */
-function cardToHistoryRow(card) {
+export function cardToHistoryRow(card, snapshotOverlay = null) {
   const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
   const st = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
   const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
@@ -66,8 +77,9 @@ function cardToHistoryRow(card) {
   const r = rRaw != null ? Number(rRaw) : null;
   const openTime =
     st.open_time ?? rt.open_time ?? st.open_time_label ?? rt.open_time_label ?? card.created_at ?? "";
-  return {
-    id: String(card.tweet_id || card.id || card.content_id || ""),
+  /** @type {Record<string, unknown>} */
+  const row = {
+    id: rowIdFromCard(card),
     coin,
     symbol: sym,
     side: String(st.side || rt.side || sig.direction || ""),
@@ -77,15 +89,19 @@ function cardToHistoryRow(card) {
     open_time: String(openTime || ""),
     at: String(card.created_at || card.display_time || openTime || ""),
     text: String(card.text || sig.summary || "").slice(0, 200),
+    settled: st.status === "settled",
   };
+  if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
+  return row;
 }
 
 /**
  * @param {unknown[]} cards
  * @param {Record<string, { name?: string }>} leadNames
  * @param {Record<string, unknown>} byLeadSummary
+ * @param {{ nightlyStats?: Record<string, unknown> }} [extras]
  */
-function buildRankPayload(cards, leadNames) {
+function buildRankPayload(cards, leadNames, extras = {}) {
   /** @type {Map<string, { name: string, trips: number, wins: number, sumR: number, sumU: number }>} */
   const agg = new Map();
   for (const card of cards || []) {
@@ -132,29 +148,38 @@ function buildRankPayload(cards, leadNames) {
     };
   });
   list.sort((a, b) => (b.r || 0) - (a.r || 0));
-  const open = (cards || []).filter((c) => {
-    const st = c?.signal?.copy_settlement;
-    return st && st.status === "open";
-  }).length;
-  return { list, open, min_count: minCount, source: "python-ai-operate/binance_copy_trading" };
+  const open = (cards || []).filter((c) => isCopySettlementOpen(c)).length;
+  return {
+    list,
+    open,
+    min_count: minCount,
+    source: "python-ai-operate/binance_copy_trading",
+    copy_trading_included: true,
+    ...(extras.nightlyStats ? { nightly_stats: extras.nightlyStats } : {}),
+  };
 }
 
 /**
  * @param {string} name
  * @param {unknown[]} cards
- */
-/**
- * @param {string} name
- * @param {unknown[]} cards
  * @param {Record<string, unknown>|null} [leadRow]
+ * @param {Record<string, Record<string, unknown>>} [overlays]
+ * @param {{ snapshotAt?: string, timezone?: string }} [nightlyMeta]
  */
-function buildBloggerPayload(name, cards, leadRow = null) {
+export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, nightlyMeta = {}) {
   const rows = (cards || []).filter((c) => String(c?.author || "").trim() === name);
-  const history = rows.map(cardToHistoryRow).filter((r) => r.id);
-  const settled = history.filter((h) => h.status === "done" || h.pnl_pct != null);
-  const open = history.filter((h) => h.status === "open");
-  const wins = settled.filter((h) => (h.pnl_pct ?? h.r ?? 0) > 0.01).length;
-  const losses = settled.filter((h) => (h.pnl_pct ?? h.r ?? 0) < -0.01).length;
+  const history = rows
+    .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
+    .filter((r) => r.id);
+  const settled = history.filter(
+    (h) => h.status === "done" || (h.pnl_pct != null && h.status !== "open" && h.pnl_kind !== "snapshot"),
+  );
+  const open = history
+    .filter((h) => h.status === "open")
+    .map((h) => (h.pnl_kind === "snapshot" ? h : applyCopySnapshotOverlay(h, overlays[h.id] ?? null)));
+
+  const wins = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) > 0.01).length;
+  const losses = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) < -0.01).length;
   const count = settled.length;
   const sumR = settled.reduce((s, h) => s + (Number(h.r) || 0), 0);
   const lr = leadRow && typeof leadRow === "object" ? leadRow : null;
@@ -167,6 +192,12 @@ function buildBloggerPayload(name, cards, leadRow = null) {
         ? Math.round((wins / count) * 1000) / 10
         : 0;
   const plU = lr?.sum_net_u != null ? Number(lr.sum_net_u) : null;
+
+  const nightlyRows = [
+    ...settled.map((h) => ({ ...h, settlement_state: "settled", pnl_kind: "settled" })),
+    ...open.filter((h) => h.pnl_kind === "snapshot" && h.pnl_pct != null),
+  ];
+
   return {
     stat: {
       name,
@@ -180,14 +211,39 @@ function buildBloggerPayload(name, cards, leadRow = null) {
     },
     history: settled,
     open,
+    nightly_stats: nightlyMeta.snapshotAt
+      ? {
+          timezone: nightlyMeta.timezone || COPY_SNAPSHOT_TZ,
+          snapshot_at: nightlyMeta.snapshotAt,
+          rows: nightlyRows,
+          unsettled_count: open.filter((h) => h.settlement_state === "unsettled").length,
+        }
+      : undefined,
   };
 }
 
 /**
- * @param {{ ranges?: string[] }} [opts]
+ * @param {unknown[]} cards
+ * @param {Record<string, Record<string, unknown>>} overlays
+ */
+function collectBloggerNames(cards, leadNames) {
+  const names = new Set();
+  for (const c of cards || []) {
+    const n = String(c?.author || "").trim();
+    if (n) names.add(n);
+    const lid = leadIdFromCard(c);
+    if (lid && leadNames[lid]) names.add(leadNames[lid]);
+  }
+  return [...names];
+}
+
+/**
+ * @param {{ ranges?: string[], nightlySnapshot?: boolean, snapshotAtMs?: number }} [opts]
  */
 export async function syncBinanceCopySigLocal(opts = {}) {
   const ranges = opts.ranges?.length ? opts.ranges : [...BINANCE_COPY_SIG_RANGES];
+  const nightlySnapshot = opts.nightlySnapshot === true;
+  const snapshotAtMs = Number(opts.snapshotAtMs) > 0 ? Number(opts.snapshotAtMs) : Date.now();
   const base = String(
     config.operateConsoleBaseUrl || config.oiWebBaseUrl || "http://127.0.0.1:8787",
   ).replace(/\/$/, "");
@@ -205,6 +261,7 @@ export async function syncBinanceCopySigLocal(opts = {}) {
   /** @type {Record<string, string>} */
   const rankSyncedAt = {};
   const allNames = new Set();
+  let nightlyOpenSnapshots = 0;
 
   for (const range of ranges) {
     const apiRange = RANGE_TO_API[range] || "last_30d";
@@ -230,23 +287,53 @@ export async function syncBinanceCopySigLocal(opts = {}) {
       const lid = leadIdFromCard(c);
       if (lid && c?.author) leadNames[lid] = String(c.author);
     }
-    const payload = buildRankPayload(cards, leadNames);
+
+    /** @type {Record<string, Record<string, unknown>>} */
+    let overlays = {};
+    let nightlyStatsForRank = null;
+    if (nightlySnapshot) {
+      const snap = await enrichCopyCardsOpenSnapshots(cards, {
+        snapshotAtMs,
+        fetchPrice: opts.fetchPrice,
+      });
+      overlays = snap.overlays;
+      nightlyOpenSnapshots += snap.enriched;
+      const nightlyRows = cards
+        .filter((c) => isCopySettlementOpen(c))
+        .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
+        .filter((r) => r.pnl_kind === "snapshot" && r.pnl_pct != null);
+      nightlyStatsForRank = {
+        timezone: COPY_SNAPSHOT_TZ,
+        snapshot_at: new Date(snapshotAtMs).toISOString(),
+        open_with_snapshot: nightlyRows.length,
+        rows: nightlyRows,
+      };
+    }
+
+    const payload = buildRankPayload(cards, leadNames, { nightlyStats: nightlyStatsForRank ?? undefined });
     await saveBinanceCopySigRank(range, payload);
     rankSyncedAt[range] = new Date().toISOString();
     for (const row of payload.list) {
       if (row?.name) allNames.add(row.name);
     }
     log.info(`币安带单 rank/${range} · ${payload.list.length} 位带单员 · ${cards.length} 张卡`);
-    for (const name of payload.list.map((x) => x.name)) {
+    const bloggerMeta = nightlySnapshot
+      ? { snapshotAt: new Date(snapshotAtMs).toISOString(), timezone: COPY_SNAPSHOT_TZ }
+      : {};
+    const namesToSave = collectBloggerNames(cards, leadNames);
+    for (const name of namesToSave) {
       const lidForName = Object.keys(leadNames).find((k) => leadNames[k] === name);
       const leadSummary = lidForName && byLead ? byLead[lidForName] : null;
       const blogger = buildBloggerPayload(
         name,
         cards,
         /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
+        overlays,
+        bloggerMeta,
       );
       await saveBinanceCopySigBlogger(name, range, blogger);
       bloggersDone += 1;
+      allNames.add(name);
     }
   }
 
@@ -257,8 +344,12 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     ranges: rankSyncedAt,
     bloggerCount: allNames.size,
     bloggersDone,
-    note: "币安带单 bapi · 开平配对回合（Console enrich）",
+    nightlySnapshot,
+    nightlyOpenSnapshots: nightlySnapshot ? nightlyOpenSnapshots : undefined,
+    note: nightlySnapshot
+      ? "币安带单 · 夜间统计含未平「当时结算盈亏」快照（价幅 %）"
+      : "币安带单 bapi · 开平配对回合（Console enrich）",
   });
 
-  return { ok: true, ...meta, bloggerCount: allNames.size, bloggersDone };
+  return { ok: true, ...meta, bloggerCount: allNames.size, bloggersDone, nightlyOpenSnapshots };
 }

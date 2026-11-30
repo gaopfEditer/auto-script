@@ -67,7 +67,14 @@ const displayChannelLabel = computed(() => {
       <ul v-else class="kv-open">
         <li v-for="s in sig.openList" :key="s.id">
           <b>{{ sig.rowCoin(s) }}</b> {{ sig.sideLabel(s.side) }}
-          <small>{{ s.status }}</small>
+          <span
+            v-if="s.pnl_pct != null"
+            class="n"
+            :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+          >
+            {{ sig.fmtRowYield(s) }}
+          </span>
+          <small v-else>{{ s.status }}</small>
         </li>
       </ul>
 

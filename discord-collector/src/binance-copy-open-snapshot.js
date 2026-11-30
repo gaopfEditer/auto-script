@@ -1,0 +1,159 @@
+/**
+ * 币安带单未平仓：按快照时刻市价估算浮动盈亏（价幅 %，与 operate round_trips 已平仓口径一致）。
+ */
+
+export const COPY_SNAPSHOT_TZ = "Asia/Shanghai";
+export const COPY_SNAPSHOT_PNL_LABEL = "当时结算盈亏";
+
+/**
+ * @param {unknown} card
+ */
+export function isCopySettlementOpen(card) {
+  if (!card || typeof card !== "object") return false;
+  const sig = /** @type {Record<string, unknown>} */ (card).signal;
+  if (!sig || typeof sig !== "object") return false;
+  const st = /** @type {Record<string, unknown>} */ (sig).copy_settlement;
+  return Boolean(st && typeof st === "object" && st.status === "open");
+}
+
+/**
+ * @param {unknown} card
+ * @returns {{ symbol: string, entry: number, isShort: boolean } | null}
+ */
+export function resolveCopyOpenMarkInputs(card) {
+  if (!card || typeof card !== "object") return null;
+  const c = /** @type {Record<string, unknown>} */ (card);
+  const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
+      : {};
+  const coins = Array.isArray(sig.coins) ? sig.coins : [];
+  let sym = String(st.symbol || sig.symbol_pair || coins[0] || "").trim().toUpperCase();
+  if (sym && !sym.endsWith("USDT")) sym = `${sym.replace(/USD$/i, "")}USDT`;
+  if (!sym) return null;
+
+  const entries = Array.isArray(sig.entries) ? sig.entries : [];
+  let entry = Number(sig.entry);
+  if (!Number.isFinite(entry) || entry <= 0) {
+    entry = Number(entries[0]);
+  }
+  const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+  if (!Number.isFinite(entry) || entry <= 0) {
+    entry = Number(legs.open_entry_px ?? legs.entry_px ?? st.entry_px);
+  }
+  if (!Number.isFinite(entry) || entry <= 0) return null;
+
+  const sideRaw = String(st.side || sig.direction || "").toLowerCase();
+  const isShort = sideRaw === "short" || /空/.test(sideRaw);
+  return { symbol: sym, entry, isShort };
+}
+
+/**
+ * @param {number} entry
+ * @param {number} mark
+ * @param {boolean} isShort
+ */
+export function copyOpenUnrealizedPnlPct(entry, mark, isShort) {
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(mark) || mark <= 0) return null;
+  const pct = isShort ? ((entry - mark) / entry) * 100 : ((mark - entry) / entry) * 100;
+  return Math.round(pct * 100) / 100;
+}
+
+/**
+ * @param {unknown} card
+ * @param {{ snapshotAtMs?: number, fetchPrice?: (sym: string) => Promise<{ price?: number }> }} [opts]
+ */
+export async function snapshotCopyOpenCard(card, opts = {}) {
+  if (!isCopySettlementOpen(card)) return null;
+  const inputs = resolveCopyOpenMarkInputs(card);
+  if (!inputs) return { error: "no_entry_or_symbol" };
+
+  const snapshotAtMs = Number(opts.snapshotAtMs) > 0 ? Number(opts.snapshotAtMs) : Date.now();
+  const fetchPrice =
+    opts.fetchPrice ??
+    (async (sym) => {
+      const { fetchFuturesPrice } = await import("./card-price-fetch.js");
+      return fetchFuturesPrice(sym);
+    });
+  try {
+    const tick = await fetchPrice(inputs.symbol);
+    const mark = Number(tick?.price);
+    if (!Number.isFinite(mark) || mark <= 0) return { error: "price_invalid" };
+    const pnlPct = copyOpenUnrealizedPnlPct(inputs.entry, mark, inputs.isShort);
+    if (pnlPct == null) return { error: "pnl_unavailable" };
+    const snapshotAt = new Date(snapshotAtMs).toISOString();
+    return {
+      ok: true,
+      pnl_pct: pnlPct,
+      snapshot_pnl_pct: pnlPct,
+      mark_price: mark,
+      entry_price: inputs.entry,
+      symbol: inputs.symbol,
+      settlement_state: "unsettled",
+      pnl_kind: "snapshot",
+      snapshot_at: snapshotAt,
+      snapshot_label: COPY_SNAPSHOT_PNL_LABEL,
+      status: "open",
+    };
+  } catch (e) {
+    return { error: "price_fetch_failed", detail: String(/** @type {Error} */ (e).message ?? e) };
+  }
+}
+
+/**
+ * @param {unknown[]} cards
+ * @param {{ snapshotAtMs?: number, fetchPrice?: (sym: string) => Promise<{ price?: number }> }} [opts]
+ */
+export async function enrichCopyCardsOpenSnapshots(cards, opts = {}) {
+  const list = Array.isArray(cards) ? cards : [];
+  /** @type {Record<string, unknown>} */
+  const overlays = {};
+  let enriched = 0;
+  let failed = 0;
+  for (const card of list) {
+    if (!isCopySettlementOpen(card)) continue;
+    const id = String(
+      card?.tweet_id || card?.id || card?.content_id || leadOverlayKey(card) || "",
+    ).trim();
+    if (!id) continue;
+    const snap = await snapshotCopyOpenCard(card, opts);
+    if (snap?.ok) {
+      overlays[id] = snap;
+      enriched += 1;
+    } else {
+      failed += 1;
+      overlays[id] = {
+        settlement_state: "unsettled",
+        pnl_kind: "snapshot",
+        snapshot_label: COPY_SNAPSHOT_PNL_LABEL,
+        snapshot_error: snap?.error ?? "unknown",
+        status: "open",
+      };
+    }
+  }
+  return { overlays, enriched, failed, openCount: Object.keys(overlays).length };
+}
+
+/**
+ * @param {unknown} card
+ */
+function leadOverlayKey(card) {
+  const h = String(card?.user_handle || "").trim();
+  const tid = String(card?.tweet_id || card?.id || "");
+  return tid ? `id:${tid}` : h ? `h:${h}:${String(card?.created_at || "")}` : "";
+}
+
+/**
+ * @param {Record<string, unknown>} row  history / open 行
+ * @param {Record<string, unknown>|undefined} overlay
+ */
+export function applyCopySnapshotOverlay(row, overlay) {
+  if (!overlay || !row) return row;
+  const next = { ...row, ...overlay, status: "open", settled: false };
+  if (overlay.pnl_pct != null && Number.isFinite(Number(overlay.pnl_pct))) {
+    next.pnl_pct = Number(overlay.pnl_pct);
+    next.display_pnl = `${Number(overlay.pnl_pct) >= 0 ? "+" : ""}${Number(overlay.pnl_pct).toFixed(2)}%`;
+  }
+  return next;
+}

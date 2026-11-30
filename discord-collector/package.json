@@ -33,6 +33,7 @@
     "cards:digest-main-telegram": "node scripts/main-card-telegram-digest.mjs",
     "card-eval:settle-sweep": "node src/card-eval-pending-settle-cli.js",
     "card-eval:settle-scheduled": "node src/card-eval-pending-settle-cli.js --scheduled",
+    "card-eval:nightly-maintain": "node src/card-eval-pending-settle-cli.js --scheduled --maintain-stats",
     "card-eval:settle-symbols": "node src/card-eval-pending-settle-batch.js"
   },
   "devDependencies": {

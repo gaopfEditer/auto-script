@@ -226,7 +226,13 @@ export function useKolvipSig() {
     const r = Number(row?.r);
     if (Number.isFinite(r)) return fmtR(r);
     const p = Number(row?.pnl_pct);
-    if (Number.isFinite(p)) return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+    if (Number.isFinite(p)) {
+      const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+      if (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled") {
+        return `${base}（当时结算盈亏·未平）`;
+      }
+      return base;
+    }
     return "–";
   }
 
