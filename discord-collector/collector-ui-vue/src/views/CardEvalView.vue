@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
+
+defineOptions({ name: "CardEvalView" });
 import { RouterLink } from "vue-router";
 import PageLoadingBlock from "../components/PageLoadingBlock.vue";
 import SignalChannelOverviewSection from "../components/SignalChannelOverviewSection.vue";

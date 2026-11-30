@@ -2,11 +2,14 @@
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { fetchCommunityFeed, fetchTwitterAuthors } from "../lib/communityApi.js";
 import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 
 const props = defineProps({
   /** @type {"card"|"twitter"} */
   feedType: { type: String, required: true },
 });
+
+const viewRouteActive = useViewRouteActive();
 
 const messages = ref(/** @type {any[]} */ ([]));
 const authors = ref(/** @type {any[]} */ ([]));
@@ -80,6 +83,7 @@ async function load(initial = true) {
 }
 
 function onSocket(msg) {
+  if (!viewRouteActive.value) return;
   if (msg?.channel !== "community") return;
   if (msg.kind === "feed_message" || msg.kind === "feed_message_updated") {
     const m = msg.message;

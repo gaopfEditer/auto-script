@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from "vue";
+import { onActivated, onDeactivated, onMounted, onUnmounted, ref } from "vue";
 
 defineOptions({ name: "NewsHotView" });
 
@@ -95,13 +95,34 @@ async function restartAndRefresh() {
   await refreshStatus();
 }
 
+function startPollTimer() {
+  stopPollTimer();
+  pollTimer = setInterval(() => void refreshStatus(), 5_000);
+}
+
+function stopPollTimer() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
 onMounted(() => {
   void refreshStatus();
-  pollTimer = setInterval(() => void refreshStatus(), 5_000);
+  startPollTimer();
+});
+
+onActivated(() => {
+  startPollTimer();
+  void refreshStatus();
+});
+
+onDeactivated(() => {
+  stopPollTimer();
 });
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer);
+  stopPollTimer();
 });
 </script>
 

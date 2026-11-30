@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
+
+defineOptions({ name: "CommunityView" });
 import {
   addComment,
   createPost,

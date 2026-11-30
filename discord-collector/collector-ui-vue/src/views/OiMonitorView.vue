@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PageLoadingBlock from "../components/PageLoadingBlock.vue";
 import { isLocalClient } from "../lib/localClient.js";
@@ -227,16 +227,37 @@ watch(
   }
 );
 
+function startPollTimer() {
+  stopPollTimer();
+  pollTimer = setInterval(() => void refreshStatus(), 5_000);
+}
+
+function stopPollTimer() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
 onMounted(() => {
   const sym = String(route.query.symbol ?? "").trim();
   embedUrl.value = pickEmbedUrl({});
   if (sym) applySymbolToEmbed(sym);
   void refreshStatus();
-  pollTimer = setInterval(() => void refreshStatus(), 5_000);
+  startPollTimer();
+});
+
+onActivated(() => {
+  startPollTimer();
+  void refreshStatus();
+});
+
+onDeactivated(() => {
+  stopPollTimer();
 });
 
 onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer);
+  stopPollTimer();
 });
 </script>
 

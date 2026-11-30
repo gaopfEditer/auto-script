@@ -6,6 +6,7 @@ import {
   uploadChatMedia,
 } from "../lib/communityApi.js";
 import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import CommunityHoverCard from "./CommunityHoverCard.vue";
 import CommunityLevelBadges from "./CommunityLevelBadges.vue";
 
@@ -14,6 +15,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["update:me", "tip-member"]);
+
+const viewRouteActive = useViewRouteActive();
 
 const messages = ref([]);
 const loading = ref(false);
@@ -222,6 +225,7 @@ async function onFileChange(ev) {
 }
 
 function onSocket(msg) {
+  if (!viewRouteActive.value) return;
   if (msg?.channel !== "community") return;
   if (msg?.kind !== "chat_message") return;
   const m = msg.message;

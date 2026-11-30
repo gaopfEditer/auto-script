@@ -13,6 +13,8 @@ import { cardExecution, directionLabel } from "../lib/signalExecution.js";
  *   at: number,
  * }} CardToast */
 
+const MAX_CARD_TOASTS = 24;
+
 const toasts = ref(/** @type {CardToast[]} */ ([]));
 /** @type {Record<string, string>} */
 let channelNameMap = {};
@@ -135,7 +137,7 @@ export function pushNewCardToast(card, kind) {
       direction: directionLabel(ex.direction),
       at: Date.now(),
     };
-    toasts.value.unshift(toast);
+    toasts.value = [toast, ...toasts.value].slice(0, MAX_CARD_TOASTS);
     maybeDesktopNotify(toast);
   });
 }

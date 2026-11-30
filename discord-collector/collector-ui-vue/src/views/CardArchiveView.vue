@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, watch, onUnmounted, nextTick } from "vue";
+
+defineOptions({ name: "CardArchiveView" });
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
 import SignalCardItem from "../components/SignalCardItem.vue";
@@ -36,6 +38,7 @@ import {
 import { isLocalClient } from "../lib/localClient.js";
 import { updateSignalCard, fetchSignalConfig, compareCardsByTimeDesc } from "../lib/discordSignalApi.js";
 import { useNewCardNotifications } from "../composables/useNewCardNotifications.js";
+import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import {
   cardExecution,
@@ -180,7 +183,10 @@ function cardMatchesCurrentListFilters(card) {
 }
 
 /** @param {Record<string, unknown>} msg */
+const viewRouteActive = useViewRouteActive();
+
 function onCardSocketMsg(msg) {
+  if (!viewRouteActive.value) return;
   if (msg.channel !== "meta") return;
   const kind = String(msg.kind ?? "");
   if (kind === "signal_card_deleted") {
