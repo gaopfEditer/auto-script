@@ -1,0 +1,387 @@
+/**
+ * 币安带单员画像：仅从 operate 卡片、round_trip_summary、config.leads 可核对字段汇总。
+ * 不编造数据；窗口与 Operate range 一致（无 last_180d）。
+ */
+
+/** @type {readonly string[]} */
+export const COPY_LEAD_SCALE_KEYS = Object.freeze([
+  "aum",
+  "AUM",
+  "equity",
+  "wallet_balance",
+  "walletBalance",
+  "leader_equity",
+  "leaderEquity",
+  "copy_amount",
+  "copyAmount",
+  "margin_u",
+  "marginU",
+  "position_value",
+  "positionValue",
+  "notional_u",
+  "notionalU",
+  "scale",
+  "total_equity",
+  "totalEquity",
+]);
+
+/** @type {Record<string, string>} */
+export const COPY_API_RANGE_BY_SIG_RANGE = Object.freeze({
+  7: "last_7d",
+  30: "last_30d",
+  all: "last_30d",
+});
+
+/** @type {Record<string, string>} */
+export const COPY_WINDOW_LABEL_BY_SIG_RANGE = Object.freeze({
+  7: "近 7 天",
+  30: "近 30 天",
+  all: "近 30 天（榜单「全部」= Operate last_30d）",
+});
+
+/**
+ * @param {unknown} raw
+ */
+export function parseTradeTimeMs(raw) {
+  if (raw == null || raw === "") return NaN;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw > 0 && raw < 1e12 ? raw * 1000 : raw;
+  }
+  const s = String(raw).trim();
+  if (/^\d{10,}$/.test(s)) {
+    const n = Number(s);
+    return n < 1e12 ? n * 1000 : n;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} lead
+ * @param {Record<string, unknown>|null|undefined} byLeadRow
+ */
+export function pickCopyLeadScaleField(lead, byLeadRow) {
+  /** @type {Array<{ key: string, source: string, obj: Record<string, unknown> }>} */
+  const sources = [];
+  if (lead && typeof lead === "object") sources.push({ key: "config.leads", source: "operate config", obj: lead });
+  if (byLeadRow && typeof byLeadRow === "object") {
+    sources.push({ key: "round_trip_summary", source: "round_trip_summary.by_lead", obj: byLeadRow });
+  }
+  for (const src of sources) {
+    for (const k of COPY_LEAD_SCALE_KEYS) {
+      const v = src.obj[k];
+      if (v != null && v !== "" && Number.isFinite(Number(v))) {
+        return {
+          value: Number(v),
+          field: k,
+          source: src.source,
+          label: "资产/规模",
+        };
+      }
+    }
+    for (const [k, v] of Object.entries(src.obj)) {
+      if (v == null || v === "" || !Number.isFinite(Number(v))) continue;
+      if (/aum|equity|wallet|margin|notional|scale/i.test(k)) {
+        return {
+          value: Number(v),
+          field: k,
+          source: src.source,
+          label: "资产/规模",
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * @param {unknown} side
+ */
+function isLongSide(side) {
+  const raw = String(side ?? "").toLowerCase();
+  if (raw === "long" || raw === "1" || raw === "buy" || /多/.test(String(side ?? ""))) return true;
+  if (raw === "short" || raw === "-1" || raw === "sell" || /空/.test(String(side ?? ""))) return false;
+  return Number(side) > 0;
+}
+
+/**
+ * @param {Record<string, unknown>} card
+ */
+function notionalUFromCard(card) {
+  const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+  const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
+  const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+  const candidates = [
+    st.net_u_5,
+    path.net_u_5margin,
+    st.notional_u,
+    path.notional_u,
+    legs.net_u_5,
+    legs.notional_u,
+  ];
+  for (const c of candidates) {
+    const n = Number(c);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
+/**
+ * @param {Record<string, unknown>} card
+ */
+function holdHoursFromCard(card) {
+  const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
+  const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+  const openMs = parseTradeTimeMs(
+    legs.open_time ?? st.open_time ?? card.created_at ?? card.display_time,
+  );
+  const closeMs = parseTradeTimeMs(
+    legs.close_time ?? st.close_time ?? st.settled_at ?? legs.close_at,
+  );
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs <= openMs) return null;
+  return (closeMs - openMs) / 3_600_000;
+}
+
+/**
+ * @param {{
+ *   name: string,
+ *   sigRange?: string,
+ *   cards?: unknown[],
+ *   history?: Array<Record<string, unknown>>,
+ *   open?: Array<Record<string, unknown>>,
+ *   stat?: Record<string, unknown>|null,
+ *   leadRow?: Record<string, unknown>|null,
+ *   leadConfig?: Record<string, unknown>|null,
+ *   syncedAt?: string,
+ * }} input
+ */
+export function buildCopyLeadProfile(input) {
+  const sigRange = String(input.sigRange ?? "30");
+  const apiRange = COPY_API_RANGE_BY_SIG_RANGE[sigRange] || "last_30d";
+  const windowLabel = COPY_WINDOW_LABEL_BY_SIG_RANGE[sigRange] || "近 30 天";
+
+  const history = Array.isArray(input.history) ? input.history : [];
+  const open = Array.isArray(input.open) ? input.open : [];
+  const stat = input.stat && typeof input.stat === "object" ? input.stat : {};
+  const leadRow = input.leadRow && typeof input.leadRow === "object" ? input.leadRow : null;
+  const leadConfig =
+    input.leadConfig && typeof input.leadConfig === "object" ? input.leadConfig : null;
+
+  const allTimes = [];
+  for (const h of [...history, ...open]) {
+    const ms = parseTradeTimeMs(h.open_time ?? h.at ?? h.entry_time);
+    if (Number.isFinite(ms)) allTimes.push(ms);
+  }
+  for (const c of input.cards || []) {
+    if (!c || typeof c !== "object") continue;
+    const ms = parseTradeTimeMs(
+      /** @type {Record<string, unknown>} */ (c).created_at ??
+        /** @type {Record<string, unknown>} */ (c).display_time,
+    );
+    if (Number.isFinite(ms)) allTimes.push(ms);
+  }
+
+  let coverageFrom = null;
+  let coverageTo = null;
+  let coverageDays = null;
+  if (allTimes.length) {
+    const min = Math.min(...allTimes);
+    const max = Math.max(...allTimes);
+    coverageFrom = new Date(min).toISOString();
+    coverageTo = new Date(max).toISOString();
+    coverageDays = Math.max(1, Math.round((max - min) / 86_400_000) + 1);
+  }
+
+  const settledCount =
+    leadRow?.trip_count != null && Number.isFinite(Number(leadRow.trip_count))
+      ? Number(leadRow.trip_count)
+      : history.filter((h) => h.status === "done" || h.settled === true).length || history.length;
+
+  const hasSettled = settledCount > 0;
+  const winRate =
+    leadRow?.win_rate_pct != null && Number.isFinite(Number(leadRow.win_rate_pct))
+      ? Number(leadRow.win_rate_pct)
+      : stat.win_rate != null && Number.isFinite(Number(stat.win_rate)) && hasSettled
+        ? Number(stat.win_rate)
+        : null;
+
+  const sumR =
+    leadRow?.sum_actual_r != null && Number.isFinite(Number(leadRow.sum_actual_r))
+      ? Number(leadRow.sum_actual_r)
+      : history.reduce((s, h) => s + (Number(h.r) || 0), 0);
+  const avgR = settledCount > 0 ? Math.round((sumR / settledCount) * 1000) / 1000 : null;
+
+  let longCount = 0;
+  let shortCount = 0;
+  for (const h of history) {
+    if (isLongSide(h.side)) longCount += 1;
+    else shortCount += 1;
+  }
+
+  /** @type {number[]} */
+  const notionals = [];
+  /** @type {number[]} */
+  const holdHours = [];
+  for (const c of input.cards || []) {
+    if (!c || typeof c !== "object") continue;
+    const nu = notionalUFromCard(/** @type {Record<string, unknown>} */ (c));
+    if (nu != null) notionals.push(nu);
+    const hh = holdHoursFromCard(/** @type {Record<string, unknown>} */ (c));
+    if (hh != null) holdHours.push(hh);
+  }
+
+  const signalCount = (input.cards || []).length || history.length + open.length;
+  const spanDays =
+    coverageDays ??
+    (sigRange === "7" ? 7 : sigRange === "30" || sigRange === "all" ? 30 : 30);
+  const freqPerDay = signalCount > 0 ? Math.round((signalCount / spanDays) * 100) / 100 : 0;
+  const freqPerWeek = Math.round(freqPerDay * 7 * 100) / 100;
+
+  const scale = pickCopyLeadScaleField(leadConfig, leadRow);
+  let avgNotional = null;
+  let typicalNotional = null;
+  if (notionals.length) {
+    avgNotional = Math.round((notionals.reduce((a, b) => a + b, 0) / notionals.length) * 10) / 10;
+    const sorted = [...notionals].sort((a, b) => a - b);
+    typicalNotional = sorted[Math.floor(sorted.length / 2)];
+  }
+
+  const scaleDisplay =
+    scale ??
+    (avgNotional != null
+      ? {
+          value: avgNotional,
+          field: "net_u_5",
+          source: "cards.net_u_5 均值",
+          label: "开单价值（5x 保证金 U）",
+        }
+      : null);
+
+  const plU =
+    leadRow?.sum_net_u != null && Number.isFinite(Number(leadRow.sum_net_u))
+      ? Number(leadRow.sum_net_u)
+      : null;
+
+  const avgHoldHours =
+    holdHours.length > 0
+      ? Math.round((holdHours.reduce((a, b) => a + b, 0) / holdHours.length) * 10) / 10
+      : null;
+
+  return {
+    name: input.name,
+    sigSource: "binance_copy",
+    window: {
+      sig_range: sigRange,
+      api_range: apiRange,
+      label: windowLabel,
+      coverage_from: coverageFrom,
+      coverage_to: coverageTo,
+      coverage_days: coverageDays,
+      synced_at: input.syncedAt || null,
+    },
+    scale: scaleDisplay,
+    win_rate_pct: winRate,
+    win_rate_label: winRate == null ? "暂无（窗口内无已结算回合）" : `${winRate}%`,
+    settled_trips: settledCount,
+    open_positions: open.length,
+    signal_count: signalCount,
+    trade_frequency: {
+      trips_settled: settledCount,
+      signals_in_window: signalCount,
+      per_day: freqPerDay,
+      per_week: freqPerWeek,
+      basis_days: coverageDays ?? spanDays,
+    },
+    performance: {
+      sum_r: Math.round(sumR * 100) / 100,
+      avg_r: avgR,
+      sum_net_u_5: plU != null ? Math.round(plU * 10) / 10 : null,
+      wins: Number(stat.wins) || 0,
+      losses: Number(stat.losses) || 0,
+    },
+    style: {
+      long_count: longCount,
+      short_count: shortCount,
+      long_short_ratio:
+        shortCount > 0
+          ? `${longCount}:${shortCount}`
+          : longCount > 0
+            ? `${longCount}:0`
+            : "–",
+      avg_hold_hours: avgHoldHours,
+      avg_open_notional_u: avgNotional,
+      typical_open_notional_u: typicalNotional,
+      notional_sample_size: notionals.length,
+    },
+    sources: {
+      cards: "GET /api/signals/cards?source_mode=binance_copy_trading",
+      summary: "GET /api/signals/binance-copy/config → round_trip_summary.by_lead",
+      leads: "GET /api/signals/binance-copy/config → config.leads",
+    },
+  };
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} list
+ * @param {Array<Record<string, unknown>>} enabledLeads
+ * @param {Record<string, Record<string, unknown>>} byLead
+ * @param {Record<string, string>} idToName
+ */
+export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, idToName) {
+  const out = Array.isArray(list) ? [...list] : [];
+  const names = new Set(out.map((r) => String(r.name ?? "").trim()).filter(Boolean));
+  for (const lead of enabledLeads || []) {
+    if (lead?.enabled === false) continue;
+    const lid = String(lead.id ?? "").trim();
+    if (!lid) continue;
+    const name = String(lead.name ?? idToName[lid] ?? "").trim() || lid;
+    if (names.has(name)) continue;
+    const lr = byLead?.[lid];
+    const count = lr?.trip_count != null ? Number(lr.trip_count) : 0;
+    const wr =
+      lr?.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
+        ? Number(lr.win_rate_pct)
+        : null;
+    const sumR = lr?.sum_actual_r != null ? Number(lr.sum_actual_r) : 0;
+    const plU = lr?.sum_net_u != null ? Number(lr.sum_net_u) : null;
+    out.push({
+      name,
+      sigSource: "binance_copy",
+      sourceTag: "实时带单",
+      leadId: lid,
+      count,
+      win_rate: wr ?? (count ? 0 : null),
+      r: Number.isFinite(sumR) ? Math.round(sumR * 100) / 100 : 0,
+      pl: plU != null && Number.isFinite(plU) ? `${Math.round(plU * 10) / 10}U` : "–",
+      ranked: count >= 3,
+    });
+    names.add(name);
+  }
+  return out;
+}
+
+/**
+ * @param {unknown} lead
+ */
+export function sanitizeCopyLeadConfig(lead) {
+  if (!lead || typeof lead !== "object") return null;
+  const o = /** @type {Record<string, unknown>} */ (lead);
+  /** @type {Record<string, unknown>} */
+  const out = {
+    id: o.id,
+    name: o.name,
+    enabled: o.enabled !== false,
+  };
+  for (const k of COPY_LEAD_SCALE_KEYS) {
+    if (o[k] != null) out[k] = o[k];
+  }
+  for (const [k, v] of Object.entries(o)) {
+    if (out[k] != null) continue;
+    if (/aum|equity|wallet|margin|notional|scale/i.test(k) && v != null) out[k] = v;
+  }
+  return out;
+}

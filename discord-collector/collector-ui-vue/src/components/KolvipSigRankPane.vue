@@ -1,6 +1,7 @@
 <script setup>
-import { inject } from "vue";
+import { inject, ref } from "vue";
 import { useHideKolName } from "../composables/useHideKolName.js";
+import CopyLeadProfilePopover from "./CopyLeadProfilePopover.vue";
 
 defineOptions({ name: "KolvipSigRankPane" });
 
@@ -14,6 +15,34 @@ const { hideKolControlVisible, hideKolName, toggleHideKol, maskKolChannelLabel }
 function pickRow(row) {
   if (row?.name) sig.pickBlogger(row.name, row.sigSource || "");
 }
+
+/** @param {{ sigSource?: string, sourceTag?: string }} row */
+function isCopyLeadRow(row) {
+  return row?.sigSource === "binance_copy" || row?.sourceTag === "实时带单" || row?.sourceTag === "币安带单";
+}
+
+const hoverName = ref("");
+const hoverVisible = ref(false);
+const hoverRect = ref(/** @type {DOMRect|null} */ (null));
+let hoverHideTimer = 0;
+
+/** @param {{ name?: string }} row @param {MouseEvent} ev */
+function onRowEnter(row, ev) {
+  if (!isCopyLeadRow(row) || !row?.name) return;
+  clearTimeout(hoverHideTimer);
+  hoverName.value = row.name;
+  const li = /** @type {HTMLElement} */ (ev.currentTarget);
+  hoverRect.value = li.getBoundingClientRect();
+  hoverVisible.value = true;
+}
+
+function onRowLeave() {
+  clearTimeout(hoverHideTimer);
+  hoverHideTimer = window.setTimeout(() => {
+    hoverVisible.value = false;
+  }, 120);
+}
+
 </script>
 
 <template>
@@ -72,7 +101,7 @@ function pickRow(row) {
     <div v-else class="kv-sig-rank-body">
       <p class="kv-sig-hint">
         巨鲸口径与 kolvip「博主胜率分析」一致；实时带单来自本地 python-ai-operate（开平回合）；Telegram
-        为 channel_profiles 群组卡片 /eval 汇总。
+        为 channel_profiles 群组卡片 /eval 汇总。实时带单行悬停可查看带单员画像（胜率/频率/规模等，附数据覆盖区间）。
       </p>
       <section class="card">
         <h2>榜单 <small>上榜需 ≥ {{ sig.rank?.min_count ?? 5 }} 单有结果</small></h2>
@@ -81,8 +110,12 @@ function pickRow(row) {
             v-for="(row, i) in sig.rankedList"
             :key="`${row.sigSource || ''}-${row.name}`"
             class="kv-sig-row"
-            :class="{ on: row.name === sig.selectedName }"
+            :class="{ on: row.name === sig.selectedName, 'kv-copy-lead': isCopyLeadRow(row) }"
             @click="pickRow(row)"
+            @mouseenter="onRowEnter(row, $event)"
+            @mouseleave="onRowLeave"
+            @focusin="onRowEnter(row, $event)"
+            @focusout="onRowLeave"
           >
             <span class="rk">{{ ["🥇", "🥈", "🥉"][i] || i + 1 }}</span>
             <div class="t">
@@ -94,8 +127,16 @@ function pickRow(row) {
               >
               <small>{{ row.count }} 单 · 盈亏比 {{ row.pl || "–" }} · {{ sig.fmtRankYield(row) }}</small>
             </div>
-            <span class="wr" :class="row.win_rate >= 50 ? 'up' : 'dn'">
-              {{ row.count ? row.win_rate + "%" : "–" }}
+            <span class="wr" :class="row.win_rate == null ? 'muted' : row.win_rate >= 50 ? 'up' : 'dn'">
+              {{
+                row.win_rate != null && Number.isFinite(Number(row.win_rate))
+                  ? row.win_rate + "%"
+                  : row.count
+                    ? "–"
+                    : isCopyLeadRow(row)
+                      ? "暂无"
+                      : "–"
+              }}
             </span>
             <span v-if="row.memberAccess === 'history'" class="kv-sig-lock" title="前10：近24h模糊"
               >部分</span
@@ -109,8 +150,12 @@ function pickRow(row) {
               v-for="(row, j) in sig.moreList"
               :key="'m-' + (row.sigSource || '') + row.name"
               class="kv-sig-row alt"
-              :class="{ on: row.name === sig.selectedName }"
+              :class="{ on: row.name === sig.selectedName, 'kv-copy-lead': isCopyLeadRow(row) }"
               @click="pickRow(row)"
+              @mouseenter="onRowEnter(row, $event)"
+              @mouseleave="onRowLeave"
+              @focusin="onRowEnter(row, $event)"
+              @focusout="onRowLeave"
             >
               <span class="rk">–</span>
               <div class="t">
@@ -122,12 +167,25 @@ function pickRow(row) {
                 >
                 <small>{{ row.count }} 单 · {{ sig.fmtRankYield(row) }}</small>
               </div>
-              <span class="wr muted">{{ row.count ? row.win_rate + "%" : "–" }}</span>
+              <span class="wr muted">{{
+                row.win_rate != null && Number.isFinite(Number(row.win_rate))
+                  ? row.win_rate + "%"
+                  : isCopyLeadRow(row)
+                    ? "暂无"
+                    : "–"
+              }}</span>
             </li>
           </ul>
         </template>
       </section>
     </div>
+
+    <CopyLeadProfilePopover
+      :name="hoverName"
+      :range="sig.range"
+      :visible="hoverVisible"
+      :anchor-rect="hoverRect"
+    />
   </div>
 </template>
 
@@ -272,6 +330,9 @@ ul {
 .kv-sig-row:hover,
 .kv-sig-row.on {
   background: rgba(88, 101, 242, 0.15);
+}
+.kv-sig-row.kv-copy-lead {
+  position: relative;
 }
 .kv-sig-row .rk {
   width: 1.5rem;

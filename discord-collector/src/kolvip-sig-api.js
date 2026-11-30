@@ -7,7 +7,16 @@ import {
   loadKolvipSigDetail,
   loadKolvipSigRank,
 } from "./kolvip-sig-store.js";
-import { loadBinanceCopySigBlogger, loadBinanceCopySigRank } from "./binance-copy-sig-store.js";
+import {
+  loadBinanceCopyLeadsIndex,
+  loadBinanceCopySigBlogger,
+  loadBinanceCopySigRank,
+} from "./binance-copy-sig-store.js";
+import {
+  buildCopyLeadProfile,
+  mergeEnabledCopyLeadsIntoRankList,
+  sanitizeCopyLeadConfig,
+} from "./copy-lead-profile.js";
 import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
 import { syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
@@ -47,7 +56,25 @@ async function loadMergedSigRank(range, sources, access = null) {
     chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "kolvip", "巨鲸"));
   }
   if (sources.copy) {
-    const raw = await loadBinanceCopySigRank(range);
+    let raw = await loadBinanceCopySigRank(range);
+    if (raw && typeof raw === "object") {
+      const index = await loadBinanceCopyLeadsIndex();
+      const leads = Array.isArray(index.leads) ? index.leads : [];
+      const byLead =
+        index.by_lead && typeof index.by_lead === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
+          : {};
+      /** @type {Record<string, string>} */
+      const idToName = {};
+      for (const l of leads) {
+        if (l?.id) idToName[String(l.id)] = String(l.name || l.id);
+      }
+      const list = Array.isArray(raw.list) ? raw.list : [];
+      raw = {
+        ...raw,
+        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName),
+      };
+    }
     let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单");
     if (access?.limited && tagged && Array.isArray(tagged.list)) {
       tagged = {
@@ -149,6 +176,64 @@ export function registerKolvipSigRoutes(app, cardStore) {
       }
       const payload = applySigRankAccess({ ...data }, access);
       res.json({ ok: true, range, local: true, sources, ...payload });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
+    }
+  });
+
+  app.get("/api/kolvip/sig/copy-profile", async (req, res) => {
+    try {
+      const name = String(req.query.name ?? "").trim();
+      const range = String(req.query.range ?? "30").trim();
+      if (!name) {
+        res.status(400).json({ ok: false, error: "缺少 name" });
+        return;
+      }
+      if (!RANGE_OK.has(range)) {
+        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
+        return;
+      }
+      const access = await resolveContentAccess(req, cardStore);
+      if (access.limited && !isAoyingBloggerName(name)) {
+        res.status(403).json({
+          ok: false,
+          error: "非会员实时带单仅开放「熬鹰」博主",
+          contentAccess: "limited",
+        });
+        return;
+      }
+      const blogger = await loadBinanceCopySigBlogger(name, range);
+      if (!blogger) {
+        res.status(404).json({
+          ok: false,
+          error: `本地尚无带单员「${name}」窗口 ${range} 画像，请先同步「实时带单」`,
+        });
+        return;
+      }
+      let profile =
+        blogger.profile && typeof blogger.profile === "object" ? blogger.profile : null;
+      if (!profile) {
+        const index = await loadBinanceCopyLeadsIndex();
+        const leads = Array.isArray(index.leads) ? index.leads : [];
+        const byLead =
+          index.by_lead && typeof index.by_lead === "object"
+            ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead)
+            : {};
+        const leadConfig = leads.find((l) => String(l?.name ?? "").trim() === name) || null;
+        const lid = leadConfig?.id != null ? String(leadConfig.id) : "";
+        const leadRow = lid && byLead[lid] ? byLead[lid] : null;
+        profile = buildCopyLeadProfile({
+          name,
+          sigRange: range,
+          history: blogger.history,
+          open: blogger.open,
+          stat: blogger.stat,
+          leadRow,
+          leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
+          syncedAt: String(index.updatedAt || ""),
+        });
+      }
+      res.json({ ok: true, name, range, local: true, sigSource: "binance_copy", profile });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }

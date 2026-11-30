@@ -8,6 +8,7 @@ import {
   saveBinanceCopySigBlogger,
   saveBinanceCopySigMeta,
   saveBinanceCopySigRank,
+  saveBinanceCopyLeadsIndex,
 } from "./binance-copy-sig-store.js";
 import {
   COPY_SNAPSHOT_TZ,
@@ -15,6 +16,11 @@ import {
   enrichCopyCardsOpenSnapshots,
   isCopySettlementOpen,
 } from "./binance-copy-open-snapshot.js";
+import {
+  buildCopyLeadProfile,
+  mergeEnabledCopyLeadsIntoRankList,
+  sanitizeCopyLeadConfig,
+} from "./copy-lead-profile.js";
 
 const log = createLogger("binance-copy-sig-sync");
 
@@ -249,9 +255,18 @@ export async function syncBinanceCopySigLocal(opts = {}) {
   ).replace(/\/$/, "");
   /** @type {Record<string, string>} */
   const leadNames = {};
+  /** @type {Array<Record<string, unknown>>} */
+  let configLeads = [];
+  /** @type {Record<string, Record<string, unknown>>} */
+  let lastByLead = {};
   try {
     const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
-    for (const lead of cfg?.config?.leads || []) {
+    configLeads = Array.isArray(cfg?.config?.leads) ? cfg.config.leads : [];
+    lastByLead =
+      cfg?.round_trip_summary?.by_lead && typeof cfg.round_trip_summary.by_lead === "object"
+        ? cfg.round_trip_summary.by_lead
+        : {};
+    for (const lead of configLeads) {
       if (lead?.id) leadNames[String(lead.id)] = String(lead.name || lead.id);
     }
   } catch (e) {
@@ -280,8 +295,15 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     try {
       const cfg = await fetchJson(base, "/api/signals/binance-copy/config", 12000);
       byLead = cfg?.round_trip_summary?.by_lead || {};
+      lastByLead = byLead;
+      if (Array.isArray(cfg?.config?.leads) && cfg.config.leads.length) {
+        configLeads = cfg.config.leads;
+        for (const lead of configLeads) {
+          if (lead?.id) leadNames[String(lead.id)] = String(lead.name || lead.id);
+        }
+      }
     } catch {
-      /* optional */
+      byLead = lastByLead;
     }
     for (const c of cards) {
       const lid = leadIdFromCard(c);
@@ -310,7 +332,12 @@ export async function syncBinanceCopySigLocal(opts = {}) {
       };
     }
 
-    const payload = buildRankPayload(cards, leadNames, { nightlyStats: nightlyStatsForRank ?? undefined });
+    let payload = buildRankPayload(cards, leadNames, { nightlyStats: nightlyStatsForRank ?? undefined });
+    const enabledLeads = configLeads.filter((l) => l?.enabled !== false);
+    payload = {
+      ...payload,
+      list: mergeEnabledCopyLeadsIntoRankList(payload.list, enabledLeads, byLead, leadNames),
+    };
     await saveBinanceCopySigRank(range, payload);
     rankSyncedAt[range] = new Date().toISOString();
     for (const row of payload.list) {
@@ -320,10 +347,21 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     const bloggerMeta = nightlySnapshot
       ? { snapshotAt: new Date(snapshotAtMs).toISOString(), timezone: COPY_SNAPSHOT_TZ }
       : {};
-    const namesToSave = collectBloggerNames(cards, leadNames);
+    const namesToSave = new Set(collectBloggerNames(cards, leadNames));
+    for (const lead of enabledLeads) {
+      const n = String(lead?.name ?? leadNames[String(lead.id ?? "")] ?? "").trim();
+      if (n) namesToSave.add(n);
+    }
+    const syncedAt = new Date().toISOString();
     for (const name of namesToSave) {
       const lidForName = Object.keys(leadNames).find((k) => leadNames[k] === name);
       const leadSummary = lidForName && byLead ? byLead[lidForName] : null;
+      const leadConfig = configLeads.find(
+        (l) =>
+          String(l?.name ?? "").trim() === name ||
+          (lidForName && String(l?.id ?? "") === lidForName),
+      );
+      const authorCards = (cards || []).filter((c) => String(c?.author || "").trim() === name);
       const blogger = buildBloggerPayload(
         name,
         cards,
@@ -331,11 +369,29 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         overlays,
         bloggerMeta,
       );
+      blogger.profile = buildCopyLeadProfile({
+        name,
+        sigRange: range,
+        cards: authorCards,
+        history: blogger.history,
+        open: blogger.open,
+        stat: blogger.stat,
+        leadRow: /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
+        leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
+        syncedAt,
+      });
       await saveBinanceCopySigBlogger(name, range, blogger);
       bloggersDone += 1;
       allNames.add(name);
     }
   }
+
+  await saveBinanceCopyLeadsIndex({
+    operateBase: base,
+    leads: configLeads.map((l) => sanitizeCopyLeadConfig(l)).filter(Boolean),
+    by_lead: lastByLead,
+    enabled_count: configLeads.filter((l) => l?.enabled !== false).length,
+  });
 
   const meta = await saveBinanceCopySigMeta({
     source: "python-ai-operate",
