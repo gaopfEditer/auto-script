@@ -81,6 +81,135 @@ export const AUTOSCRIPT_FEED_SOURCES = Object.freeze([
 
 export const BINANCE_COPY_SOURCE = Object.freeze({ id: "binance_copy_trading", name: "币安带单" });
 
+export const BINANCE_COPY_SIG_DATA_DIR = path.join(_dir, "..", "data", "binance-copy-sig");
+
+export const COPY_CARDS_API_RANGE = "last_30d";
+export const COPY_CARDS_POLL_LIMIT = 500;
+
+/** operate 卡片 → 带单员 id（与 binance-copy-sig-sync 对齐） */
+export function leadIdFromOperateCard(card) {
+  const h = String(card?.user_handle || "").trim();
+  if (h.startsWith("copy-")) return h.slice(5);
+  const lid = String(card?.list_id || "");
+  if (lid.startsWith("binance:copy:")) return lid.split(":").pop() || "";
+  return "";
+}
+
+/** 与 show/rank 同源的本地 rank 镜像（同步读，供 live-feed sources 用） */
+export function loadBinanceCopySigRankSync(range = "30") {
+  const p = path.join(BINANCE_COPY_SIG_DATA_DIR, `rank-${range}.json`);
+  try {
+    const j = JSON.parse(fs.readFileSync(p, "utf8"));
+    return j?.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 合并 operate config.leads + round_trip_summary.by_lead + 本地 rank-30。
+ * @param {{
+ *   leads?: Array<{ id?: string, name?: string, enabled?: boolean }>,
+ *   byLead?: Record<string, Record<string, unknown>>,
+ *   rankRows?: Array<Record<string, unknown>>,
+ * }} [ctx]
+ */
+export function buildCopyLeadSourceEntries(ctx = {}) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const map = new Map();
+  const rankByName = new Map();
+  for (const row of ctx.rankRows || []) {
+    const name = String(row?.name || "").trim();
+    if (name) rankByName.set(name, row);
+  }
+  function upsert(leadId, name, patch = {}) {
+    const id = String(leadId || "").trim();
+    if (!id) return;
+    const prev = map.get(id) || { id, name: name || id, enabled: true };
+    map.set(id, {
+      ...prev,
+      ...patch,
+      id,
+      name: firstText(patch.name, prev.name, name, id),
+    });
+  }
+  for (const lead of ctx.leads || []) {
+    if (lead?.enabled === false) continue;
+    const lid = String(lead.id || "").trim();
+    if (!lid) continue;
+    upsert(lid, String(lead.name || "").trim() || lid, { enabled: true });
+  }
+  for (const [leadId, summary] of Object.entries(ctx.byLead || {})) {
+    const lid = String(leadId || "").trim();
+    if (!lid) continue;
+    const name = firstText(summary?.name, summary?.lead_name, map.get(lid)?.name, lid);
+    const wr = summary?.win_rate_pct ?? summary?.win_rate;
+    const trips = summary?.trip_count ?? summary?.count;
+    const sumR = summary?.sum_actual_r ?? summary?.actual_r;
+    upsert(lid, name, {
+      win_rate: Number.isFinite(Number(wr)) ? Number(wr) : undefined,
+      round_count: Number.isFinite(Number(trips)) ? Number(trips) : undefined,
+      actual_r: Number.isFinite(Number(sumR)) ? Math.round(Number(sumR) * 100) / 100 : undefined,
+    });
+  }
+  for (const row of ctx.rankRows || []) {
+    const name = String(row?.name || "").trim();
+    if (!name) continue;
+    let matchedId = "";
+    for (const [lid, entry] of map) {
+      if (String(entry.name || "") === name) {
+        matchedId = lid;
+        break;
+      }
+    }
+    if (!matchedId) continue;
+    const prev = map.get(matchedId) || { id: matchedId, name, enabled: true };
+    const wr = row.win_rate;
+    const trips = row.count;
+    const r = row.r;
+    map.set(matchedId, {
+      ...prev,
+      win_rate: prev.win_rate ?? (Number.isFinite(Number(wr)) ? Number(wr) : undefined),
+      round_count: prev.round_count ?? (Number.isFinite(Number(trips)) ? Number(trips) : undefined),
+      actual_r: prev.actual_r ?? (Number.isFinite(Number(r)) ? Number(r) : undefined),
+    });
+  }
+  return [...map.values()]
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh"));
+}
+
+/** @param {Array<Record<string, unknown>>} leadRows */
+export function copyLeadRowsToFeedSources(leadRows) {
+  return (leadRows || []).map((row) => {
+    const leadId = String(row.id || "").trim();
+    const entry = {
+      id: `copy_lead_${leadId}`,
+      name: firstText(row.name, leadId),
+      tab: "copy",
+      leadId,
+    };
+    if (row.win_rate != null && Number.isFinite(Number(row.win_rate))) {
+      entry.win_rate = Number(row.win_rate);
+    }
+    if (row.round_count != null && Number.isFinite(Number(row.round_count))) {
+      entry.round_count = Number(row.round_count);
+    }
+    if (row.actual_r != null && Number.isFinite(Number(row.actual_r))) {
+      entry.actual_r = Number(row.actual_r);
+    }
+    if (row.enabled === false) entry.enabled = false;
+    return entry;
+  }).filter((s) => s.leadId);
+}
+
+/** @param {{ copyLeads?: Array<Record<string, unknown>> }} [opts] */
+export function feedSourceListWithCopyLeads(opts = {}) {
+  const base = feedSourceList();
+  const seen = new Set(base.map((s) => s.id));
+  const extra = copyLeadRowsToFeedSources(opts.copyLeads).filter((s) => !seen.has(s.id));
+  return base.concat(extra);
+}
+
 export const KOLVIP_STRATEGY_CHANNELS = Object.freeze([
   Object.freeze({
     key: "dabiaoke",
@@ -723,6 +852,12 @@ function copyDirectionLabel(sig) {
   return raw;
 }
 
+function sigRefContentId(card) {
+  const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
+  const st = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+  return firstText(st.content_id, st.open_content_id, st.close_content_id, sig.content_id);
+}
+
 /** @param {Record<string, unknown>} card operate /api/signals/cards 行 */
 export function mapOperateCopyTradeCard(card) {
   if (!card || typeof card !== "object") return null;
@@ -737,9 +872,11 @@ export function mapOperateCopyTradeCard(card) {
   );
   const name = firstText(card.author, card.channel?.channelName, leadId, BINANCE_COPY_SOURCE.name);
   const sourceId = leadId ? `copy_lead_${leadId}` : BINANCE_COPY_SOURCE.id;
-  const tweetId = firstText(card.tweet_id, card.id);
   const at = isoOf(card.created_at, card._created_at_ts, card.parsed_at);
   const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
+  const tweetId = firstText(card.tweet_id, card.id, card.content_id);
+  const contentId = firstText(card.content_id, sigRefContentId(card), tweetId);
+  const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
   const settlement = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
   const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
   if (settlement.status === "settled" && settlement.role === "open") return null;
@@ -788,6 +925,9 @@ export function mapOperateCopyTradeCard(card) {
     entry,
     yield_pct: yieldPct != null ? yieldPct : undefined,
   };
+  const actualRRaw = settlement.actual_r ?? path.actual_r ?? legs.actual_r;
+  const actualR = actualRRaw != null && Number.isFinite(Number(actualRRaw)) ? Number(actualRRaw) : null;
+  if (actualR != null) payload.actual_r = actualR;
   const event = isSettled ? "copy_settled" : (isCloseAction ? "copy_close" : "copy_open");
   const meta = {
     kind: "card",
@@ -795,19 +935,36 @@ export function mapOperateCopyTradeCard(card) {
     event,
     leadId,
     listId: listId || undefined,
+    contentId: contentId || undefined,
     copySettlement: settlement.status ? settlement : undefined,
     copyRound: Object.keys(legs).length ? legs : undefined,
     isClose: isCloseAction || event === "copy_close" || isSettled,
     yield_pct: yieldPct != null ? yieldPct : undefined,
+    actual_r: actualR != null ? actualR : undefined,
   };
   const roundCloseId = firstText(
     settlement.close_content_id,
     legs.close_content_id,
+    isRound || isSettled ? contentId : "",
     isRound || isSettled ? tweetId : "",
   );
-  const itemId = roundCloseId && isSettled
-    ? `copy:round:${sourceId}:${roundCloseId}`
-    : `copy:${sourceId}:${tweetId || at}`;
+  const openRef = firstText(
+    settlement.open_content_id,
+    legs.open_content_id,
+    settlement.role === "open" ? contentId : "",
+    event === "copy_open" ? contentId : "",
+    event === "copy_open" ? tweetId : "",
+  );
+  let itemId = "";
+  if (roundCloseId && isSettled) {
+    itemId = `copy:round:${sourceId}:${roundCloseId}`;
+  } else if (event === "copy_open" && openRef) {
+    itemId = `copy:open:${sourceId}:${openRef}`;
+  } else if (isSettled && roundCloseId) {
+    itemId = `copy:settled:${sourceId}:${roundCloseId}`;
+  } else {
+    itemId = `copy:${sourceId}:${contentId || tweetId || at}`;
+  }
   return priorityCard(itemId, sourceId, at, payload, meta);
 }
 
@@ -940,7 +1097,119 @@ export function loadFeedItemsFromFiles(opts = {}) {
     items.push(...readJsonlFile(f, mapPublishLogRow));
   }
   items.push(...loadRangePendingItems(opts.pendingPath || defaultRangePendingPath()));
-  return enrichCdpItemsFromRunStart(mergePriorityItems(items));
+  return enrichCdpItemsFromRunStart(dedupeCopyPriorityItems(mergePriorityItems(items)));
+}
+
+function copyItemTimestampKey(item) {
+  const at = String(item?.createdAt || "").trim();
+  if (at.length >= 19) return at.slice(0, 19);
+  return at;
+}
+
+/** 队列去重键：优先 content_id / 回合 id，其次 source+symbol+时间 */
+export function copyPriorityLogicalKey(item) {
+  if (!item || !isCopyFeedSourceId(item.source)) return "";
+  const card = item.card && typeof item.card === "object" ? item.card : {};
+  const meta = item.meta && typeof item.meta === "object" ? item.meta : {};
+  const st = meta.copySettlement && typeof meta.copySettlement === "object" ? meta.copySettlement : {};
+  const legs = meta.copyRound && typeof meta.copyRound === "object" ? meta.copyRound : {};
+  const symbol = firstText(card.symbol, st.symbol, legs.symbol);
+  const closeId = firstText(st.close_content_id, legs.close_content_id);
+  const openId = firstText(st.open_content_id, legs.open_content_id, meta.contentId);
+  const event = String(meta.event || "");
+  if (closeId && (event === "copy_settled" || st.status === "settled")) {
+    return `${item.source}|round|${closeId}`;
+  }
+  if (openId && event === "copy_open") return `${item.source}|open|${openId}`;
+  const cardRef = firstText(meta.contentId, card.cardId, item.id);
+  const stamp = copyItemTimestampKey(item);
+  return `${item.source}|sig|${symbol}|${stamp}|${cardRef}`;
+}
+
+export function copyPriorityItemRank(item) {
+  const meta = item?.meta && typeof item.meta === "object" ? item.meta : {};
+  const event = String(meta.event || "");
+  let tier = 0;
+  if (event === "copy_settled") tier = 300;
+  else if (event === "copy_close") tier = 200;
+  else if (event === "copy_open") tier = 100;
+  const id = String(item?.id || "");
+  if (id.startsWith("copy:round:")) tier += 30;
+  else if (id.startsWith("copy:open:") || id.startsWith("copy:settled:")) tier += 20;
+  const t = Date.parse(item?.createdAt || "") || 0;
+  return tier * 1e15 + t;
+}
+
+export function collectSettledOpenContentRefs(items) {
+  const refs = new Set();
+  for (const it of items || []) {
+    if (!it || !isCopyFeedSourceId(it.source)) continue;
+    if (String(it.meta?.event || "") !== "copy_settled") continue;
+    const st = it.meta?.copySettlement && typeof it.meta.copySettlement === "object"
+      ? it.meta.copySettlement
+      : {};
+    const legs = it.meta?.copyRound && typeof it.meta.copyRound === "object" ? it.meta.copyRound : {};
+    for (const id of [
+      st.open_content_id,
+      legs.open_content_id,
+      legs.open_tweet_id,
+      st.content_id,
+    ]) {
+      const s = firstText(id);
+      if (s) refs.add(s);
+    }
+    const openCard = firstText(it.card?.openCardId, it.meta?.openCardId);
+    if (openCard) refs.add(openCard);
+  }
+  return refs;
+}
+
+export function shouldDropSupersededCopyOpen(item, settledOpenRefs) {
+  if (!item || String(item.meta?.event || "") !== "copy_open") return false;
+  const cardId = firstText(item.card?.cardId, item.meta?.contentId);
+  if (cardId && settledOpenRefs.has(cardId)) return true;
+  const st = item.meta?.copySettlement && typeof item.meta.copySettlement === "object"
+    ? item.meta.copySettlement
+    : {};
+  const openId = firstText(st.open_content_id, st.content_id, item.meta?.contentId);
+  return !!(openId && settledOpenRefs.has(openId));
+}
+
+/** 去掉跟单重复：结算折叠开仓、content_id 漂移旧 id、同槽位幽灵条 */
+export function dedupeCopyPriorityItems(items) {
+  const list = Array.isArray(items) ? items : [];
+  const copyItems = [];
+  const other = [];
+  for (const it of list) {
+    if (it && isCopyFeedSourceId(it.source)) copyItems.push(it);
+    else if (it) other.push(it);
+  }
+  if (!copyItems.length) return list;
+
+  const settledOpenRefs = collectSettledOpenContentRefs(copyItems);
+  const byLogical = new Map();
+  for (const it of copyItems) {
+    if (shouldDropSupersededCopyOpen(it, settledOpenRefs)) continue;
+    const key = copyPriorityLogicalKey(it);
+    if (!key) continue;
+    const prev = byLogical.get(key);
+    if (!prev || copyPriorityItemRank(it) >= copyPriorityItemRank(prev)) {
+      byLogical.set(key, it);
+    }
+  }
+
+  const bySlot = new Map();
+  for (const it of byLogical.values()) {
+    const card = it.card && typeof it.card === "object" ? it.card : {};
+    const symbol = firstText(card.symbol);
+    const stamp = copyItemTimestampKey(it);
+    const slot = `${it.source}|${symbol}|${stamp}`;
+    const prev = bySlot.get(slot);
+    if (!prev || copyPriorityItemRank(it) >= copyPriorityItemRank(prev)) {
+      bySlot.set(slot, it);
+    }
+  }
+  return other.concat([...bySlot.values()]);
 }
 
 export function isCopyFeedSourceId(sourceId) {
@@ -992,6 +1261,13 @@ export function queuePayload(items, sourceId, limit = QUEUE_LIMIT) {
   return { items: itemsForSource(items, sourceId, limit) };
 }
 
-export function sourcesPayload() {
-  return { sources: feedSourceList() };
+/** @param {{ copyLeads?: Array<Record<string, unknown>> }} [opts] */
+export function sourcesPayload(opts = {}) {
+  return { sources: feedSourceListWithCopyLeads({ copyLeads: opts.copyLeads }) };
+}
+
+/** 从本地 rank + operate 形参合成带单员目录（无网络时仍可回退 rank） */
+export function defaultCopyLeadCatalogFromDisk() {
+  const rank = loadBinanceCopySigRankSync("30") || loadBinanceCopySigRankSync("all");
+  return buildCopyLeadSourceEntries({ rankRows: rank?.list || [] });
 }

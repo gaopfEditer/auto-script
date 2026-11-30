@@ -30,10 +30,123 @@ import {
   itemBelongsToFeedSource,
   itemsForSource,
   BINANCE_COPY_SOURCE,
+  buildCopyLeadSourceEntries,
+  copyLeadRowsToFeedSources,
+  sourcesPayload,
+  dedupeCopyPriorityItems,
+  copyPriorityLogicalKey,
 } from "./taskos-live-feed.js";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "taskos-live-feed-"));
 after(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("copy lead sources carry win_rate from by_lead and rank", () => {
+  const rows = buildCopyLeadSourceEntries({
+    leads: [{ id: "507", name: "熬鹰", enabled: true }, { id: "x", name: "爽翻翻", enabled: true }],
+    byLead: {
+      507: { win_rate_pct: 62.5, trip_count: 8, sum_actual_r: 2.4 },
+    },
+    rankRows: [{ name: "爽翻翻", win_rate: 55, count: 6, r: 1.2 }],
+  });
+  const sources = copyLeadRowsToFeedSources(rows);
+  assert.equal(sources.find((s) => s.leadId === "507")?.win_rate, 62.5);
+  assert.equal(sources.find((s) => s.leadId === "507")?.actual_r, 2.4);
+  const shuang = sources.find((s) => s.leadId === "x");
+  assert.equal(shuang?.win_rate, 55);
+  const body = sourcesPayload({ copyLeads: rows });
+  assert.ok(body.sources.some((s) => s.id === "copy_lead_507" && s.win_rate === 62.5));
+});
+
+test("dedupeCopyPriorityItems keeps settled round and drops stale open ghost", () => {
+  const source = "copy_lead_507";
+  const settled = mapOperateCopyTradeCard({
+    tweet_id: "old-close-id",
+    source_mode: "binance_copy_trading",
+    user_handle: "copy-507",
+    list_id: "binance:copy:507",
+    content_id: "close-stable",
+    created_at: "2026-11-28T15:02:49+08:00",
+    signal: {
+      coins: ["KAVAUSDT"],
+      direction: "long",
+      raw_action: "平多",
+      copy_settlement: {
+        status: "settled",
+        role: "round",
+        symbol: "KAVAUSDT",
+        pnl_pct: 3.91,
+        close_content_id: "close-stable",
+        open_content_id: "open-stable",
+        actual_r: 0.8,
+      },
+      copy_round_legs: { open_entry_px: 0.0277, close_exit_px: 0.0288 },
+    },
+  });
+  const ghostOpen = mapOperateCopyTradeCard({
+    tweet_id: "open-stable",
+    source_mode: "binance_copy_trading",
+    user_handle: "copy-507",
+    list_id: "binance:copy:507",
+    content_id: "open-stable",
+    created_at: "2026-11-28T10:00:00+08:00",
+    signal: {
+      coins: ["KAVAUSDT"],
+      direction: "long",
+      raw_action: "开多",
+      copy_settlement: { status: "open", role: "open", symbol: "KAVAUSDT" },
+    },
+  });
+  const legacyDup = {
+    type: "priority_card",
+    id: `copy:${source}:old-close-id`,
+    source,
+    createdAt: "2026-11-28T15:02:49+08:00",
+    card: { symbol: "KAVAUSDT", cardId: "old-close-id", title: "熬鹰" },
+    meta: {
+      event: "copy_settled",
+      copySettlement: { status: "settled", close_content_id: "close-stable", symbol: "KAVAUSDT" },
+    },
+  };
+  assert.ok(settled);
+  const out = dedupeCopyPriorityItems([ghostOpen, legacyDup, settled]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, settled.id);
+  assert.equal(out[0].meta.actual_r, 0.8);
+  assert.equal(copyPriorityLogicalKey(legacyDup), copyPriorityLogicalKey(settled));
+});
+
+test("mapOperateCopyTradeCard uses stable open_content_id queue id", () => {
+  const open = mapOperateCopyTradeCard({
+    tweet_id: "tweet-old",
+    content_id: "open-stable-9",
+    source_mode: "binance_copy_trading",
+    user_handle: "copy-abc",
+    list_id: "binance:copy:abc",
+    created_at: "2026-11-28T04:00:00+08:00",
+    signal: {
+      coins: ["BTC"],
+      direction: "long",
+      raw_action: "开多",
+      copy_settlement: { status: "open", role: "open", symbol: "BTCUSDT", open_content_id: "open-stable-9" },
+    },
+  });
+  assert.equal(open?.id, "copy:open:copy_lead_abc:open-stable-9");
+  const newer = mapOperateCopyTradeCard({
+    tweet_id: "tweet-new",
+    content_id: "open-stable-9",
+    source_mode: "binance_copy_trading",
+    user_handle: "copy-abc",
+    list_id: "binance:copy:abc",
+    created_at: "2026-11-28T04:00:00+08:00",
+    signal: {
+      coins: ["BTC"],
+      direction: "long",
+      raw_action: "开多",
+      copy_settlement: { status: "open", role: "open", symbol: "BTCUSDT", open_content_id: "open-stable-9" },
+    },
+  });
+  assert.equal(newer?.id, open?.id);
+});
 
 test("itemsForSource aggregates binance copy under binance_copy_trading", () => {
   const lead = {
