@@ -73,7 +73,10 @@ const snapHistory = computed(() =>
       <section v-if="latestSnap" class="kv-snap-block">
         <h3>
           浮动盈亏快照
-          <small class="kv-time">{{ sig.fmtOpenTime({ at: latestSnap.snapshot_at }) }}</small>
+          <small
+            class="kv-time"
+            :title="sig.fmtOpenTimeTitle({ at: latestSnap.snapshot_at })"
+          >{{ sig.fmtOpenTime({ at: latestSnap.snapshot_at }) }}</small>
         </h3>
         <p class="kolvip-sig-detail-muted kv-snap-sum">
           合计
@@ -87,7 +90,9 @@ const snapHistory = computed(() =>
         </p>
         <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
           <li v-for="(h, i) in snapHistory" :key="i">
-            {{ sig.fmtOpenTime({ at: h.snapshot_at }) }}
+            <span :title="sig.fmtOpenTimeTitle({ at: h.snapshot_at })">{{
+              sig.fmtOpenTime({ at: h.snapshot_at })
+            }}</span>
             <span :class="Number(h.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'">
               {{ h.total_unrealized_pnl_pct }}%
             </span>
@@ -112,7 +117,7 @@ const snapHistory = computed(() =>
             <tr v-for="s in sig.openList" :key="sig.rowKey(s)">
               <td><b>{{ sig.rowCoin(s) }}</b></td>
               <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
-              <td class="kv-time">{{ sig.fmtOpenTime(s) }}</td>
+              <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
               <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
               <td
                 class="n"
@@ -151,9 +156,9 @@ const snapHistory = computed(() =>
               >
                 {{ sig.fmtRowYield(s) }}
               </td>
-              <td class="kv-time" :title="sig.fmtOpenTime(s)">{{ sig.fmtOpenTime(s) }}</td>
+              <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
               <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
-              <td class="kv-time">{{ sig.fmtCloseTime(s) }}</td>
+              <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
               <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
             </tr>
           </tbody>

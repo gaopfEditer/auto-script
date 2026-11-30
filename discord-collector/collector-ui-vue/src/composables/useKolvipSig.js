@@ -6,6 +6,10 @@ import {
   sigSourcesParam,
   syncKolvipSigLocal,
 } from "../lib/kolvipSigApi.js";
+import {
+  formatKolvipSigCloseTime,
+  formatKolvipSigOpenTime,
+} from "../lib/kolvipSigTimeFmt.js";
 
 const LS_SOURCES = "kolvip.sig.sources.v1";
 
@@ -318,9 +322,11 @@ export function useKolvipSig() {
 
   /** @param {{ close_time?: string, at?: string }} row */
   function fmtCloseTime(row) {
-    const raw = row?.close_time;
-    if (!raw) return "–";
-    return fmtOpenTime({ at: raw, open_time: raw });
+    return formatKolvipSigCloseTime(row).display;
+  }
+
+  function fmtCloseTimeTitle(row) {
+    return formatKolvipSigCloseTime(row).title;
   }
 
   function rowKey(row) {
@@ -330,22 +336,11 @@ export function useKolvipSig() {
   }
 
   function fmtOpenTime(row) {
-    const openLabel = String(row?.open_time ?? "").trim();
-    if (openLabel && !/^\d{10,}$/.test(openLabel)) return openLabel;
-    const raw = row?.entry_time ?? row?.entryTime ?? row?.at ?? row?.call_time ?? openLabel;
-    if (raw == null || raw === "") return "–";
-    let ms = Number(raw);
-    if (!Number.isFinite(ms)) {
-      const parsed = Date.parse(String(raw));
-      if (!Number.isFinite(parsed)) return "–";
-      ms = parsed;
-    } else if (ms > 0 && ms < 1e12) {
-      ms *= 1000;
-    }
-    const d = new Date(ms);
-    if (Number.isNaN(d.getTime())) return "–";
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return formatKolvipSigOpenTime(row).display;
+  }
+
+  function fmtOpenTimeTitle(row) {
+    return formatKolvipSigOpenTime(row).title;
   }
 
   watch([range, selectedName], () => {
@@ -393,7 +388,9 @@ export function useKolvipSig() {
     rowCoin,
     rowSideUp,
     fmtOpenTime,
+    fmtOpenTimeTitle,
     fmtCloseTime,
+    fmtCloseTimeTitle,
     fmtPrice,
     fmtCoverageLine,
     rowKey,
