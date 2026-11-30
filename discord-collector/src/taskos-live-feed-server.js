@@ -38,6 +38,14 @@ import {
   queuePayload,
   readJsonlFile,
   sourcesPayload,
+  isCopyFeedSourceId,
+  dedupeCopyPriorityItems,
+  buildCopyLeadSourceEntries,
+  defaultCopyLeadCatalogFromDisk,
+  loadBinanceCopySigRankSync,
+  COPY_CARDS_API_RANGE,
+  COPY_CARDS_POLL_LIMIT,
+  leadIdFromOperateCard,
 } from "./taskos-live-feed.js";
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -147,7 +155,18 @@ function capItems(items, limit = QUEUE_LIMIT) {
   for (const [source, rows] of bySource) {
     out.push(...itemsForSource(rows, source, limit));
   }
-  return out;
+  return dedupeCopyPriorityItems(out);
+}
+
+function copyCardsQueryUrl(base, extraParams = "") {
+  const qs = [
+    `limit=${COPY_CARDS_POLL_LIMIT}`,
+    "merge=1",
+    "source_mode=binance_copy_trading",
+    `range=${encodeURIComponent(COPY_CARDS_API_RANGE)}`,
+    extraParams,
+  ].filter(Boolean).join("&");
+  return `${base.replace(/\/$/, "")}/api/signals/cards?${qs}`;
 }
 
 /**
@@ -172,6 +191,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
     pendingPath: opts.paths?.pendingPath || defaultRangePendingPath(),
   };
   let items = [];
+  let copyLeadCatalog = defaultCopyLeadCatalogFromDisk();
   /** @type {Set<string>} */
   const knownIds = new Set();
   /** @type {Set<import("ws").WebSocket>} */
@@ -189,20 +209,113 @@ export function createTaskosLiveFeedServer(opts = {}) {
     return items;
   }
 
+  async function refreshCopyLeadCatalog() {
+    const rank = loadBinanceCopySigRankSync("30") || loadBinanceCopySigRankSync("all");
+    const rankRows = Array.isArray(rank?.list) ? rank.list : [];
+    if (disableCollect) {
+      copyLeadCatalog = buildCopyLeadSourceEntries({ rankRows });
+      if (!copyLeadCatalog.length) copyLeadCatalog = defaultCopyLeadCatalogFromDisk();
+      return copyLeadCatalog;
+    }
+    try {
+      const base = operateConsoleBase();
+      const cfg = await fetchJson(`${base}/api/signals/binance-copy/config`, 12000);
+      const leads = Array.isArray(cfg?.config?.leads) ? cfg.config.leads : [];
+      const byLead = cfg?.round_trip_summary?.by_lead && typeof cfg.round_trip_summary.by_lead === "object"
+        ? cfg.round_trip_summary.by_lead
+        : {};
+      copyLeadCatalog = buildCopyLeadSourceEntries({ leads, byLead, rankRows });
+    } catch (err) {
+      log.warn?.(`copy lead catalog: ${err && err.message ? err.message : err}`);
+      copyLeadCatalog = buildCopyLeadSourceEntries({ rankRows });
+    }
+    if (!copyLeadCatalog.length) copyLeadCatalog = defaultCopyLeadCatalogFromDisk();
+    return copyLeadCatalog;
+  }
+
+  async function fetchOperateCopyCards() {
+    const base = operateConsoleBase();
+    const data = await fetchJson(copyCardsQueryUrl(base), 20000);
+    const cards = Array.isArray(data?.items)
+      ? data.items
+      : Array.isArray(data?.cards)
+        ? data.cards
+        : [];
+    const mapped = new Map();
+    for (const raw of cards) {
+      const item = mapOperateCopyTradeCard(raw);
+      if (item?.id) mapped.set(item.id, item);
+    }
+    const leadIds = copyLeadCatalog.map((row) => String(row.id || "").trim()).filter(Boolean);
+    await Promise.all(leadIds.map(async (leadId) => {
+      if (cards.some((c) => leadIdFromOperateCard(c) === leadId)) return;
+      try {
+        const perLead = await fetchJson(
+          copyCardsQueryUrl(base, `list_id=${encodeURIComponent(`binance:copy:${leadId}`)}`),
+          12000,
+        );
+        const rows = Array.isArray(perLead?.items) ? perLead.items : Array.isArray(perLead?.cards) ? perLead.cards : [];
+        for (const raw of rows) {
+          const item = mapOperateCopyTradeCard(raw);
+          if (item?.id) mapped.set(item.id, item);
+        }
+      } catch {
+        /* ignore per-lead */
+      }
+    }));
+    return [...mapped.values()];
+  }
+
+  function ingestCopyFeedSnapshot(mapped, { mirror = false } = {}) {
+    const deduped = dedupeCopyPriorityItems(mapped || []);
+    const prevCopyIds = new Set(items.filter((it) => isCopyFeedSourceId(it?.source)).map((it) => it.id));
+    const nextCopyIds = new Set(deduped.map((it) => it.id));
+    for (const id of prevCopyIds) {
+      if (!nextCopyIds.has(id)) knownIds.delete(id);
+    }
+    const nonCopy = items.filter((it) => it && !isCopyFeedSourceId(it.source));
+    const next = capItems(mergePriorityItems(nonCopy, deduped), QUEUE_LIMIT);
+    const fresh = [];
+    const changed = [];
+    const byId = new Map(items.map((it) => [it.id, it]));
+    for (const it of next) {
+      if (!it?.id) continue;
+      knownIds.add(it.id);
+      if (!prevCopyIds.has(it.id) && isCopyFeedSourceId(it.source)) {
+        fresh.push(it);
+        continue;
+      }
+      if (prevCopyIds.has(it.id)) {
+        const prev = byId.get(it.id);
+        if (orderItemMeaningfullyChanged(prev, it)) changed.push(it);
+      }
+    }
+    items = next;
+    const outgoing = fresh.concat(changed);
+    if (!outgoing.length) return [];
+    const payloadLines = outgoing.map((it) => JSON.stringify(it));
+    for (const ws of sockets) {
+      if (ws.readyState !== 1) continue;
+      for (const line of payloadLines) {
+        try { ws.send(line); } catch { /* ignore */ }
+      }
+    }
+    if (mirror && opts.mirrorRelay !== false) {
+      for (const it of fresh) {
+        enqueuePriorityCard(
+          { source: it.source, card: it.card, meta: it.meta },
+          { log: { info: () => {}, warn: (m) => log.warn?.(m) } },
+        ).catch(() => {});
+      }
+    }
+    return outgoing;
+  }
+
   async function snapshotCopyFromOperate() {
     if (disableCollect) return;
     try {
-      const base = operateConsoleBase();
-      const data = await fetchJson(
-        `${base}/api/signals/cards?limit=200&merge=1&source_mode=binance_copy_trading`,
-        15000,
-      );
-      const cards = Array.isArray(data?.items)
-        ? data.items
-        : Array.isArray(data?.cards)
-          ? data.cards
-          : [];
-      publishNew(cards.map(mapOperateCopyTradeCard).filter(Boolean), { mirror: false });
+      const mapped = await fetchOperateCopyCards();
+      ingestCopyFeedSnapshot(mapped, { mirror: false });
     } catch (err) {
       log.warn?.(`copy trade snapshot: ${err && err.message ? err.message : err}`);
     }
@@ -349,13 +462,8 @@ export function createTaskosLiveFeedServer(opts = {}) {
       publishNew(messages.map(mapTelegramLiveMessage).filter(Boolean), { mirror: false });
     } catch { /* telegram live sqlite may be busy */ }
     try {
-      const base = operateConsoleBase();
-      const data = await fetchJson(
-        `${base}/api/signals/cards?limit=200&merge=1&source_mode=binance_copy_trading`,
-        12000,
-      );
-      const cards = Array.isArray(data?.cards) ? data.cards : Array.isArray(data?.items) ? data.items : [];
-      publishNew(cards.map(mapOperateCopyTradeCard).filter(Boolean), { mirror: false });
+      const mapped = await fetchOperateCopyCards();
+      ingestCopyFeedSnapshot(mapped, { mirror: false });
     } catch { /* operate console may be down */ }
     const channels = [
       "kolvip-scan-39", "kolvip-scan-13", "kolvip-scan-33",
@@ -481,7 +589,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
       return;
     }
     if (url.pathname === "/queue/priority/sources") {
-      sendJson(res, 200, sourcesPayload());
+      sendJson(res, 200, sourcesPayload({ copyLeads: copyLeadCatalog }));
       return;
     }
     if (url.pathname === "/queue/priority") {
@@ -523,7 +631,11 @@ export function createTaskosLiveFeedServer(opts = {}) {
     const port = opts.port ?? feedPort();
     return new Promise((resolve, reject) => {
       server.listen(port, host, () => {
+        refreshCopyLeadCatalog().catch(() => {});
         snapshotCopyFromOperate().catch(() => {});
+        setInterval(() => {
+          if (!closed) refreshCopyLeadCatalog().catch(() => {});
+        }, 60000);
         timer = setInterval(() => {
           try {
             const dayFiles = todayFiles();
@@ -580,7 +692,17 @@ export function createTaskosLiveFeedServer(opts = {}) {
     await new Promise((resolve) => server.close(() => resolve()));
   }
 
-  return { server, start, close, snapshot, publishNew, getItems: () => items };
+  return {
+    server,
+    start,
+    close,
+    snapshot,
+    publishNew,
+    getItems: () => items,
+    getCopyLeadCatalog: () => copyLeadCatalog.slice(),
+    refreshCopyLeadCatalog,
+    ingestCopyFeedSnapshot,
+  };
 }
 
 async function main() {
