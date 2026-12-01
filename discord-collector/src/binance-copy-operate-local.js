@@ -11,6 +11,26 @@ import { createLogger } from "./logger.js";
 
 const log = createLogger("binance-copy-operate-local");
 
+/** @type {readonly string[]} */
+const SIGNAL_CARDS_SELECT_COLUMNS = Object.freeze([
+  "tweet_id",
+  "id",
+  "author",
+  "user_handle",
+  "list_id",
+  "created_at",
+  "display_time",
+  "text",
+  "raw_text",
+  "display_blurb",
+  "signal_json",
+  "signal",
+  "payload",
+]);
+
+/** @type {Map<string, string[]>} */
+const tableColumnsCache = new Map();
+
 /** @returns {string[]} */
 export function resolveOperateSignalCardsDbCandidates() {
   /** @type {string[]} */
@@ -38,8 +58,9 @@ export function resolveOperateSignalCardsDbCandidates() {
 
 /**
  * @param {string} dbPath
+ * @param {{ loud?: boolean }} [opts]
  */
-function sqliteJsonRows(dbPath, sql) {
+function sqliteJsonRows(dbPath, sql, opts = {}) {
   try {
     const out = execFileSync(
       "sqlite3",
@@ -51,9 +72,105 @@ function sqliteJsonRows(dbPath, sql) {
     const parsed = JSON.parse(trimmed);
     return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
-    log.debug(`sqlite 读取跳过 (${path.basename(dbPath)}): ${/** @type {Error} */ (e).message}`);
+    const msg = /** @type {Error} */ (e).message;
+    if (opts.loud) {
+      log.warn(`sqlite 查询失败 (${path.basename(dbPath)}): ${msg}`);
+    } else {
+      log.debug(`sqlite 读取跳过 (${path.basename(dbPath)}): ${msg}`);
+    }
     return [];
   }
+}
+
+/**
+ * @param {string} dbPath
+ * @returns {string[]}
+ */
+export function listSignalCardsTableColumns(dbPath) {
+  const key = path.resolve(dbPath);
+  const cached = tableColumnsCache.get(key);
+  if (cached) return cached;
+  const rows = sqliteJsonRows(key, "PRAGMA table_info(signal_cards)");
+  const cols = rows.map((r) => String(/** @type {Record<string, unknown>} */ (r).name || "").trim()).filter(Boolean);
+  tableColumnsCache.set(key, cols);
+  return cols;
+}
+
+/**
+ * @param {string[]} available
+ */
+function pickSelectColumns(available) {
+  const have = new Set(available);
+  const picked = SIGNAL_CARDS_SELECT_COLUMNS.filter((c) => have.has(c));
+  if (!picked.length) return null;
+  const idCol = picked.find((c) => c === "tweet_id" || c === "id");
+  const sigCol = picked.find((c) => c === "signal_json" || c === "signal" || c === "payload");
+  if (!idCol && !sigCol) return null;
+  return picked;
+}
+
+/**
+ * @param {string[]} available
+ * @param {string} [leadId]
+ */
+function buildCopyCardsWhereClause(available, leadId = "") {
+  const have = new Set(available);
+  /** @type {string[]} */
+  const parts = [];
+  if (have.has("list_id")) parts.push("list_id LIKE 'binance:copy:%'");
+  if (have.has("user_handle")) parts.push("user_handle LIKE 'copy-%'");
+  const jsonCol = have.has("signal_json") ? "signal_json" : have.has("signal") ? "signal" : have.has("payload") ? "payload" : "";
+  if (jsonCol) {
+    parts.push(`instr(coalesce(${jsonCol},''), 'copy_settlement') > 0`);
+    parts.push(`instr(coalesce(${jsonCol},''), 'binance:copy:') > 0`);
+  }
+  if (!parts.length) return null;
+  let where = `(${parts.join(" OR ")})`;
+  const lid = String(leadId || "").trim();
+  if (lid && have.has("list_id")) {
+    const esc = lid.replace(/'/g, "''");
+    where += ` AND (list_id = 'binance:copy:${esc}'`;
+    if (have.has("user_handle")) where += ` OR user_handle = 'copy-${esc}'`;
+    where += ")";
+  }
+  return where;
+}
+
+/**
+ * @param {string[]} available
+ */
+function buildOrderClause(available) {
+  const have = new Set(available);
+  if (have.has("created_at") && have.has("display_time")) {
+    return "ORDER BY COALESCE(created_at, display_time) DESC";
+  }
+  if (have.has("created_at")) return "ORDER BY created_at DESC";
+  if (have.has("display_time")) return "ORDER BY display_time DESC";
+  return "";
+}
+
+/**
+ * @param {string} dbPath
+ * @param {{ leadId?: string }} [opts]
+ * @returns {string|null}
+ */
+export function buildOperateCopyCardsSelectSql(dbPath, opts = {}) {
+  const available = listSignalCardsTableColumns(dbPath);
+  if (!available.length) return null;
+  const selectCols = pickSelectColumns(available);
+  if (!selectCols) return null;
+  const where = buildCopyCardsWhereClause(available, opts.leadId);
+  if (!where) return null;
+  const order = buildOrderClause(available);
+  return [
+    `SELECT ${selectCols.join(", ")}`,
+    "FROM signal_cards",
+    `WHERE ${where}`,
+    order,
+    "LIMIT 12000",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -100,64 +217,63 @@ function rowToOperateCard(row) {
  * @param {{ leadId?: string }} [opts]
  */
 function queryOperateCopyCardsDb(dbPath, opts = {}) {
-  const leadId = String(opts.leadId ?? "").trim();
-  const leadClause = leadId
-    ? `AND (list_id = 'binance:copy:${leadId.replace(/'/g, "''")}' OR user_handle = 'copy-${leadId.replace(/'/g, "''")}')`
-    : "";
-  const baseSelect = [
-    "SELECT tweet_id, id, author, user_handle, list_id, created_at, display_time,",
-    "text, raw_text, display_blurb, signal_json",
+  const sql = buildOperateCopyCardsSelectSql(dbPath, opts);
+  if (!sql) {
+    log.warn(`signal_cards 表不可用或缺少必要列: ${dbPath}`);
+    return [];
+  }
+  const rows = sqliteJsonRows(dbPath, sql, { loud: true });
+  if (rows.length) return rows;
+  const available = listSignalCardsTableColumns(dbPath);
+  const have = new Set(available);
+  if (!have.has("list_id")) return [];
+  const minimalCols = ["tweet_id", "id", "author", "user_handle", "list_id", "created_at", "display_time", "text", "signal_json"].filter(
+    (c) => have.has(c),
+  );
+  if (minimalCols.length < 2) return [];
+  const fallbackSql = [
+    `SELECT ${minimalCols.join(", ")}`,
     "FROM signal_cards",
-    "WHERE (list_id LIKE 'binance:copy:%'",
-    "OR user_handle LIKE 'copy-%'",
-    "OR instr(coalesce(signal_json,''), 'copy_settlement') > 0",
-    "OR instr(coalesce(signal_json,''), 'binance:copy:') > 0)",
-    leadClause,
-    "ORDER BY COALESCE(created_at, display_time) DESC",
+    "WHERE list_id LIKE 'binance:copy:%'",
+    buildOrderClause(available),
     "LIMIT 12000",
   ]
     .filter(Boolean)
     .join(" ");
-  return sqliteJsonRows(dbPath, baseSelect);
+  return sqliteJsonRows(dbPath, fallbackSql, { loud: true });
 }
 
 /**
- * @param {{ leadId?: string }} [opts]
+ * @param {{ leadId?: string, dbPath?: string }} [opts]
  * @returns {unknown[]}
  */
 export function loadOperateCopyCardsFromLocalDb(opts = {}) {
-  const paths = resolveOperateSignalCardsDbCandidates();
+  const paths = opts.dbPath
+    ? [path.resolve(opts.dbPath)].filter((p) => existsSync(p))
+    : resolveOperateSignalCardsDbCandidates();
   if (!paths.length) {
     log.warn("未找到 operate 本地 cards.db（OPERATE_SIGNAL_CARDS_DB / python-ai-operate/output/signals）");
     return [];
   }
   let rows = [];
+  let usedDb = "";
   for (const db of paths) {
     rows = queryOperateCopyCardsDb(db, opts);
     if (rows.length) {
-      log.debug(`cards.db ← ${db} · ${rows.length} 行${opts.leadId ? ` · lead ${opts.leadId}` : ""}`);
+      usedDb = db;
+      log.info(`cards.db ← ${db} · ${rows.length} 行带单卡片${opts.leadId ? ` · lead ${opts.leadId}` : ""}`);
       break;
     }
   }
   if (!rows.length) {
-    for (const db of paths) {
-      const fallbackSql = [
-        "SELECT tweet_id, id, author, user_handle, created_at, display_time, signal_json, list_id,",
-        "text, raw_text, display_blurb",
-        "FROM signal_cards",
-        "WHERE list_id LIKE 'binance:copy:%'",
-        "ORDER BY created_at DESC LIMIT 12000",
-      ].join(" ");
-      rows = sqliteJsonRows(db, fallbackSql);
-      if (rows.length) {
-        log.debug(`cards.db fallback ← ${db} · ${rows.length} 行`);
-        break;
-      }
-    }
-  }
-  if (!rows.length) {
-    log.warn(`operate 本地带单卡片 0 条（已检查 ${paths.length} 个库路径）`);
+    log.warn(`operate 本地带单卡片 0 条（已检查 ${paths.length} 个库路径; 首库列: ${listSignalCardsTableColumns(paths[0]).join(",") || "无表"}）`);
     return [];
+  }
+  if (rows.length && usedDb) {
+    const sqlPreview = buildOperateCopyCardsSelectSql(usedDb, opts);
+    if (sqlPreview && !/raw_text|display_blurb/.test(sqlPreview)) {
+      log.debug(`cards.db 查询列: ${sqlPreview.match(/^SELECT ([^ ]+)/)?.[1] ?? "?"}`);
+    }
   }
   return rows.map((r) => rowToOperateCard(/** @type {Record<string, unknown>} */ (r)));
 }
