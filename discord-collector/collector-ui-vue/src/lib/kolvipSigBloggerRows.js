@@ -168,12 +168,18 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
   const list = Array.isArray(open) ? open.map((r) => ({ ...r })) : [];
   const snaps = Array.isArray(snapRows) ? snapRows : [];
   if (!list.length || !snaps.length) return list;
-  /** @type {Map<string, number>} */
+  /** @type {Map<string, { pnl_pct?: number, mark_price?: number }>} */
   const byId = new Map();
   for (const s of snaps) {
     const id = String(s?.id ?? "").trim();
-  const p = Number(s?.pnl_pct);
-    if (id && Number.isFinite(p)) byId.set(id, p);
+    if (!id) continue;
+    const p = Number(s?.pnl_pct);
+    const mark = Number(s?.mark_price);
+    /** @type {{ pnl_pct?: number, mark_price?: number }} */
+    const hit = {};
+    if (Number.isFinite(p)) hit.pnl_pct = p;
+    if (Number.isFinite(mark) && mark > 0) hit.mark_price = mark;
+    if (hit.pnl_pct != null || hit.mark_price != null) byId.set(id, hit);
   }
   return list.map((row) => {
     const id = String(row.id ?? "").trim();
@@ -181,7 +187,8 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
     if (hit == null) return reconcileBloggerRowYield(row);
     return reconcileBloggerRowYield({
       ...row,
-      pnl_pct: hit,
+      ...(hit.pnl_pct != null ? { pnl_pct: hit.pnl_pct } : {}),
+      ...(hit.mark_price != null ? { mark_price: hit.mark_price } : {}),
       pnl_kind: row.pnl_kind || "snapshot",
       settlement_state: row.settlement_state || "unsettled",
     });
@@ -189,14 +196,138 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
 }
 
 /**
- * @param {Record<string, unknown>} a
- * @param {Record<string, unknown>} b
+ * @param {Record<string, unknown>} row
  */
-function combineNumericField(a, b, key) {
-  const x = Number(a[key]);
-  const y = Number(b[key]);
-  if (!Number.isFinite(x) && !Number.isFinite(y)) return null;
-  return (Number.isFinite(x) ? x : 0) + (Number.isFinite(y) ? y : 0);
+function rowLegWeight(row) {
+  const notional = Number(row.notional ?? row.qty_notional ?? row.usd_notional);
+  if (Number.isFinite(notional) && notional > 0) return notional;
+  const qty = Number(row.qty ?? row.size ?? row.quantity ?? row.vol);
+  const entry = Number(row.entry_px ?? row.entry_price);
+  if (Number.isFinite(qty) && qty > 0 && Number.isFinite(entry) && entry > 0) return qty * entry;
+  if (Number.isFinite(qty) && qty > 0) return qty;
+  return 1;
+}
+
+/**
+ * @param {Array<{ v: number, w: number }>} parts
+ */
+function weightedAverage(parts) {
+  let sumW = 0;
+  let sumV = 0;
+  for (const { v, w } of parts) {
+    if (!Number.isFinite(v) || !Number.isFinite(w) || w <= 0) continue;
+    sumW += w;
+    sumV += v * w;
+  }
+  if (sumW <= 0) return null;
+  return sumV / sumW;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function impliedMarkFromPnl(row) {
+  const entry = Number(row.entry_px ?? row.entry_price);
+  const pnl = Number(row.pnl_pct);
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(pnl)) return null;
+  const kind = rowSideKind(row.side);
+  if (kind === "long") return entry * (1 + pnl / 100);
+  if (kind === "short") return entry * (1 - pnl / 100);
+  return null;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} sorted earliest-first
+ */
+function clusterRowIsOpen(sorted) {
+  return sorted.some((row) => {
+    const status = String(row.status ?? "");
+    return (
+      status === "open" ||
+      row.settlement_state === "unsettled" ||
+      row.pnl_kind === "snapshot"
+    );
+  });
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} sorted earliest-first
+ */
+function clusterAvgEntryPx(sorted) {
+  const parts = [];
+  for (const row of sorted) {
+    const entry = Number(row.entry_px ?? row.entry_price);
+    if (!Number.isFinite(entry) || entry <= 0) continue;
+    parts.push({ v: entry, w: rowLegWeight(row) });
+  }
+  return weightedAverage(parts);
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} sorted earliest-first
+ */
+function clusterSharedMarkPx(sorted) {
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const row = sorted[i];
+    const mark = Number(row.mark_price);
+    if (Number.isFinite(mark) && mark > 0) return mark;
+  }
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const implied = impliedMarkFromPnl(sorted[i]);
+    if (Number.isFinite(implied) && implied > 0) return implied;
+  }
+  return null;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} sorted earliest-first
+ */
+function clusterAvgExitPx(sorted) {
+  const parts = [];
+  for (const row of sorted) {
+    const exit = Number(row.exit_px ?? row.exit_price);
+    if (!Number.isFinite(exit) || exit <= 0) continue;
+    parts.push({ v: exit, w: rowLegWeight(row) });
+  }
+  return weightedAverage(parts);
+}
+
+/**
+ * 同向合并腿：按均价与单一 exit/mark 重算 price-move %，不累加各腿 pnl。
+ * @param {Array<Record<string, unknown>>} sorted earliest-first
+ */
+function recomputeMergedClusterYield(sorted) {
+  const entryPx = clusterAvgEntryPx(sorted);
+  const side = sorted[0]?.side;
+  const isOpen = clusterRowIsOpen(sorted);
+  const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
+  if (entryPx == null || exitPx == null) {
+    const pnls = sorted
+      .map((r) => Number(reconcileBloggerRowYield(r).pnl_pct))
+      .filter((p) => Number.isFinite(p));
+    if (!pnls.length) return { pnl_pct: null, r: null, entry_px: entryPx };
+    const avg = pnls.reduce((s, v) => s + v, 0) / pnls.length;
+    return {
+      pnl_pct: Math.round(avg * 100) / 100,
+      r: isOpen ? null : Math.round(avg * 100) / 100,
+      entry_px: entryPx,
+      mark_price: isOpen ? exitPx : undefined,
+      exit_px: isOpen ? undefined : exitPx,
+    };
+  }
+  /** @type {Record<string, unknown>} */
+  const synth = {
+    side,
+    entry_px: entryPx,
+    ...(isOpen ? { mark_price: exitPx } : { exit_px: exitPx }),
+  };
+  const fromPx = priceMovePnlPct(synth);
+  return {
+    pnl_pct: fromPx,
+    r: isOpen ? null : fromPx,
+    entry_px: entryPx,
+    ...(isOpen ? { mark_price: exitPx } : { exit_px: exitPx }),
+  };
 }
 
 /**
@@ -234,36 +365,29 @@ function buildMergedClusterRow(cluster) {
     (a, b) => (rowOpenTimeMs(a) || 0) - (rowOpenTimeMs(b) || 0),
   );
   const first = sorted[0];
-  const sides = new Set(sorted.map((r) => rowSideKind(r.side)).filter((s) => s !== "unknown"));
-  const mixed = sides.size > 1;
-  let side = first.side;
-  if (mixed) side = "mixed";
-
-  let pnl_pct = null;
-  let r = null;
-  for (const row of sorted) {
-    const rec = reconcileBloggerRowYield(row);
-    pnl_pct = combineNumericField({ pnl_pct }, { pnl_pct: rec.pnl_pct }, "pnl_pct");
-    r = combineNumericField({ r }, { r: rec.r }, "r");
-  }
-
+  const yieldPx = recomputeMergedClusterYield(sorted);
   const legCount = sorted.length;
   /** @type {Record<string, unknown>} */
   const merged = {
     ...first,
-    side,
+    side: first.side,
     open_time: first.open_time ?? first.at,
-    pnl_pct: pnl_pct != null ? Math.round(pnl_pct * 100) / 100 : null,
-    r: r != null ? Math.round(r * 100) / 100 : null,
+    pnl_pct: yieldPx.pnl_pct != null ? Math.round(Number(yieldPx.pnl_pct) * 100) / 100 : null,
+    r: yieldPx.r != null ? Math.round(Number(yieldPx.r) * 100) / 100 : null,
     merged_leg_count: legCount,
     merge_ids: sorted.map((x) => x.id).filter(Boolean),
   };
+  if (Number.isFinite(yieldPx.entry_px) && yieldPx.entry_px > 0) {
+    merged.entry_px = Math.round(Number(yieldPx.entry_px) * 1e6) / 1e6;
+  }
+  if (yieldPx.mark_price != null && Number.isFinite(yieldPx.mark_price) && yieldPx.mark_price > 0) {
+    merged.mark_price = Math.round(Number(yieldPx.mark_price) * 1e6) / 1e6;
+  }
+  if (yieldPx.exit_px != null && Number.isFinite(yieldPx.exit_px) && yieldPx.exit_px > 0) {
+    merged.exit_px = Math.round(Number(yieldPx.exit_px) * 1e6) / 1e6;
+  }
   if (legCount > 1) {
-    if (mixed) {
-      merged.merge_tag = MERGE_TAG_MIXED;
-    } else {
-      merged.merge_tag = MERGE_TAG_ADD;
-    }
+    merged.merge_tag = MERGE_TAG_ADD;
   }
   return reconcileBloggerRowYield(merged);
 }
