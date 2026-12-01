@@ -6,7 +6,14 @@ import {
   copyOpenUnrealizedPnlPct,
 } from "./binance-copy-open-snapshot.js";
 import { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
-import { buildBloggerPayload, cardToHistoryRow, enrichCopyBloggerMissingCoins } from "./binance-copy-sig-sync.js";
+import { filterCopyCardsBySigRange } from "./binance-copy-sig-range.js";
+import {
+  buildBloggerPayload,
+  cardBelongsToCopyBlogger,
+  cardToHistoryRow,
+  enrichCopyBloggerMissingCoins,
+  isCopySettledOpenLegCard,
+} from "./binance-copy-sig-sync.js";
 
 test("copy open snapshot pnl matches operate price move percent", () => {
   assert.equal(copyOpenUnrealizedPnlPct(100, 102, false), 2);
@@ -172,6 +179,88 @@ test("augmentCopyStatFromLeadRow 7d uses 7d lead summary when higher", () => {
   const base = { count: 3, wins: 2, losses: 1, sumR: 1, sumU: 10, winRate: 66.7 };
   const next = augmentCopyStatFromLeadRow("7", base, { trip_count: 99, win_rate_pct: 80 });
   assert.equal(next.count, 99);
+});
+
+const ETH_LEAD = "5221328836951983617";
+const ETH_NOW = Date.parse("2026-11-30T16:30:00+08:00");
+
+function ethStyleCloseCard(tweetId, closeLabel, createdAtIso) {
+  return {
+    tweet_id: tweetId,
+    list_id: `binance:copy:${ETH_LEAD}`,
+    user_handle: `copy-${ETH_LEAD}`,
+    created_at: createdAtIso,
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: closeLabel,
+        pnl_pct: 1.5,
+        actual_r: 0.3,
+        symbol: "ETHUSDT",
+      },
+      copy_round_legs: { close_time: closeLabel },
+    },
+  };
+}
+
+function ethStyleOpenLeg(tweetId) {
+  return {
+    tweet_id: tweetId,
+    list_id: `binance:copy:${ETH_LEAD}`,
+    signal: {
+      copy_settlement: { status: "settled", role: "open", symbol: "ETHUSDT" },
+    },
+  };
+}
+
+test("cardBelongsToCopyBlogger matches list_id when author missing", () => {
+  const card = ethStyleCloseCard("c1", "11-28, 10:00:00", "2026-11-28T10:00:00+08:00");
+  assert.equal(cardBelongsToCopyBlogger(card, "Eth孙满仓", ETH_LEAD), true);
+  assert.equal(cardBelongsToCopyBlogger(card, "Eth孙满仓", "other-lead"), false);
+  card.author = "Eth孙满仓";
+  assert.equal(cardBelongsToCopyBlogger(card, "Eth孙满仓", ""), true);
+});
+
+test("isCopySettledOpenLegCard excludes settled open legs from history pool", () => {
+  assert.equal(isCopySettledOpenLegCard(ethStyleOpenLeg("open-leg")), true);
+  assert.equal(
+    isCopySettledOpenLegCard(ethStyleCloseCard("c1", "11-28, 10:00:00", "2026-11-28T10:00:00+08:00")),
+    false,
+  );
+});
+
+test("buildBloggerPayload Eth-like: lead_id + label times fill 30d history", () => {
+  const closes = [
+    ethStyleCloseCard("c-nov28", "11-28, 18:26:39", "2026-11-28T18:26:39+08:00"),
+    ethStyleCloseCard("c-nov23", "11-23, 21:59:56", "2026-11-23T21:59:56+08:00"),
+    ethStyleCloseCard("c-nov12", "11-12, 13:54:20", "2026-11-12T13:54:20+08:00"),
+  ];
+  const openLeg = ethStyleOpenLeg("open-dup");
+  const pool = [...closes, openLeg];
+  const in30 = filterCopyCardsBySigRange(pool, "30", ETH_NOW);
+  assert.equal(in30.length, 3);
+  const in7 = filterCopyCardsBySigRange(
+    pool.filter((c) => ["c-nov28"].includes(c.tweet_id)),
+    "7",
+    ETH_NOW,
+  );
+  assert.equal(in7.length, 1);
+  const blogger = buildBloggerPayload(
+    "Eth孙满仓",
+    in30,
+    { trip_count: 36 },
+    {},
+    {},
+    { sigRange: "30", leadId: ETH_LEAD },
+  );
+  assert.equal(blogger.history.length, 3);
+  assert.match(String(blogger.stat.settled_count_note), /本地明细 3/);
+  const wall = buildBloggerPayload("Eth孙满仓", pool, { trip_count: 36 }, {}, {}, {
+    sigRange: "all",
+    leadId: ETH_LEAD,
+  });
+  assert.equal(wall.history.length, 3);
 });
 
 test("enrichCopyCardsOpenSnapshots attaches snapshot pnl to open copy card", async () => {

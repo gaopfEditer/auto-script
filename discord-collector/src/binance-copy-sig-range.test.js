@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildSigWindowMeta,
+  copyCardTradeAnchorMs,
   dedupeCopyTradeRows,
   filterCopyCardsBySigRange,
 } from "./binance-copy-sig-range.js";
@@ -113,4 +114,27 @@ test("buildSigWindowMeta all is labeled local", () => {
   const w = buildSigWindowMeta("all", { coverage_from: "2026-10-01", coverage_to: "2026-11-30" });
   assert.equal(w.local_all, true);
   assert.match(w.label, /本地/);
+});
+
+test("filterCopyCardsBySigRange keeps label close_time in 30d window", () => {
+  const ethClose = {
+    tweet_id: "eth-close-1",
+    author: "Eth孙满仓",
+    list_id: "binance:copy:5221328836951983617",
+    created_at: "2026-11-29T21:23:52+08:00",
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: "11-29, 21:23:52",
+        pnl_pct: 2.1,
+      },
+    },
+  };
+  const anchor = copyCardTradeAnchorMs(ethClose);
+  assert.ok(Number.isFinite(anchor));
+  const r30 = filterCopyCardsBySigRange([ethClose], "30", NOW);
+  const r7 = filterCopyCardsBySigRange([ethClose], "7", NOW);
+  assert.equal(r30.length, 1);
+  assert.equal(r7.length, 1);
 });
