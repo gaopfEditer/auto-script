@@ -120,9 +120,22 @@ export function historyRowToTodayPnlCopyTrade(row, card = {}) {
   const closed = row.status === "done" || row.settled === true || row.settlement_state === "settled";
   const anchorRaw = row.open_time ?? row.at ?? row.close_time ?? card.created_at ?? "";
   const anchorMs = parseTradeTimeMs(anchorRaw);
-  const signalAt = Number.isFinite(anchorMs)
-    ? new Date(anchorMs).toISOString()
-    : String(anchorRaw || "");
+  const openRaw = String(row.open_time ?? "").trim();
+  const closeRaw = String(row.close_time ?? "").trim();
+  const openMs = parseTradeTimeMs(openRaw);
+  const signalAt = Number.isFinite(openMs)
+    ? new Date(openMs).toISOString()
+    : Number.isFinite(anchorMs)
+      ? new Date(anchorMs).toISOString()
+      : String(anchorRaw || "");
+  const closeAtMs = closed && closeRaw ? parseTradeTimeMs(closeRaw) : NaN;
+  const closeAt =
+    closed && closeRaw
+      ? Number.isFinite(closeAtMs)
+        ? new Date(closeAtMs).toISOString()
+        : closeRaw
+      : null;
+  const exitPx = row.exit_px != null ? Number(row.exit_px) : null;
   const listId = leadId ? `binance:copy:${leadId}` : "";
   /** @type {Record<string, unknown>} */
   const trade = {
@@ -138,7 +151,11 @@ export function historyRowToTodayPnlCopyTrade(row, card = {}) {
     sourceLabel: todayPnlSourceBucketLabel("copy_trading"),
     sourceBucket: "copy_trading",
     signalAt,
-    orderAt: signalAt,
+    orderAt: openRaw || signalAt,
+    openAt: openRaw || signalAt,
+    closeAt,
+    exitPriceDisplay:
+      closed && exitPx != null && Number.isFinite(exitPx) && exitPx > 0 ? String(exitPx) : null,
     marginUsdt: margin,
     defaultMarginUsdt: margin,
     hasLiveAutotrade: false,

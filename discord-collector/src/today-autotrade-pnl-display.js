@@ -2,7 +2,7 @@
  * 今日盈亏页：展示口径（不写库、不改下单），过滤错符号计划、对齐方向与标签。
  */
 import { isShortDirection } from "./card-direction.js";
-import { parseProgressJson, resolveProgressLeverage } from "./card-level-progress.js";
+import { isProgressTerminal, parseProgressJson, resolveProgressLeverage } from "./card-level-progress.js";
 import { flattenBatchBacktestDoc } from "./card-batch-backtest-engine.js";
 import { isMarketEntryHint, isValidSlLevel, isValidTpLevel } from "./card-liquidation-engine.js";
 import { alignPnlWithOutcome, parseEntryPrice, parsePrice } from "./card-price-fetch.js";
@@ -466,4 +466,81 @@ export function resolveTodayPnlEntryDisplay(card) {
     entryPriceKind: "market_at_signal",
     entryPriceDisplay: "发单市价",
   };
+}
+
+/**
+ * 展示用开单时刻：入场命中时间优先，否则跟单/发单时间。
+ * @param {Record<string, unknown>} card
+ * @param {Record<string, unknown>} [trade]
+ */
+export function resolveTodayPnlOpenAt(card, trade = {}) {
+  const prog = parseProgressJson(card.progress);
+  if (prog?.entryHitAt) return String(prog.entryHitAt);
+  const orderAt = trade.orderAt ?? trade.signalAt ?? card.signalAt;
+  return orderAt ? String(orderAt) : null;
+}
+
+/**
+ * 展示用平仓时刻与平仓价（不写库；未结案不编造）。
+ * @param {Record<string, unknown>} card
+ */
+export function resolveTodayPnlCloseDisplay(card) {
+  if (!isProgressTerminal(card.progress)) {
+    return { closeAt: null, exitPriceDisplay: null };
+  }
+
+  const prog = parseProgressJson(card.progress);
+  const ex = normalizeExecution(card.execution, card.parsedJson);
+  const actual = ex.actual ?? {};
+  const actualCloseAt = actual.closedAt ? String(actual.closedAt).trim() : "";
+  const actualExit = String(actual.exitPrice ?? actual.actualExitPrice ?? "").trim();
+
+  if (actualCloseAt || actualExit) {
+    const exitPriceDisplay =
+      actualExit ||
+      (prog?.lastPrice != null && Number.isFinite(Number(prog.lastPrice))
+        ? formatDisplayPrice(Number(prog.lastPrice))
+        : null);
+    return {
+      closeAt: actualCloseAt || null,
+      exitPriceDisplay: exitPriceDisplay || null,
+    };
+  }
+
+  if (prog?.slHitAt) {
+    const pxRaw = prog.slPrice ?? prog.lastPrice;
+    const exitPriceDisplay =
+      pxRaw != null && Number.isFinite(Number(pxRaw)) ? formatDisplayPrice(Number(pxRaw)) : null;
+    return {
+      closeAt: String(prog.slHitAt),
+      exitPriceDisplay,
+    };
+  }
+
+  const hits = Array.isArray(prog?.tpHits) ? prog.tpHits : [];
+  if (hits.length) {
+    let last = hits[0];
+    for (const h of hits) {
+      const t = Date.parse(String(h.hitAt ?? ""));
+      const lt = Date.parse(String(last.hitAt ?? ""));
+      if (Number.isFinite(t) && (!Number.isFinite(lt) || t >= lt)) last = h;
+    }
+    const exitPriceDisplay =
+      last?.price != null && Number.isFinite(Number(last.price))
+        ? formatDisplayPrice(Number(last.price))
+        : null;
+    return {
+      closeAt: last?.hitAt ? String(last.hitAt) : null,
+      exitPriceDisplay,
+    };
+  }
+
+  if (prog?.lastPrice != null && Number.isFinite(Number(prog.lastPrice))) {
+    return {
+      closeAt: prog.lastCheckAt ? String(prog.lastCheckAt) : null,
+      exitPriceDisplay: formatDisplayPrice(Number(prog.lastPrice)),
+    };
+  }
+
+  return { closeAt: null, exitPriceDisplay: null };
 }

@@ -7,7 +7,9 @@ import {
   priceSaneForSymbol,
   reconcileDisplayOutcome,
   reconcileDisplayPnlPct,
+  resolveTodayPnlCloseDisplay,
   resolveTodayPnlEntryDisplay,
+  resolveTodayPnlOpenAt,
   resolveTodayPnlMarkContext,
   sanitizeDisplayTpsl,
   resolveCardAlignedDisplayPnl,
@@ -262,6 +264,39 @@ describe("resolveTodayPnlEntryDisplay", () => {
     });
     assert.equal(d.entryPriceKind, "market_at_signal");
     assert.match(d.entryPriceDisplay, /^发单市价 91234\.5/);
+  });
+});
+
+describe("resolveTodayPnlOpenAt / resolveTodayPnlCloseDisplay", () => {
+  it("openAt prefers entryHitAt over signalAt", () => {
+    const card = {
+      signalAt: "2026-01-01T00:00:00.000Z",
+      progress: { entryHitAt: "2026-01-01T01:00:00.000Z" },
+    };
+    assert.equal(resolveTodayPnlOpenAt(card, { orderAt: "2026-01-01T00:30:00.000Z" }), "2026-01-01T01:00:00.000Z");
+  });
+
+  it("close display from sl hit", () => {
+    const card = {
+      progress: {
+        status: "closed_sl",
+        slHitAt: "2026-01-01T12:00:00.000Z",
+        slPrice: 99.5,
+        pnlPct: -5,
+      },
+    };
+    const d = resolveTodayPnlCloseDisplay(card);
+    assert.equal(d.closeAt, "2026-01-01T12:00:00.000Z");
+    assert.equal(d.exitPriceDisplay, "99.5");
+  });
+
+  it("does not invent close when position still open", () => {
+    const card = {
+      progress: { status: "entered", entryHitAt: "2026-01-01T01:00:00.000Z", lastPrice: 100 },
+    };
+    const d = resolveTodayPnlCloseDisplay(card);
+    assert.equal(d.closeAt, null);
+    assert.equal(d.exitPriceDisplay, null);
   });
 });
 

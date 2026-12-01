@@ -26,7 +26,9 @@ import {
   dedupeTodayPnlTrades,
   resolveCardAlignedDisplayOutcome,
   resolveCardAlignedDisplayPnl,
+  resolveTodayPnlCloseDisplay,
   resolveTodayPnlEntryDisplay,
+  resolveTodayPnlOpenAt,
   resolveTodayPnlMarkContext,
   sanitizeDisplayTpsl,
   TODAY_PNL_SIGNAL_DEDUPE_MS,
@@ -226,6 +228,10 @@ export function attachSignalPlanFields(card, trade) {
   trade.entryPrice = entry.entryPrice;
   trade.entryPriceKind = entry.entryPriceKind;
   trade.entryPriceDisplay = entry.entryPriceDisplay;
+  trade.openAt = resolveTodayPnlOpenAt(card, trade);
+  const close = resolveTodayPnlCloseDisplay(card);
+  trade.closeAt = close.closeAt;
+  trade.exitPriceDisplay = close.exitPriceDisplay;
   if ("rawPnlPct" in trade) delete trade.rawPnlPct;
   if ("slPrice" in trade) delete trade.slPrice;
   const { execution, isShort, leverage } = resolveTodayPnlMarkContext(card);
