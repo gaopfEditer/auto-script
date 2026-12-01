@@ -282,18 +282,24 @@ export async function settleEvalPendingCard(card, opts = {}) {
  * 已入场但 K 线/引擎失败时，按现价强制结算。
  * @param {ReturnType<typeof archiveCardToClient>} card
  */
-export async function forceCloseEvalCardAtMark(card) {
+/**
+ * @param {ReturnType<typeof archiveCardToClient>} card
+ * @param {{ leverageOverride?: number }} [opts]
+ */
+export async function forceCloseEvalCardAtMark(card, opts = {}) {
   const prog = parseProgressJson(card.progress);
   const entry = Number(prog?.entryPriceUsed);
   if (!prog?.entryHitAt || !Number.isFinite(entry) || entry <= 0) return null;
   const sym = String(card.symbol ?? "").trim();
   if (!sym) return null;
   const { isShort, leverage: lev } = resolveTodayPnlMarkContext(card);
+  const ov = Number(opts.leverageOverride);
+  const effectiveLev = Number.isFinite(ov) && ov > 0 ? ov : lev;
   try {
     const tick = await fetchFuturesPrice(sym);
     const px = tick.price;
     if (!Number.isFinite(px) || px <= 0) return null;
-    const pnl = calcLeveragePnl(entry, px, isShort, lev);
+    const pnl = calcLeveragePnl(entry, px, isShort, effectiveLev);
     const raw = pnl ? Math.round(pnl.pnlPctOnMargin * 100) / 100 : 0;
     const outcome = raw >= 0 ? "take_profit" : "stop_loss";
     const rounded = alignPnlWithOutcome(outcome, raw);
@@ -317,10 +323,10 @@ export async function forceCloseEvalCardAtMark(card) {
       settlementPrice: px,
       settlementAt: new Date(now).toISOString(),
       pnlPct: rounded,
-      pnlLabel: pnl?.pnlLabel ?? `${rounded >= 0 ? "+" : ""}${rounded.toFixed(2)}% (@${lev}x)`,
+      pnlLabel: pnl?.pnlLabel ?? `${rounded >= 0 ? "+" : ""}${rounded.toFixed(2)}% (@${effectiveLev}x)`,
       entryPriceUsed: entry,
       entryHitAt: prog.entryHitAt,
-      leverage: lev,
+      leverage: effectiveLev,
       isShort,
       note: "评估强制按现价结算",
       progress,

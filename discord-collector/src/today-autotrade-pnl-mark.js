@@ -45,7 +45,14 @@ export function resolveMarkEntryPrice(card) {
  * 已入场：复用评估强制现价逻辑；未入场：计划入场价 × 现价。
  * @param {ReturnType<typeof import("./card-archive-service.js").archiveCardToClient>} card
  */
-export async function computeTodayPnlOpenMark(card) {
+/**
+ * @param {Record<string, unknown>} card
+ * @param {{ leverageOverride?: number }} [opts]
+ */
+export async function computeTodayPnlOpenMark(card, opts = {}) {
+  const levRaw = Number(opts.leverageOverride);
+  const leverageOverride =
+    Number.isFinite(levRaw) && levRaw > 0 ? levRaw : undefined;
   if (isProgressTerminal(card.progress)) {
     return { ok: false, skip: true, reason: "closed" };
   }
@@ -56,7 +63,7 @@ export async function computeTodayPnlOpenMark(card) {
 
   const prog = parseProgressJson(card.progress);
   if (prog?.entryHitAt) {
-    const markResult = await forceCloseEvalCardAtMark(card);
+    const markResult = await forceCloseEvalCardAtMark(card, { leverageOverride });
     if (markResult && markResult.pnlPct != null) {
       return {
         ok: true,
@@ -78,6 +85,7 @@ export async function computeTodayPnlOpenMark(card) {
   }
 
   const { isShort, leverage: lev } = resolveTodayPnlMarkContext(card);
+  const effectiveLev = leverageOverride ?? lev;
 
   try {
     const tick = await fetchFuturesPrice(sym);
@@ -85,7 +93,7 @@ export async function computeTodayPnlOpenMark(card) {
     if (!Number.isFinite(px) || px <= 0) {
       return { ok: false, error: "price_invalid", markError: markOpenUserMessage("price_invalid") };
     }
-    const pnl = calcLeveragePnl(entry, px, isShort, lev);
+    const pnl = calcLeveragePnl(entry, px, isShort, effectiveLev);
     const raw = pnl ? Math.round(pnl.pnlPctOnMargin * 100) / 100 : 0;
     const outcome = raw >= 0 ? "take_profit" : "stop_loss";
     const rounded = alignPnlWithOutcome(outcome, raw);
@@ -94,7 +102,7 @@ export async function computeTodayPnlOpenMark(card) {
       pnlPct: rounded,
       markPrice: px,
       entryPrice: entry,
-      leverage: lev,
+      leverage: effectiveLev,
       mode: "planned_entry_mark",
     };
   } catch (e) {
@@ -110,8 +118,12 @@ export async function computeTodayPnlOpenMark(card) {
 /**
  * 实时带单合成行：按 entry × 现价 × 杠杆浮盈（不写库）。
  * @param {Record<string, unknown>} trade today-pnl 行（historyRowToTodayPnlCopyTrade）
+ * @param {{ leverageOverride?: number }} [opts]
  */
-export async function computeTodayPnlCopyOpenMark(trade) {
+export async function computeTodayPnlCopyOpenMark(trade, opts = {}) {
+  const levOverrideRaw = Number(opts.leverageOverride);
+  const leverageOverride =
+    Number.isFinite(levOverrideRaw) && levOverrideRaw > 0 ? levOverrideRaw : undefined;
   if (trade.closed) {
     return { ok: false, skip: true, reason: "closed" };
   }
@@ -126,7 +138,9 @@ export async function computeTodayPnlCopyOpenMark(trade) {
   }
 
   const levRaw = Number(trade.leverage);
-  const lev = Number.isFinite(levRaw) && levRaw > 0 ? levRaw : resolveTodayPnlMarkContext(trade).leverage;
+  const baseLev =
+    Number.isFinite(levRaw) && levRaw > 0 ? levRaw : resolveTodayPnlMarkContext(trade).leverage;
+  const lev = leverageOverride ?? baseLev;
   const isShort = isShortDirection(String(trade.direction ?? ""));
 
   try {

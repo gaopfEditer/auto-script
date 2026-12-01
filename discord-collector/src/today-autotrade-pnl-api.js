@@ -38,6 +38,7 @@ import {
   TODAY_PNL_UI_SOURCES,
 } from "./today-autotrade-pnl-sources.js";
 import { appendTodayPnlCopyTrades } from "./today-autotrade-pnl-copy.js";
+import { parseTodayPnlLeverageInput } from "./today-autotrade-pnl-leverage.js";
 
 const SETTLEMENT_SOURCE_TYPES = new Set(["kolvip", "telegram", "binance"]);
 
@@ -452,6 +453,17 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         return;
       }
 
+      let leverageOverride;
+      if (body.leverage != null && body.leverage !== "") {
+        const levParsed = parseTodayPnlLeverageInput(body.leverage);
+        if (!levParsed.ok) {
+          res.status(400).json({ ok: false, error: levParsed.error });
+          return;
+        }
+        leverageOverride = levParsed.value;
+      }
+      const markOpts = leverageOverride != null ? { leverageOverride } : {};
+
       /** @type {Awaited<ReturnType<typeof computeTodayPnlOpenMark>>} */
       let result;
       if (isCopySyntheticCardId(cardId)) {
@@ -467,7 +479,7 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
           res.status(404).json({ ok: false, error: "copy_trade_not_found", cardId });
           return;
         }
-        result = await computeTodayPnlCopyOpenMark(trade);
+        result = await computeTodayPnlCopyOpenMark(trade, markOpts);
       } else {
         if (!store?.getSignalCardById) {
           res.status(503).json({ ok: false, error: "store_unavailable" });
@@ -479,7 +491,7 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
           return;
         }
         const card = archiveCardToClient(row);
-        result = await computeTodayPnlOpenMark(card);
+        result = await computeTodayPnlOpenMark(card, markOpts);
       }
       if (result.skip) {
         res.json({ ok: false, cardId, skipped: true, reason: result.reason ?? "closed" });
