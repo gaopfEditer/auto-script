@@ -12,6 +12,7 @@ import { isTelegramGroupChatId } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel, TELEGRAM_TRADE_INITIAL_SL_PCT, TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
 import { getTradeOrderSizeUsdt } from "./trade-platform-toggles.js";
 import { resolveKolvipBitgetPolicy } from "./kolvip-bitget-autotrade.js";
+import { isCopyLeadAutoTradeChannel } from "./binance-copy-lead-flags.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 const _envPath = path.join(_dir, "..", ".env");
@@ -180,6 +181,26 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
         tpSkipFirstLevel: false,
         executionTemplate: "",
         name: "telegram",
+      },
+    };
+  }
+
+  if (isCopyLeadAutoTradeChannel(cid)) {
+    return {
+      enabled: true,
+      dryRun: cfg.dryRun,
+      channel: {
+        marginMode: cfg.default.marginMode,
+        leverage: numOr(cfg.default.leverage, config.bitgetAltcoinLeverage),
+        orderSizeUsdt: getTradeOrderSizeUsdt(),
+        orderType: "market",
+        productType: cfg.default.productType,
+        stagedTrade: true,
+        initialSlPct: numOr(cfg.default.initialSlPct, config.bitgetInitialSlPct),
+        tpPartialRatios: [0.3, 0.3, 1],
+        tpSkipFirstLevel: false,
+        executionTemplate: "",
+        name: channelName || "copy_lead",
       },
     };
   }

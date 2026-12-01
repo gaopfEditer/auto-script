@@ -17,6 +17,9 @@ import {
   resolveKolvipBitgetPolicy,
 } from "./kolvip-bitget-autotrade.js";
 import { classifyWeexAutoTradeChannel } from "./weex-trade-config.js";
+import { loadCopyLeadFlagMap } from "./binance-copy-lead-flags.js";
+import fs from "node:fs";
+import os from "node:os";
 
 const EXAMPLE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -152,6 +155,30 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     } finally {
       if (prev === undefined) delete process.env.BITGET_DRY_RUN;
       else process.env.BITGET_DRY_RUN = prev;
+    }
+  });
+
+  it("KOLVIP 白名单不受 copy_lead 带单员 autotrade 影响", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "copy-gate-"));
+    const yamlPath = path.join(dir, "signals.yaml");
+    fs.writeFileSync(
+      yamlPath,
+      'leads:\n  - id: "1"\n    autotrade: true\n',
+      "utf8",
+    );
+    const prevY = config.binanceCopyTradingSignalsYaml;
+    const prevIds = config.bitgetAutoTradeChannelIds;
+    config.binanceCopyTradingSignalsYaml = yamlPath;
+    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV];
+    loadCopyLeadFlagMap({ force: true });
+    try {
+      const kolvipId = KOLVIP_CHANNELS[0].id;
+      assert.equal(isAutoTradeChannel(kolvipId, { discordChannelIds: DISCORD_ENV }), true);
+      assert.equal(isAutoTradeChannel("copy_lead_1"), true);
+      assert.equal(isAutoTradeChannel("copy_lead_none"), false);
+    } finally {
+      config.binanceCopyTradingSignalsYaml = prevY;
+      config.bitgetAutoTradeChannelIds = prevIds;
     }
   });
 

@@ -162,6 +162,24 @@ test("mapOperateCopyTradeCard uses stable open_content_id queue id", () => {
   assert.equal(newer?.id, open?.id);
 });
 
+test("mapOperateCopyTradeCard forwards favorite and autotrade on meta and card", () => {
+  const mapped = mapOperateCopyTradeCard({
+    source_mode: "binance_copy_trading",
+    list_id: "binance:copy:lead-star",
+    author: "明星带单",
+    favorite: true,
+    autotrade: false,
+    signal: {
+      raw_action: "开多",
+      copy_settlement: { status: "open", role: "open", symbol: "ETHUSDT" },
+    },
+  });
+  assert.equal(mapped?.meta?.favorite, true);
+  assert.equal(mapped?.meta?.autotrade, false);
+  assert.equal(mapped?.card?.favorite, true);
+  assert.equal(mapped?.card?.autotrade, false);
+});
+
 test("itemsForSource aggregates binance copy under binance_copy_trading", () => {
   const lead = {
     id: "copy:x:1",

@@ -12,6 +12,11 @@ import {
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
+import {
+  copyLeadHintsFromOperateCard,
+  loadCopyLeadFlagMap,
+  resolveCopyLeadFlags,
+} from "./binance-copy-lead-flags.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -127,18 +132,26 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
     const id = String(leadId || "").trim();
     if (!id) return;
     const prev = map.get(id) || { id, name: name || id, enabled: true };
+    const flags = resolveCopyLeadFlags(id, { ...prev, ...patch });
     map.set(id, {
       ...prev,
       ...patch,
       id,
       name: firstText(patch.name, prev.name, name, id),
+      favorite: flags.favorite,
+      autotrade: flags.autotrade,
     });
   }
+  const flagMap = loadCopyLeadFlagMap();
   for (const lead of ctx.leads || []) {
     if (lead?.enabled === false) continue;
     const lid = String(lead.id || "").trim();
     if (!lid) continue;
-    upsert(lid, String(lead.name || "").trim() || lid, { enabled: true });
+    upsert(lid, String(lead.name || "").trim() || lid, {
+      enabled: true,
+      ...flagMap.get(lid),
+      ...lead,
+    });
   }
   for (const [leadId, summary] of Object.entries(ctx.byLead || {})) {
     const lid = String(leadId || "").trim();
@@ -215,6 +228,10 @@ export function copyLeadRowsToFeedSources(leadRows) {
       entry.total_r = Number(row.actual_r);
     }
     if (row.enabled === false) entry.enabled = false;
+    const lid = String(row.id ?? leadId).trim();
+    const flags = resolveCopyLeadFlags(lid, row);
+    entry.favorite = flags.favorite;
+    entry.autotrade = flags.autotrade;
     return entry;
   }).filter((s) => s.leadId);
 }
@@ -887,7 +904,8 @@ export function mapOperateCopyTradeCard(card) {
     listId.split(":").pop(),
     String(card.user_handle || "").replace(/^copy-/, ""),
   );
-  const name = firstText(card.author, card.channel?.channelName, leadId, BINANCE_COPY_SOURCE.name);
+  const leadFlags = resolveCopyLeadFlags(leadId, copyLeadHintsFromOperateCard(card));
+  const name = firstText(card.author, card.channel?.channelName, leadFlags.name, leadId, BINANCE_COPY_SOURCE.name);
   const sourceId = leadId ? `copy_lead_${leadId}` : BINANCE_COPY_SOURCE.id;
   const at = isoOf(card.created_at, card._created_at_ts, card.parsed_at);
   const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
@@ -933,6 +951,8 @@ export function mapOperateCopyTradeCard(card) {
     cardId: tweetId,
     entry,
     yield_pct: yieldPct != null ? yieldPct : undefined,
+    favorite: leadFlags.favorite,
+    autotrade: leadFlags.autotrade,
   };
   const actualRRaw = settlement.actual_r ?? path.actual_r ?? legs.actual_r;
   const actualR = actualRRaw != null && Number.isFinite(Number(actualRRaw)) ? Number(actualRRaw) : null;
@@ -950,6 +970,8 @@ export function mapOperateCopyTradeCard(card) {
     isClose: isCloseAction || event === "copy_close" || isSettled,
     yield_pct: yieldPct != null ? yieldPct : undefined,
     actual_r: actualR != null ? actualR : undefined,
+    favorite: leadFlags.favorite,
+    autotrade: leadFlags.autotrade,
   };
   const roundCloseId = firstText(
     settlement.close_content_id,

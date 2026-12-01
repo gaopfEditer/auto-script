@@ -19,6 +19,7 @@ import {
   loadKolvipBitgetAutotrade,
 } from "./kolvip-bitget-autotrade.js";
 import { isKolvipHistoricalIngestSource } from "./discord-signal-card-source.js";
+import { isCopyLeadAutoTradeChannel, isCopyLeadChannelId } from "./binance-copy-lead-flags.js";
 
 /** @typedef {{ bitget: boolean; weex: boolean }} TradePlatformToggles */
 
@@ -45,6 +46,7 @@ export function setTradeOrderSizeUsdt(v) {
  *   profilesFile?: string,
  *   placeAnOrderIds?: readonly unknown[],
  *   discordChannelIds?: readonly unknown[],
+ *   copyLeadHints?: Record<string, unknown>,
  * }} AutoTradeChannelOverride
  */
 
@@ -103,6 +105,9 @@ function isDiscordAutoTradeChannel(cid, override) {
 export function isAutoTradeChannel(channelId, override) {
   const cid = String(channelId ?? "").trim();
   if (!cid) return false;
+  if (isCopyLeadChannelId(cid)) {
+    return isCopyLeadAutoTradeChannel(cid, override?.copyLeadHints);
+  }
   if (isTelegramGroupChatId(cid)) {
     if (Array.isArray(override?.placeAnOrderIds)) {
       return telegramChatIdInExactList(cid, override.placeAnOrderIds);
@@ -160,6 +165,7 @@ export function shouldPushToTradePlatform(platform, channelId, opts) {
       profilesFile: opts?.profilesFile,
       discordChannelIds: opts?.discordChannelIds,
       placeAnOrderIds: opts?.placeAnOrderIds,
+      copyLeadHints: opts?.copyLeadHints,
     })
   ) {
     return false;
