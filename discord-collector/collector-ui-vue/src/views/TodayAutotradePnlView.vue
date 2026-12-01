@@ -705,6 +705,33 @@ function fmtSignalTime(t) {
   return s || "—";
 }
 
+/** @param {unknown} raw */
+function fmtTradeTimeShanghai(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "—";
+  const formatted = formatCardTime({ signalAt: s });
+  return formatted || "—";
+}
+
+/** @param {Record<string, unknown>} t */
+function fmtOpenTime(t) {
+  return fmtTradeTimeShanghai(t.openAt ?? t.orderAt ?? t.signalAt);
+}
+
+/** @param {Record<string, unknown>} t */
+function fmtCloseTime(t) {
+  if (t.mtmLocked && t.mtmSettledAt) return fmtTradeTimeShanghai(t.mtmSettledAt);
+  if (!t.closed && !t.mtmLocked) return "—";
+  return fmtTradeTimeShanghai(t.closeAt);
+}
+
+/** @param {Record<string, unknown>} t */
+function fmtPickerExitPrice(t) {
+  if (t.mtmLocked && t.mtmMarkPrice != null) return fmtMtmSettlePrice(t);
+  if (t.closed) return fmtPlanPrice(t.exitPriceDisplay);
+  return "—";
+}
+
 function restartAutoRefresh() {
   if (timer) clearInterval(timer);
   timer = 0;
@@ -1029,11 +1056,12 @@ onUnmounted(() => {
           <table class="tbl modal-tbl">
             <thead>
               <tr>
-                <th>来源</th>
-                <th>原帖</th>
-                <th>卡片</th>
                 <th>博主/频道</th>
                 <th>币种</th>
+                <th>开单时间</th>
+                <th>开仓价</th>
+                <th>平仓时间</th>
+                <th>平仓价</th>
                 <th>保证金</th>
                 <th>盈亏%</th>
                 <th>盈亏U</th>
@@ -1042,22 +1070,20 @@ onUnmounted(() => {
             </thead>
             <tbody>
               <tr v-for="t in selectedRows" :key="'pick-' + t.cardId">
-                <td>{{ displaySourceLabel(t) }}</td>
-                <td class="post-cell">
-                  <a
-                    v-if="t.sourcePostUrl"
-                    class="post-link"
-                    :href="t.sourcePostUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    打开
-                  </a>
-                  <span v-else class="muted">—</span>
-                </td>
-                <td class="mono">{{ t.uid }}</td>
                 <td>{{ displayChannelLabel(t) }}</td>
                 <td class="mono">{{ t.symbol }}</td>
+                <td class="time" :title="'Asia/Shanghai (UTC+8)'">{{ fmtOpenTime(t) }}</td>
+                <td
+                  class="mono"
+                  :title="t.entryPriceKind === 'market_at_signal' ? '发单当时的市价（非现价）' : undefined"
+                >
+                  {{ fmtPlanPrice(t.entryPriceDisplay) }}
+                </td>
+                <td class="time" :title="'Asia/Shanghai (UTC+8)'">{{ fmtCloseTime(t) }}</td>
+                <td class="mono">
+                  {{ fmtPickerExitPrice(t) }}
+                  <span v-if="t.mtmLocked" class="mtm-settle-tag">（市价结算）</span>
+                </td>
                 <td>{{ t.effectiveMarginUsdt }}U</td>
                 <td
                   :class="
