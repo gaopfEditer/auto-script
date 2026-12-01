@@ -29,6 +29,7 @@ import {
   todayPnlSourceBucketLabel,
   TODAY_PNL_UI_SOURCES,
 } from "./today-autotrade-pnl-sources.js";
+import { appendTodayPnlCopyTrades } from "./today-autotrade-pnl-copy.js";
 
 const SETTLEMENT_SOURCE_TYPES = new Set(["kolvip", "telegram", "binance"]);
 
@@ -298,6 +299,8 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
       const rows = await store.listSignalCards({ fromMs, toMs, limit: 800, status: "active" });
       /** @type {Record<string, unknown>[]} */
       const trades = [];
+      /** @type {Array<{ card: ReturnType<typeof archiveCardToClient> }>} */
+      const mysqlCopyCards = [];
       for (const row of rows ?? []) {
         const card = archiveCardToClient(row);
         if (!qualifiesSettlementCard(card)) continue;
@@ -317,6 +320,7 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         const st = String(card.sourceType ?? "").toLowerCase();
         const bucket = resolveTodayPnlSourceBucket(card);
         const bucketLabel = todayPnlSourceBucketLabel(bucket);
+        if (bucket === "copy_trading") mysqlCopyCards.push({ card });
 
         if (slices.length) {
           const margin = Math.max(...slices.map((s) => Number(s.orderSizeUsdt) || 2));
@@ -371,6 +375,11 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         }
       }
 
+      const copyJoin = appendTodayPnlCopyTrades(trades, { fromMs, toMs }, mysqlCopyCards);
+      if (copyJoin.trades.length) {
+        trades.push(...copyJoin.trades);
+      }
+
       const deduped = dedupeTodayPnlTrades(trades);
 
       let sumPnlUsdt = 0;
@@ -408,8 +417,11 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
           sumPnlUsdt,
           closedPnlUsdt: closedPnl,
           dedupeWindowMs: TODAY_PNL_SIGNAL_DEDUPE_MS,
+          copyTradingSource: copyJoin.source,
+          copyTradingDayCards: copyJoin.dayCount,
+          copyTradingAppended: copyJoin.appended,
           note:
-            `pnlUsdt = 自定义保证金 × progress.pnlPct / 100；含巨鲸/实时带单/Telegram/币安广场当日可结算卡；路径进度非交易所账单；同源同币种信号 ${TODAY_PNL_SIGNAL_DEDUPE_MS / 60_000} 分钟内去重（仅列表展示）`,
+            `pnlUsdt = 自定义保证金 × progress.pnlPct / 100；含巨鲸/实时带单/Telegram/币安广场当日可结算卡；实时带单另从 ${copyJoin.source} 只读并入（1h 同 lead+币合并展示）；路径进度非交易所账单；同源同币种信号 ${TODAY_PNL_SIGNAL_DEDUPE_MS / 60_000} 分钟内去重（仅列表展示）`,
         },
         sourceTypes: [...SETTLEMENT_SOURCE_TYPES],
         sourceBuckets: Object.values(TODAY_PNL_UI_SOURCES).map((s) => ({
