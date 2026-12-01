@@ -28,9 +28,6 @@ const coverageLine = computed(() => sig.fmtCoverageLine());
 const dedupeNote = computed(() => String(sig.blogger?.dedupe_note || sig.stat?.dedupe_note || ""));
 const winsLossesNote = computed(() => String(sig.stat?.wins_losses_note || ""));
 const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
-const snapHistory = computed(() =>
-  Array.isArray(sig.pnlSnapshots?.history) ? sig.pnlSnapshots.history.slice(0, 6) : [],
-);
 /** 未平仓位：与快照 PnL 对齐后的 open 列表（单一数据源，避免与快照 rows 重复） */
 const combinedOpenRows = computed(() =>
   Array.isArray(sig.openList) ? sig.openList : [],
@@ -205,16 +202,6 @@ function openRowStatus(r) {
                 </tbody>
               </table>
             </div>
-            <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
-              <li v-for="(h, i) in snapHistory" :key="i">
-                <span :title="sig.fmtOpenTimeTitle({ at: h.snapshot_at })">{{
-                  sig.fmtOpenTime({ at: h.snapshot_at })
-                }}</span>
-                <span :class="Number(h.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'">
-                  {{ h.total_unrealized_pnl_pct }}%
-                </span>
-              </li>
-            </ul>
           </div>
         </section>
 
@@ -409,25 +396,6 @@ h3 small {
 .kv-merge-tag.mix {
   background: rgba(240, 178, 50, 0.15);
   color: #f0b232;
-}
-.kv-snap-hist {
-  list-style: none;
-  flex-shrink: 0;
-  margin: 0.25rem 0 0;
-  padding: 0.2rem 0 0;
-  max-height: 4.2rem;
-  overflow-y: auto;
-  font-size: 0.64rem;
-  color: #949ba4;
-  border-top: 1px solid rgba(64, 66, 73, 0.35);
-  scrollbar-width: thin;
-  scrollbar-color: #404249 transparent;
-}
-.kv-snap-hist li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.08rem 0;
 }
 .kv-tbl-wrap {
   flex: 1 1 auto;
