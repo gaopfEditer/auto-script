@@ -115,7 +115,11 @@ function openRowStatus(r) {
           <small>已结算（单）</small>
         </div>
         <div>
-          <b :class="sig.stat.r >= 0 ? 'up' : 'dn'">{{ sig.fmtR(sig.stat.r) }}</b>
+          <b
+            :class="
+              Number(sig.stat.total_pnl_pct ?? sig.stat.r) >= 0 ? 'up' : 'dn'
+            "
+          >{{ sig.fmtPct(sig.stat.total_pnl_pct ?? sig.stat.r) }}</b>
           <small>累计收益</small>
         </div>
         <div>

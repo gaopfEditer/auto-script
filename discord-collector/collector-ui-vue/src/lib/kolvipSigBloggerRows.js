@@ -448,15 +448,66 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
 }
 
 /**
+ * 面板展示用单笔价格振幅 %（不用 R 倍数、不用杠杆收益）。
+ * @param {Record<string, unknown>|null|undefined} row
+ */
+export function rowDisplayYieldPct(row) {
+  if (!row || typeof row !== "object") return null;
+  const rec = reconcileBloggerRowYield(row);
+  const p = Number(rec.pnl_pct);
+  if (Number.isFinite(p)) return Math.round(p * 100) / 100;
+  const fromPx = priceMovePnlPct(rec);
+  if (fromPx != null) return fromPx;
+  return null;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @param {{ snapshotNote?: boolean }} [opts]
+ */
+export function formatBloggerYieldPct(row, opts = {}) {
+  const p = rowDisplayYieldPct(row);
+  if (p == null || !Number.isFinite(p)) return "–";
+  const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+  const showSnapshotNote = opts.snapshotNote !== false;
+  if (!showSnapshotNote) return base;
+  const openLike =
+    String(row?.status ?? "") === "open" ||
+    row?.pnl_kind === "snapshot" ||
+    row?.settlement_state === "unsettled";
+  if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
+    return `${base}（当时结算盈亏·未平）`;
+  }
+  return base;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} history
+ */
+export function computeCumulativeReturnPct(history) {
+  const rows = Array.isArray(history) ? history : [];
+  let sum = 0;
+  let n = 0;
+  for (const h of rows) {
+    const y = rowDisplayYieldPct(h);
+    if (y == null || !Number.isFinite(y)) continue;
+    sum += y;
+    n += 1;
+  }
+  if (!n) return null;
+  return Math.round(sum * 100) / 100;
+}
+
+/**
  * @param {Array<Record<string, unknown>>} history
  */
 export function computeLocalPayoffRatio(history) {
-  const rows = (Array.isArray(history) ? history : []).map(reconcileBloggerRowYield);
+  const rows = Array.isArray(history) ? history : [];
   const wins = [];
   const losses = [];
   for (const h of rows) {
-    const y = Number(h.r ?? h.pnl_pct);
-    if (!Number.isFinite(y)) continue;
+    const y = rowDisplayYieldPct(h);
+    if (y == null || !Number.isFinite(y)) continue;
     if (y > 0.01) wins.push(y);
     else if (y < -0.01) losses.push(y);
   }
@@ -476,9 +527,9 @@ export function computeMaxLoseStreak(history) {
   );
   let best = 0;
   let cur = 0;
-  for (const h of rows.map(reconcileBloggerRowYield)) {
-    const y = Number(h.r ?? h.pnl_pct);
-    if (Number.isFinite(y) && y < -0.01) {
+  for (const h of rows) {
+    const y = rowDisplayYieldPct(h);
+    if (y != null && Number.isFinite(y) && y < -0.01) {
       cur += 1;
       best = Math.max(best, cur);
     } else {
@@ -536,11 +587,18 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (out.stat && typeof out.stat === "object") {
     const stat = { ...out.stat };
-    const pl = String(stat.pl ?? "").trim();
-    const looksLikeU = /U$/i.test(pl);
-    if (!pl || pl === "–" || looksLikeU) {
+    if (history.length) {
       const ratio = computeLocalPayoffRatio(history);
       if (ratio != null) stat.pl = String(ratio);
+      const cum = computeCumulativeReturnPct(history);
+      if (cum != null) stat.total_pnl_pct = cum;
+    } else {
+      const pl = String(stat.pl ?? "").trim();
+      const looksLikeU = /U$/i.test(pl);
+      if (!pl || pl === "–" || looksLikeU) {
+        const ratio = computeLocalPayoffRatio(history);
+        if (ratio != null) stat.pl = String(ratio);
+      }
     }
     if (stat.max_lose == null || stat.max_lose === "") {
       const streak = computeMaxLoseStreak(history);

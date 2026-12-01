@@ -6,8 +6,12 @@ export {
   MERGE_TAG_ADD,
   MERGE_TAG_MIXED,
   applySnapshotPnlToOpenRows,
+  computeCumulativeReturnPct,
+  computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerYieldPct,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
+  rowDisplayYieldPct,
   sanitizeHistoryRowCloseFields,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";

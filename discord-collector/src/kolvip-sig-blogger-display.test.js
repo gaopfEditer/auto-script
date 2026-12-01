@@ -5,11 +5,114 @@ import {
   MERGE_TAG_ADD,
   MERGE_TAG_MIXED,
   applySnapshotPnlToOpenRows,
+  computeCumulativeReturnPct,
+  computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerYieldPct,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
+  rowDisplayYieldPct,
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
+
+test("rowDisplayYieldPct uses price-move % and ignores R multiples", () => {
+  const kolvip = rowDisplayYieldPct({
+    side: "long",
+    entry_px: 100,
+    exit_px: 110,
+    r: 2.5,
+    pnl_pct: 10,
+    status: "done",
+  });
+  assert.equal(kolvip, 10);
+  const copy = rowDisplayYieldPct({
+    side: "short",
+    entry_px: 50,
+    exit_px: 45,
+    r: 99,
+    status: "done",
+  });
+  assert.equal(copy, 10);
+  const telegram = rowDisplayYieldPct({
+    side: "long",
+    pnl_pct: -3.2,
+    r: 8,
+    status: "done",
+  });
+  assert.equal(telegram, -3.2);
+});
+
+test("computeLocalPayoffRatio from average win% / |average loss%|", () => {
+  const history = [
+    { pnl_pct: 10, r: 2, status: "done" },
+    { pnl_pct: 8, r: 1.5, status: "done" },
+    { pnl_pct: -5, r: -1, status: "done" },
+    { pnl_pct: -5, r: -1.2, status: "done" },
+  ];
+  const ratio = computeLocalPayoffRatio(history);
+  assert.equal(ratio, 1.8);
+});
+
+test("computeCumulativeReturnPct sums per-trade price-move %", () => {
+  const cum = computeCumulativeReturnPct([
+    { pnl_pct: 5.5, status: "done" },
+    { pnl_pct: -2, status: "done" },
+    { side: "long", entry_px: 10, exit_px: 11, status: "done", r: 40 },
+  ]);
+  assert.equal(cum, 13.5);
+});
+
+test("formatBloggerYieldPct never appends R unit", () => {
+  assert.equal(formatBloggerYieldPct({ pnl_pct: 7.85, r: 7.85, status: "done" }), "+7.85%");
+  assert.equal(formatBloggerYieldPct({ side: "long", entry_px: 1, status: "open" }), "–");
+  assert.ok(!formatBloggerYieldPct({ pnl_pct: -1, status: "done" }).includes("R"));
+});
+
+test("enrichBloggerDetailForDisplay overwrites kolvip R KPIs with % from history", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 3, wins: 2, losses: 1, win_rate: 66, pl: "2.1", r: 12.5 },
+    open: [],
+    history: [
+      { coin: "BTC", side: "long", status: "done", pnl_pct: 4, r: 3, entry_px: 1, exit_px: 1.04 },
+      { coin: "ETH", side: "long", status: "done", pnl_pct: 2.5, r: 2, entry_px: 1, exit_px: 1.025 },
+      { coin: "SOL", side: "short", status: "done", pnl_pct: -1.2, r: -0.8, entry_px: 1, exit_px: 1.012 },
+    ],
+  });
+  assert.equal(detail.stat.pl, "2.71");
+  assert.equal(detail.stat.total_pnl_pct, 5.3);
+});
+
+test("enrichBloggerDetailForDisplay copy_trading open row yields %", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 0, r: 0 },
+    history: [],
+    open: [
+      {
+        id: "c1",
+        coin: "DOGE",
+        side: "long",
+        status: "open",
+        entry_px: 0.1,
+        mark_price: 0.105,
+        r: 15,
+      },
+    ],
+  });
+  assert.equal(formatBloggerYieldPct(detail.open[0]), "+5%");
+});
+
+test("enrichBloggerDetailForDisplay telegram settled uses pnl_pct only", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 2, pl: "–", r: 100 },
+    open: [],
+    history: [
+      { coin: "XRP", status: "done", pnl_pct: 1.5, r: 50 },
+      { coin: "XRP", status: "done", pnl_pct: -0.5, r: -20 },
+    ],
+  });
+  assert.equal(detail.stat.total_pnl_pct, 1);
+  assert.equal(formatBloggerYieldPct(detail.history[0]), "+1.5%");
+});
 
 test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
   const row = reconcileBloggerRowYield({

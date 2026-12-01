@@ -11,7 +11,11 @@ import {
   formatKolvipSigCloseTime,
   formatKolvipSigOpenTime,
 } from "../lib/kolvipSigTimeFmt.js";
-import { enrichBloggerDetailForDisplay } from "../lib/kolvipSigBloggerRows.js";
+import {
+  enrichBloggerDetailForDisplay,
+  formatBloggerYieldPct,
+  rowDisplayYieldPct,
+} from "../lib/kolvipSigBloggerRows.js";
 import {
   applyRealtimeSettlementToOpenRows,
   bloggerRealtimeSettleStorageKey,
@@ -350,74 +354,41 @@ export function useKolvipSig() {
     }
   }
 
-  /** 榜单行收益：Telegram 为累计 %，巨鲸/带单为 R */
+  /** 榜单行累计收益：优先已是 % 的字段，否则按 R 字段数值格式化为 %（不再追加 R 单位） */
   function fmtRankYield(row) {
-    if (row?.sigSource === "telegram" || row?.sourceTag === "Telegram") {
-      const pl = String(row?.pl ?? "").trim();
-      if (pl && pl !== "–") return pl.startsWith("+") || pl.startsWith("-") ? pl : pl;
-      const r = Number(row?.r);
-      if (Number.isFinite(r)) return `${r > 0 ? "+" : ""}${Math.round(r * 10) / 10}%`;
-      return "–";
-    }
-    return fmtR(row?.r);
-  }
-
-  function fmtR(r) {
-    const n = Number(r);
-    if (!Number.isFinite(n)) return "–";
-    return `${n > 0 ? "+" : ""}${Math.round(n * 100) / 100}R`;
-  }
-
-  /** 巨鲸用 R；币安带单无 R 时回落盈亏% */
-  function fmtRowYield(row) {
-    const p = Number(row?.pnl_pct);
+    const pl = String(row?.pl ?? "").trim();
+    if (pl && pl !== "–" && /%/.test(pl)) return pl;
+    const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
+    if (explicit != null && Number.isFinite(Number(explicit))) return fmtPct(explicit);
     const r = Number(row?.r);
-    const openLike =
-      String(row?.status ?? "") === "open" ||
-      row?.pnl_kind === "snapshot" ||
-      row?.settlement_state === "unsettled";
-    if (
-      Number.isFinite(p) &&
-      Math.abs(p) > 0.0001 &&
-      openLike &&
-      (!Number.isFinite(r) || Math.abs(r) < 0.0001)
-    ) {
-      return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
-    }
-    if (Number.isFinite(r) && !(Math.abs(r) < 0.0001 && Number.isFinite(p) && Math.abs(p) > 0.02)) {
-      return fmtR(r);
-    }
-    if (Number.isFinite(p)) {
-      const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
-      if (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled") {
-        return `${base}（当时结算盈亏·未平）`;
-      }
-      return base;
-    }
+    if (Number.isFinite(r)) return fmtPct(r);
     return "–";
   }
 
-  /** @param {number|string|null|undefined} r */
+  function fmtPct(p) {
+    const n = Number(p);
+    if (!Number.isFinite(n)) return "–";
+    return `${n > 0 ? "+" : ""}${Math.round(n * 100) / 100}%`;
+  }
+
+  /** @deprecated 榜单等仍可能含 R 源字段；博主明细请用 fmtPct / fmtRowYield */
+  function fmtR(r) {
+    return fmtPct(r);
+  }
+
+  /** 价格振幅 %（统一口径，不用 R） */
+  function fmtRowYield(row) {
+    return formatBloggerYieldPct(row);
+  }
+
   function rowYieldUp(row) {
-    const p = Number(row?.pnl_pct);
-    const r = Number(row?.r);
-    if (Number.isFinite(p) && Math.abs(p) > 0.0001 && (!Number.isFinite(r) || Math.abs(r) < 0.0001)) {
-      return p > 0.01;
-    }
-    if (Number.isFinite(r)) return r > 0;
-    if (Number.isFinite(p)) return p > 0.01;
-    return false;
+    const y = rowDisplayYieldPct(row);
+    return y != null && Number.isFinite(y) && y > 0.01;
   }
 
   function rowYieldDn(row) {
-    const p = Number(row?.pnl_pct);
-    const r = Number(row?.r);
-    if (Number.isFinite(p) && Math.abs(p) > 0.0001 && (!Number.isFinite(r) || Math.abs(r) < 0.0001)) {
-      return p < -0.01;
-    }
-    if (Number.isFinite(r)) return r < 0;
-    if (Number.isFinite(p)) return p < -0.01;
-    return false;
+    const y = rowDisplayYieldPct(row);
+    return y != null && Number.isFinite(y) && y < -0.01;
   }
 
   function sideLabel(s) {
@@ -551,6 +522,7 @@ export function useKolvipSig() {
     toggleSource,
     fmtRankYield,
     fmtR,
+    fmtPct,
     fmtRowYield,
     rowYieldUp,
     rowYieldDn,
