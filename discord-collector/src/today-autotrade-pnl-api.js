@@ -13,7 +13,15 @@ import {
   postTodayPnlToOperatePublish,
 } from "./today-autotrade-pnl-publish.js";
 import { executionFromParsed, normalizeExecution } from "./discord-signal-execution.js";
-import { computeTodayPnlOpenMark } from "./today-autotrade-pnl-mark.js";
+import {
+  computeTodayPnlCopyOpenMark,
+  computeTodayPnlOpenMark,
+} from "./today-autotrade-pnl-mark.js";
+import {
+  findTodayPnlCopyTradeByCardId,
+  isCopySyntheticCardId,
+  parseTodayPnlMarkCardId,
+} from "./today-autotrade-pnl-copy.js";
 import {
   dedupeTodayPnlTrades,
   resolveCardAlignedDisplayOutcome,
@@ -438,22 +446,41 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
   app.post("/api/local/today-autotrade-pnl/mark-open", requireLocalRequest, async (req, res) => {
     try {
       const body = req.body && typeof req.body === "object" ? req.body : {};
-      const cardId = Number(body.cardId ?? req.query?.cardId);
-      if (!Number.isFinite(cardId) || cardId <= 0) {
+      const cardId = parseTodayPnlMarkCardId(body.cardId ?? req.query?.cardId);
+      if (cardId == null) {
         res.status(400).json({ ok: false, error: "cardId 无效" });
         return;
       }
-      if (!store?.getSignalCardById) {
-        res.status(503).json({ ok: false, error: "store_unavailable" });
-        return;
+
+      /** @type {Awaited<ReturnType<typeof computeTodayPnlOpenMark>>} */
+      let result;
+      if (isCopySyntheticCardId(cardId)) {
+        const queryDay = String(body.day ?? req.query?.day ?? "").trim();
+        const range = queryDay
+          ? resolveTodayAutotradePnlDayRange(queryDay)
+          : { fromMs: 0, toMs: Number.MAX_SAFE_INTEGER };
+        const trade = findTodayPnlCopyTradeByCardId(cardId, {
+          fromMs: range.fromMs,
+          toMs: range.toMs,
+        });
+        if (!trade) {
+          res.status(404).json({ ok: false, error: "copy_trade_not_found", cardId });
+          return;
+        }
+        result = await computeTodayPnlCopyOpenMark(trade);
+      } else {
+        if (!store?.getSignalCardById) {
+          res.status(503).json({ ok: false, error: "store_unavailable" });
+          return;
+        }
+        const row = await store.getSignalCardById(cardId);
+        if (!row) {
+          res.status(404).json({ ok: false, error: "card_not_found" });
+          return;
+        }
+        const card = archiveCardToClient(row);
+        result = await computeTodayPnlOpenMark(card);
       }
-      const row = await store.getSignalCardById(cardId);
-      if (!row) {
-        res.status(404).json({ ok: false, error: "card_not_found" });
-        return;
-      }
-      const card = archiveCardToClient(row);
-      const result = await computeTodayPnlOpenMark(card);
       if (result.skip) {
         res.json({ ok: false, cardId, skipped: true, reason: result.reason ?? "closed" });
         return;

@@ -6,7 +6,13 @@ import {
   isProgressTerminal,
   parseProgressJson,
 } from "./card-level-progress.js";
-import { alignPnlWithOutcome, calcLeveragePnl, fetchFuturesPrice } from "./card-price-fetch.js";
+import { isShortDirection } from "./card-direction.js";
+import {
+  alignPnlWithOutcome,
+  calcLeveragePnl,
+  fetchFuturesPrice,
+  parseEntryPrice,
+} from "./card-price-fetch.js";
 import {
   resolveMarkEntryPriceForDisplay,
   resolveTodayPnlMarkContext,
@@ -90,6 +96,56 @@ export async function computeTodayPnlOpenMark(card) {
       entryPrice: entry,
       leverage: lev,
       mode: "planned_entry_mark",
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      error: "price_fetch_failed",
+      markError: markOpenUserMessage("price_fetch_failed"),
+      detail: String(/** @type {Error} */ (e).message ?? e),
+    };
+  }
+}
+
+/**
+ * 实时带单合成行：按 entry × 现价 × 杠杆浮盈（不写库）。
+ * @param {Record<string, unknown>} trade today-pnl 行（historyRowToTodayPnlCopyTrade）
+ */
+export async function computeTodayPnlCopyOpenMark(trade) {
+  if (trade.closed) {
+    return { ok: false, skip: true, reason: "closed" };
+  }
+  const sym = String(trade.symbol ?? "").trim();
+  if (!sym) {
+    return { ok: false, error: "no_symbol", markError: markOpenUserMessage("no_symbol") };
+  }
+
+  const entry = parseEntryPrice(trade.entryPrice);
+  if (entry == null || !Number.isFinite(entry) || entry <= 0) {
+    return { ok: false, error: "no_entry", markError: markOpenUserMessage("no_entry") };
+  }
+
+  const levRaw = Number(trade.leverage);
+  const lev = Number.isFinite(levRaw) && levRaw > 0 ? levRaw : resolveTodayPnlMarkContext(trade).leverage;
+  const isShort = isShortDirection(String(trade.direction ?? ""));
+
+  try {
+    const tick = await fetchFuturesPrice(sym);
+    const px = Number(tick?.price);
+    if (!Number.isFinite(px) || px <= 0) {
+      return { ok: false, error: "price_invalid", markError: markOpenUserMessage("price_invalid") };
+    }
+    const pnl = calcLeveragePnl(entry, px, isShort, lev);
+    const raw = pnl ? Math.round(pnl.pnlPctOnMargin * 100) / 100 : 0;
+    const outcome = raw >= 0 ? "take_profit" : "stop_loss";
+    const rounded = alignPnlWithOutcome(outcome, raw);
+    return {
+      ok: true,
+      pnlPct: rounded,
+      markPrice: px,
+      entryPrice: entry,
+      leverage: lev,
+      mode: "copy_trading_mark",
     };
   } catch (e) {
     return {

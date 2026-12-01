@@ -24,12 +24,19 @@ export async function fetchTodayAutotradePnl(dayYmd) {
  *   platforms?: string[],
  * }} payload
  */
-/** @param {number} cardId */
-export async function markTodayPnlOpenCard(cardId) {
+/**
+ * @param {number} cardId
+ * @param {string} [dayYmd] `YYYY-MM-DD` Asia/Shanghai，实时带单合成 id 定位用
+ */
+export async function markTodayPnlOpenCard(cardId, dayYmd) {
+  const d = String(dayYmd ?? "").trim();
   const res = await fetch("/api/local/today-autotrade-pnl/mark-open", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cardId }),
+    body: JSON.stringify({
+      cardId,
+      ...(d ? { day: d } : {}),
+    }),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok && j?.ok !== false && !j?.skipped) {

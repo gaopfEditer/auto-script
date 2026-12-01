@@ -59,6 +59,43 @@ export function syntheticCopyCardId(id) {
   return n > 0 ? -Math.min(n, 2_000_000_000) : -1;
 }
 
+/** @param {unknown} raw */
+export function parseTodayPnlMarkCardId(raw) {
+  if (raw == null || raw === "") return null;
+  const cardId = Number(raw);
+  if (!Number.isFinite(cardId) || cardId === 0) return null;
+  return cardId;
+}
+
+/** @param {number} cardId */
+export function isCopySyntheticCardId(cardId) {
+  return Number.isFinite(cardId) && cardId < 0;
+}
+
+/**
+ * 在 operate 池内按合成 cardId 找回今日盈亏行（只读）。
+ * @param {number} cardId
+ * @param {{ fromMs?: number, toMs?: number, loadCards?: () => unknown[] }} [opts]
+ */
+export function findTodayPnlCopyTradeByCardId(cardId, opts = {}) {
+  if (!isCopySyntheticCardId(cardId)) return null;
+  const loader = opts.loadCards ?? loadOperateCopyCardsFromLocalDb;
+  const pool = loader();
+  const fromMs = Number(opts.fromMs ?? 0);
+  const toMs = Number(opts.toMs ?? Number.MAX_SAFE_INTEGER);
+
+  const tryFind = (/** @type {unknown[]} */ cards) => {
+    const trades = buildTodayPnlTradesFromCopyDayCards(cards);
+    return trades.find((t) => Number(t.cardId) === cardId) ?? null;
+  };
+
+  const inDay = filterCopyCardsByShanghaiDay(pool, fromMs, toMs);
+  const hit = tryFind(inDay);
+  if (hit) return hit;
+  if (inDay.length < pool.length) return tryFind(pool);
+  return null;
+}
+
 /**
  * @param {Record<string, unknown>} row
  * @param {Record<string, unknown>} [card]

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { isProgressTerminal } from "./card-level-progress.js";
 import { calcLeveragePnl } from "./card-price-fetch.js";
 import {
+  computeTodayPnlCopyOpenMark,
   computeTodayPnlOpenMark,
   markOpenUserMessage,
   resolveMarkEntryPrice,
@@ -64,5 +65,30 @@ describe("markOpenUserMessage", () => {
   it("maps known codes", () => {
     assert.equal(markOpenUserMessage("no_entry"), "无入场价");
     assert.equal(markOpenUserMessage("price_fetch_failed"), "现价获取失败");
+  });
+});
+
+describe("computeTodayPnlCopyOpenMark", () => {
+  it("settled copy row skips mark-open", async () => {
+    const r = await computeTodayPnlCopyOpenMark({
+      closed: true,
+      symbol: "BTCUSDT",
+      direction: "做多",
+      entryPrice: "90000",
+      pnlPct: 4.2,
+    });
+    assert.equal(r.skip, true);
+    assert.equal(r.reason, "closed");
+  });
+
+  it("open copy row without entry returns no_entry", async () => {
+    const r = await computeTodayPnlCopyOpenMark({
+      closed: false,
+      symbol: "ETHUSDT",
+      direction: "做空",
+      entryPrice: null,
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.error, "no_entry");
   });
 });

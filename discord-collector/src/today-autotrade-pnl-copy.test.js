@@ -5,9 +5,13 @@ import { resolveTodayPnlSourceBucket } from "./today-autotrade-pnl-sources.js";
 import {
   buildTodayPnlTradesFromCopyDayCards,
   filterCopyCardsByShanghaiDay,
+  findTodayPnlCopyTradeByCardId,
   historyRowToTodayPnlCopyTrade,
+  isCopySyntheticCardId,
   omitCopyTradesAlreadyInMysql,
   loadTodayPnlCopyTrades,
+  parseTodayPnlMarkCardId,
+  syntheticCopyCardId,
 } from "./today-autotrade-pnl-copy.js";
 import { MERGE_TAG_ADD } from "./kolvip-sig-blogger-display.js";
 
@@ -112,4 +116,46 @@ describe("today-pnl copy trading join", () => {
     assert.equal(injected.trades.length, 1);
     assert.equal(injected.source, "operate_cards.db+binance-copy-sig-sync");
   });
+
+  it("parseTodayPnlMarkCardId accepts negative and string copy ids", () => {
+    assert.equal(parseTodayPnlMarkCardId(-90210), -90210);
+    assert.equal(parseTodayPnlMarkCardId("-90210"), -90210);
+    assert.equal(parseTodayPnlMarkCardId(42), 42);
+    assert.equal(parseTodayPnlMarkCardId("42"), 42);
+    assert.equal(parseTodayPnlMarkCardId(0), null);
+    assert.equal(parseTodayPnlMarkCardId("nope"), null);
+    assert.ok(isCopySyntheticCardId(-1));
+    assert.ok(!isCopySyntheticCardId(99));
+  });
+
+  it("findTodayPnlCopyTradeByCardId resolves synthetic id in day range", () => {
+    const openCard = {
+      tweet_id: "open-eth-1",
+      author: "Lead9",
+      list_id: "binance:copy:9",
+      created_at: "2026-12-01T14:00:00+08:00",
+      source_mode: "binance_copy_trading",
+      signal: {
+        direction: "long",
+        copy_settlement: {
+          status: "open",
+          side: "long",
+          open_time: "2026-12-01T14:00:00+08:00",
+          entry_px: 3200,
+        },
+      },
+    };
+    const sid = syntheticCopyCardId("open-eth-1");
+    assert.ok(sid < 0);
+    const found = findTodayPnlCopyTradeByCardId(sid, {
+      fromMs: DAY_START,
+      toMs: DAY_END,
+      loadCards: () => [openCard],
+    });
+    assert.ok(found);
+    assert.equal(found.cardId, sid);
+    assert.equal(found.closed, false);
+    assert.equal(found.entryPrice, "3200");
+  });
+
 });
