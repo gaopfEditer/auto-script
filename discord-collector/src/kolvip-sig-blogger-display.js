@@ -9,4 +9,5 @@ export {
   enrichBloggerDetailForDisplay,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
+  sanitizeHistoryRowCloseFields,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";

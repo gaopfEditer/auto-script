@@ -8,6 +8,7 @@ import {
   enrichBloggerDetailForDisplay,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
+  sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
 
 test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
@@ -73,6 +74,45 @@ test("applySnapshotPnlToOpenRows matches snapshot by id", () => {
     [{ id: "x1", pnl_pct: 2.4 }],
   );
   assert.equal(open[0].pnl_pct, 2.4);
+});
+
+test("sanitizeHistoryRowCloseFields signal row drops copied close", () => {
+  const row = sanitizeHistoryRowCloseFields({
+    status: "signal",
+    open_time: "2026-11-23T22:05:00+08:00",
+    close_time: "2026-11-23T22:05:00+08:00",
+    entry_px: 160.848,
+    exit_px: 160.848,
+    r: 19.21,
+  });
+  assert.equal(row.close_time, null);
+  assert.equal(row.exit_px, null);
+  assert.equal(formatKolvipSigCloseTime(row).display, "–");
+});
+
+test("sanitizeHistoryRowCloseFields settled keeps close when prices differ", () => {
+  const row = sanitizeHistoryRowCloseFields({
+    status: "done",
+    open_time: "2026-11-28T15:02:03+08:00",
+    close_time: "2026-11-28T15:02:47+08:00",
+    entry_px: 0.027796,
+    exit_px: 0.028883,
+    r: 3.91,
+  });
+  assert.ok(row.close_time);
+  assert.equal(row.exit_px, 0.028883);
+});
+
+test("sanitizeHistoryRowCloseFields drops fake close when time and price match entry", () => {
+  const row = sanitizeHistoryRowCloseFields({
+    status: "done",
+    open_time: "2026-11-24T20:07:00+08:00",
+    close_time: "2026-11-24T20:07:00+08:00",
+    entry_px: 843.226,
+    exit_px: 843.226,
+  });
+  assert.equal(row.close_time, null);
+  assert.equal(row.exit_px, null);
 });
 
 test("enrichBloggerDetailForDisplay merges snapshot rows", () => {

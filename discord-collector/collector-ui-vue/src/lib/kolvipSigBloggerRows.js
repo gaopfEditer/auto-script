@@ -1,5 +1,73 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
 
+/** @param {unknown} raw */
+function blankTime(raw) {
+  return raw == null || String(raw).trim() === "";
+}
+
+/**
+ * 展示前去掉误写入的开仓副本（未平仓 signal、缺 close、开平价相同等），不写库。
+ * @param {Record<string, unknown>} row
+ */
+export function sanitizeHistoryRowCloseFields(row) {
+  if (!row || typeof row !== "object") return row;
+  const next = { ...row };
+  const status = String(next.status ?? "").trim();
+  const isOpen =
+    status === "open" ||
+    next.settlement_state === "unsettled" ||
+    next.pnl_kind === "snapshot";
+  const isSignal = status === "signal";
+  const isSettled =
+    status === "done" || next.settled === true || next.settlement_state === "settled";
+
+  const openMs = rowOpenTimeMs(next);
+  const closeRaw = next.close_time;
+  let closeMs = NaN;
+  if (!blankTime(closeRaw)) {
+    closeMs = parseKolvipSigTimeMs(closeRaw, { refMs: openMs });
+  }
+
+  const entry = Number(next.entry_px ?? next.entry_price);
+  const exit = Number(next.exit_px ?? next.exit_price);
+  const hasEntry = Number.isFinite(entry) && entry > 0;
+  const hasExit = Number.isFinite(exit) && exit > 0;
+  const exitLooksCopied = hasEntry && hasExit && entry === exit;
+  const closeLooksCopied =
+    Number.isFinite(openMs) && Number.isFinite(closeMs) && openMs === closeMs;
+  const closeMissing = blankTime(closeRaw) || !Number.isFinite(closeMs);
+  const closeEqualsOpenString =
+    !blankTime(closeRaw) &&
+    !blankTime(next.open_time) &&
+    String(closeRaw).trim() === String(next.open_time).trim();
+
+  if (isSignal || isOpen) {
+    if (closeMissing || closeLooksCopied || closeEqualsOpenString) {
+      next.close_time = null;
+    }
+    if (!hasExit || exitLooksCopied) {
+      next.exit_px = null;
+    }
+    return next;
+  }
+
+  if (isSettled) {
+    if (closeMissing) {
+      next.close_time = null;
+    } else if (closeLooksCopied && exitLooksCopied) {
+      next.close_time = null;
+      next.exit_px = null;
+    }
+    if (!hasExit) {
+      next.exit_px = null;
+    } else if (exitLooksCopied && (closeMissing || closeLooksCopied)) {
+      next.exit_px = null;
+    }
+  }
+
+  return next;
+}
+
 const MS_HOUR = 3_600_000;
 
 export const MERGE_OPEN_WINDOW_MS = MS_HOUR;
@@ -287,7 +355,9 @@ export function enrichBloggerDetailForDisplay(detail) {
       : [];
 
   let open = applySnapshotPnlToOpenRows(openRaw, snapRows);
-  let history = historyRaw.map((r) => reconcileBloggerRowYield({ ...r }));
+  let history = historyRaw.map((r) =>
+    sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
+  );
 
   open = mergeBloggerRowsBySymbolOpenWindow(open);
   history = mergeBloggerRowsBySymbolOpenWindow(history);
