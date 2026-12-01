@@ -21,6 +21,7 @@ import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-stor
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
 import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
 import { enrichBloggerDetailForDisplay } from "./kolvip-sig-blogger-display.js";
+import { fetchKolvipRealtimePrices } from "./kolvip-sig-realtime-prices.js";
 import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
 import { createLogger } from "./logger.js";
 
@@ -379,6 +380,24 @@ export function registerKolvipSigRoutes(app, cardStore) {
         return;
       }
       res.json({ ok: true, id, local: true, ...data });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
+    }
+  });
+
+  app.post("/api/kolvip/sig/realtime-prices", async (req, res) => {
+    try {
+      const symbols = Array.isArray(req.body?.symbols) ? req.body.symbols : [];
+      if (!symbols.length) {
+        res.status(400).json({ ok: false, error: "缺少 symbols" });
+        return;
+      }
+      const capped = symbols
+        .map((s) => String(s ?? "").trim())
+        .filter(Boolean)
+        .slice(0, 64);
+      const { prices, errors } = await fetchKolvipRealtimePrices(capped);
+      res.json({ ok: true, prices, errors });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
