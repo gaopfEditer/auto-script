@@ -4,6 +4,7 @@ import {
   COPY_SNAPSHOT_PNL_LABEL,
   applyCopySnapshotOverlay,
   copyOpenUnrealizedPnlPct,
+  resolveCopyOpenMarkInputs,
 } from "./binance-copy-open-snapshot.js";
 import { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
 import {
@@ -22,6 +23,27 @@ import {
 test("copy open snapshot pnl matches operate price move percent", () => {
   assert.equal(copyOpenUnrealizedPnlPct(100, 102, false), 2);
   assert.equal(copyOpenUnrealizedPnlPct(100, 98, true), 2);
+});
+
+test("ZEC short unrealized pnl negative when mark above entry (rt.side)", () => {
+  const card = {
+    tweet_id: "zec-short",
+    author: "阿哲实记",
+    signal: {
+      entry: 744.82,
+      coins: ["ZEC"],
+      round_trip: { side: "short" },
+      copy_settlement: { status: "open", symbol: "ZECUSDT", entry_px: 744.82 },
+    },
+  };
+  const inputs = resolveCopyOpenMarkInputs(card);
+  assert.ok(inputs);
+  assert.equal(inputs.isShort, true);
+  const pnl = copyOpenUnrealizedPnlPct(inputs.entry, 840, inputs.isShort);
+  assert.ok(pnl != null && pnl < 0);
+  assert.ok(Math.abs(pnl - -12.78) < 0.15, `expected ~-12.8%, got ${pnl}`);
+  const snap = copyOpenUnrealizedPnlPct(744.82, 840, true);
+  assert.equal(pnl, snap);
 });
 
 test("nightly stats include unsettled copy row with snapshot pnl", () => {

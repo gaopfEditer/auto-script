@@ -1,6 +1,7 @@
 /**
  * 币安带单未平仓：按快照时刻市价估算浮动盈亏（价幅 %，与 operate round_trips 已平仓口径一致）。
  */
+import { isShortDirection } from "./card-direction.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
 
 export const COPY_SNAPSHOT_TZ = "Asia/Shanghai";
@@ -38,14 +39,16 @@ export function resolveCopyOpenMarkInputs(card) {
   if (!Number.isFinite(entry) || entry <= 0) {
     entry = Number(entries[0]);
   }
+  const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
   const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
   if (!Number.isFinite(entry) || entry <= 0) {
     entry = Number(legs.open_entry_px ?? legs.entry_px ?? st.entry_px);
   }
   if (!Number.isFinite(entry) || entry <= 0) return null;
 
-  const sideRaw = String(st.side || sig.direction || "").toLowerCase();
-  const isShort = sideRaw === "short" || /空/.test(sideRaw);
+  /** 与 cardToHistoryRow / 博主明细「方向」列一致 */
+  const sideForDisplay = st.side || rt.side || legs.side || sig.direction || "";
+  const isShort = isShortDirection(sideForDisplay);
   return { symbol: sym, entry, isShort };
 }
 

@@ -201,6 +201,32 @@ function combineNumericField(a, b, key) {
 
 /**
  * @param {Array<Record<string, unknown>>} cluster
+ * @returns {Set<"long"|"short">}
+ */
+function clusterKnownSides(cluster) {
+  const sides = new Set();
+  for (const r of cluster) {
+    const k = rowSideKind(r.side);
+    if (k !== "unknown") sides.add(k);
+  }
+  return sides;
+}
+
+/**
+ * 同窗口内若并入新腿会多空混杂，则不得合并（各腿独立展示）。
+ * @param {Array<Record<string, unknown>>} cluster
+ * @param {Record<string, unknown>} row
+ */
+function clusterWouldMixLongShort(cluster, row) {
+  const incoming = rowSideKind(row.side);
+  if (incoming === "unknown" || !cluster.length) return false;
+  const existing = clusterKnownSides(cluster);
+  if (!existing.size) return false;
+  return !existing.has(incoming);
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} cluster
  * @returns {Record<string, unknown>}
  */
 function buildMergedClusterRow(cluster) {
@@ -275,6 +301,9 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     };
     for (const row of sorted) {
       const ms = rowOpenTimeMs(row);
+      if (clusterWouldMixLongShort(cluster, row)) {
+        flush();
+      }
       if (!cluster.length) {
         cluster = [row];
         clusterStart = ms;

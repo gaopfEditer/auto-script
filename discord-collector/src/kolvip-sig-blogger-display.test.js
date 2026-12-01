@@ -51,21 +51,58 @@ test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
   assert.equal(Number(cluster.pnl_pct), 0.5);
 });
 
-test("merge mixed long short within 1h is 混合多空 not 短期加仓", () => {
+test("merge mixed long short within 1h keeps separate legs (no 混合多空)", () => {
   const base = Date.parse("2026-11-30T20:00:00+08:00");
   const merged = mergeBloggerRowsBySymbolOpenWindow([
-    { id: "1", coin: "ETH", side: "long", open_time: new Date(base).toISOString(), pnl_pct: 1 },
+    {
+      id: "1",
+      coin: "SOXL",
+      side: "long",
+      open_time: new Date(base).toISOString(),
+      close_time: "2026-11-30T20:05:00+08:00",
+      pnl_pct: 1,
+    },
     {
       id: "2",
-      coin: "ETH",
+      coin: "SOXL",
       side: "short",
       open_time: new Date(base + 30 * 60_000).toISOString(),
+      close_time: "2026-11-30T20:40:00+08:00",
       pnl_pct: -0.5,
     },
   ]);
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].merge_tag, MERGE_TAG_MIXED);
-  assert.notEqual(merged[0].merge_tag, MERGE_TAG_ADD);
+  assert.equal(merged.length, 2);
+  const longLeg = merged.find((r) => r.id === "1");
+  const shortLeg = merged.find((r) => r.id === "2");
+  assert.ok(longLeg);
+  assert.ok(shortLeg);
+  assert.equal(longLeg.merge_tag, undefined);
+  assert.equal(shortLeg.merge_tag, undefined);
+  assert.equal(Number(longLeg.pnl_pct), 1);
+  assert.equal(Number(shortLeg.pnl_pct), -0.5);
+});
+
+test("merge long short long within 1h yields three rows", () => {
+  const base = Date.parse("2026-11-30T20:00:00+08:00");
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    { id: "a", coin: "ETH", side: "long", open_time: new Date(base).toISOString(), pnl_pct: 1 },
+    {
+      id: "b",
+      coin: "ETH",
+      side: "short",
+      open_time: new Date(base + 20 * 60_000).toISOString(),
+      pnl_pct: -0.3,
+    },
+    {
+      id: "c",
+      coin: "ETH",
+      side: "long",
+      open_time: new Date(base + 40 * 60_000).toISOString(),
+      pnl_pct: 0.8,
+    },
+  ]);
+  assert.equal(merged.length, 3);
+  assert.ok(!merged.some((r) => r.merge_tag === MERGE_TAG_MIXED));
 });
 
 test("applySnapshotPnlToOpenRows matches snapshot by id", () => {
