@@ -27,32 +27,11 @@ const displayChannelLabel = computed(() => {
 const coverageLine = computed(() => sig.fmtCoverageLine());
 const dedupeNote = computed(() => String(sig.blogger?.dedupe_note || sig.stat?.dedupe_note || ""));
 const winsLossesNote = computed(() => String(sig.stat?.wins_losses_note || ""));
-const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
 /** 未平仓位：与快照 PnL 对齐后的 open 列表（单一数据源，避免与快照 rows 重复） */
 const combinedOpenRows = computed(() =>
   Array.isArray(sig.openList) ? sig.openList : [],
 );
-const openFloatingSummary = computed(() => {
-  const rows = combinedOpenRows.value;
-  let total = null;
-  let sum = 0;
-  let hasAny = false;
-  for (const r of rows) {
-    const p = Number(r.pnl_pct);
-    if (Number.isFinite(p)) {
-      sum += p;
-      hasAny = true;
-    }
-  }
-  if (hasAny) total = Math.round(sum * 100) / 100;
-  const snap = latestSnap.value;
-  if (snap?.total_unrealized_pnl_pct != null && Number.isFinite(Number(snap.total_unrealized_pnl_pct))) {
-    total = Number(snap.total_unrealized_pnl_pct);
-  }
-  const snapshotAt = snap?.snapshot_at ?? null;
-  const count = rows.length || Number(snap?.open_count) || 0;
-  return { total, snapshotAt, count };
-});
+const openFloatingSummary = computed(() => sig.openFloatingSummary);
 const historyCountDisplay = computed(() => {
   const official = Number(sig.stat?.count);
   const local = sig.history.length;
@@ -92,8 +71,26 @@ function openRowStatus(r) {
 <template>
   <aside class="kolvip-sig-detail-panel" aria-label="博主胜率明细">
     <header class="kolvip-sig-detail-head">
-      <span class="kolvip-sig-detail-title">博主明细</span>
-      <span v-if="displayChannelLabel" class="kolvip-sig-detail-ch" :title="displayChannelLabel"># {{ displayChannelLabel }}</span>
+      <div class="kolvip-sig-detail-head-left">
+        <span class="kolvip-sig-detail-title">博主明细</span>
+        <span v-if="displayChannelLabel" class="kolvip-sig-detail-ch" :title="displayChannelLabel"># {{ displayChannelLabel }}</span>
+      </div>
+      <div v-if="sig.selectedName" class="kolvip-sig-realtime-settle">
+        <button
+          type="button"
+          class="kv-btn-realtime"
+          :disabled="!sig.canRealtimeSettle || sig.realtimeSettling"
+          :title="sig.canRealtimeSettle ? '按当前市价锁定未平收益（仅本页展示）' : '无未平仓位'"
+          @click="sig.onRealtimeSettle()"
+        >
+          {{ sig.realtimeSettling ? "结算中…" : "实时结算" }}
+        </button>
+        <span
+          class="kv-realtime-at"
+          :title="sig.realtimeSettledAt || ''"
+        >上次：{{ sig.fmtRealtimeSettledAt() }}</span>
+        <span v-if="sig.realtimeSettleError" class="kv-realtime-err">{{ sig.realtimeSettleError }}</span>
+      </div>
     </header>
 
     <template v-if="!sig.selectedName">
@@ -172,7 +169,7 @@ function openRowStatus(r) {
                     <th>开单时间</th>
                     <th>开仓价</th>
                     <th>平仓时间</th>
-                    <th>平仓价</th>
+                    <th>{{ sig.openExitColumnLabel }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -192,12 +189,14 @@ function openRowStatus(r) {
                       class="n"
                       :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
                     >
-                      {{ sig.fmtRowYield(s) }}
+                      {{ sig.isRealtimeLockedRow(s) ? sig.fmtRowYieldRealtime(s) : sig.fmtRowYield(s) }}
                     </td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                     <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
                     <td class="kv-muted">–</td>
-                    <td class="kv-muted">–</td>
+                    <td class="n">
+                      {{ sig.isRealtimeLockedRow(s) ? sig.fmtOpenRowExitPrice(s) : "–" }}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -271,9 +270,50 @@ function openRowStatus(r) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.35);
   display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.kolvip-sig-detail-head-left {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
   align-items: baseline;
-  flex-shrink: 0;
+  min-width: 0;
+}
+.kolvip-sig-realtime-settle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.kv-btn-realtime {
+  font-size: 0.68rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+  background: rgba(88, 101, 242, 0.25);
+  color: #e3e5fc;
+  border: 1px solid rgba(88, 101, 242, 0.45);
+}
+.kv-btn-realtime:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.kv-realtime-at {
+  font-size: 0.62rem;
+  color: #949ba4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kv-realtime-err {
+  font-size: 0.62rem;
+  color: #f23f43;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kolvip-sig-detail-title {
   font-weight: 700;

@@ -3,6 +3,7 @@ import {
   fetchKolvipSigBlogger,
   fetchKolvipSigMeta,
   fetchKolvipSigRank,
+  fetchKolvipSigRealtimePrices,
   sigSourcesParam,
   syncKolvipSigLocal,
 } from "../lib/kolvipSigApi.js";
@@ -11,6 +12,21 @@ import {
   formatKolvipSigOpenTime,
 } from "../lib/kolvipSigTimeFmt.js";
 import { enrichBloggerDetailForDisplay } from "../lib/kolvipSigBloggerRows.js";
+import {
+  applyRealtimeSettlementToOpenRows,
+  bloggerRealtimeSettleStorageKey,
+  buildRealtimeSettlementState,
+  collectOpenRowSymbols,
+  computeOpenFloatingSummary,
+  formatRealtimeSettledAtDisplay,
+  isOpenUnsettledRow,
+  isRealtimeLockedRow,
+  loadRealtimeSettlementState,
+  openTableExitColumnLabel,
+  pruneRealtimeSettlementState,
+  rowRealtimeSettlementPrice,
+  saveRealtimeSettlementState,
+} from "../lib/kolvipSigRealtimeSettle.js";
 
 const LS_SOURCES = "kolvip.sig.sources.v1";
 
@@ -69,6 +85,9 @@ export function useKolvipSig() {
   const selectedName = ref("");
   const selectedSigSource = ref("");
   const sourceFlags = ref(loadSourceFlags());
+  const realtimeSettling = ref(false);
+  const realtimeSettleError = ref("");
+  const realtimeSettledAt = ref(/** @type {string|null} */ (null));
 
   const rangeLabels = {
     7: "近 7 天",
@@ -112,6 +131,115 @@ export function useKolvipSig() {
       : null,
   );
 
+  const realtimeSettleStorageKey = computed(() =>
+    bloggerRealtimeSettleStorageKey({
+      name: selectedName.value,
+      sigSource: selectedSigSource.value,
+      range: range.value,
+    }),
+  );
+
+  const openFloatingSummary = computed(() => {
+    const rows = openList.value;
+    const snap = pnlSnapshots.value?.latest;
+    return computeOpenFloatingSummary(rows, {
+      snapshotTotal: snap?.total_unrealized_pnl_pct,
+      snapshotAt: snap?.snapshot_at,
+      openCount: snap?.open_count,
+    });
+  });
+
+  const openExitColumnLabel = computed(() => openTableExitColumnLabel(openList.value));
+
+  const canRealtimeSettle = computed(() => {
+    const rows = openList.value;
+    return rows.some((r) => isOpenUnsettledRow(r) || String(r?.status ?? "") === "open");
+  });
+
+  function persistRealtimeSettlementState(state) {
+    saveRealtimeSettlementState(realtimeSettleStorageKey.value, state);
+    realtimeSettledAt.value =
+      state?.settledAt && Object.keys(state.rows || {}).length ? String(state.settledAt) : null;
+  }
+
+  function reloadRealtimeSettlementMeta() {
+    const state = loadRealtimeSettlementState(realtimeSettleStorageKey.value);
+    realtimeSettledAt.value =
+      state?.settledAt && state?.rows && Object.keys(state.rows).length
+        ? String(state.settledAt)
+        : null;
+    return state;
+  }
+
+  function applyStoredRealtimeSettlement() {
+    if (!blogger.value) return;
+    let state = loadRealtimeSettlementState(realtimeSettleStorageKey.value);
+    const openRaw = Array.isArray(blogger.value.open) ? blogger.value.open : [];
+    if (state) {
+      state = pruneRealtimeSettlementState(state, openRaw);
+      if (state?.rows && Object.keys(state.rows).length) {
+        persistRealtimeSettlementState(state);
+      } else {
+        persistRealtimeSettlementState(null);
+        state = null;
+      }
+    } else {
+      realtimeSettledAt.value = null;
+    }
+    const open = applyRealtimeSettlementToOpenRows(openRaw, state);
+    blogger.value = { ...blogger.value, open };
+    realtimeSettledAt.value =
+      state?.settledAt && state?.rows && Object.keys(state.rows).length
+        ? String(state.settledAt)
+        : null;
+  }
+
+  async function onRealtimeSettle() {
+    if (realtimeSettling.value || !canRealtimeSettle.value) return;
+    const openRaw = openList.value;
+    if (!openRaw.length) return;
+    realtimeSettling.value = true;
+    realtimeSettleError.value = "";
+    try {
+      const symbols = collectOpenRowSymbols(openRaw);
+      const j = await fetchKolvipSigRealtimePrices(symbols);
+      if (!j?.ok) throw new Error(j?.error || "现价获取失败");
+      const prices = j.prices && typeof j.prices === "object" ? j.prices : {};
+      const settledAtIso = new Date().toISOString();
+      const built = buildRealtimeSettlementState(openRaw, prices, settledAtIso);
+      const state = {
+        version: 1,
+        settledAt: built.settledAt,
+        rows: built.rows,
+      };
+      persistRealtimeSettlementState(state);
+      if (blogger.value) {
+        blogger.value = { ...blogger.value, open: built.open };
+      }
+    } catch (e) {
+      realtimeSettleError.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      realtimeSettling.value = false;
+    }
+  }
+
+  function fmtRealtimeSettledAt() {
+    return formatRealtimeSettledAtDisplay(realtimeSettledAt.value);
+  }
+
+  function fmtOpenRowExitPrice(row) {
+    const px = rowRealtimeSettlementPrice(row);
+    if (px == null) return "–";
+    return fmtPrice(px);
+  }
+
+  function fmtRowYieldRealtime(row) {
+    if (!isRealtimeLockedRow(row)) return fmtRowYield(row);
+    const p = Number(row?.pnl_pct);
+    if (!Number.isFinite(p)) return "–";
+    return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+  }
+
   async function loadRank() {
     loading.value = true;
     error.value = "";
@@ -153,6 +281,7 @@ export function useKolvipSig() {
       );
       if (!j?.ok) throw new Error(j?.error || "加载博主失败");
       blogger.value = enrichBloggerDetailForDisplay(j);
+      applyStoredRealtimeSettlement();
     } catch {
       blogger.value = null;
     }
@@ -371,11 +500,13 @@ export function useKolvipSig() {
     return formatKolvipSigOpenTime(row).title;
   }
 
-  watch([range, selectedName], () => {
+  watch([range, selectedName, selectedSigSource], () => {
+    reloadRealtimeSettlementMeta();
     void loadBlogger();
   });
 
   async function init() {
+    reloadRealtimeSettlementMeta();
     await loadMeta();
     await loadRank();
     await loadBlogger();
@@ -401,6 +532,17 @@ export function useKolvipSig() {
     openList,
     coverageMeta,
     pnlSnapshots,
+    openFloatingSummary,
+    openExitColumnLabel,
+    realtimeSettling,
+    realtimeSettleError,
+    realtimeSettledAt,
+    canRealtimeSettle,
+    onRealtimeSettle,
+    fmtRealtimeSettledAt,
+    fmtOpenRowExitPrice,
+    fmtRowYieldRealtime,
+    isRealtimeLockedRow,
     loadRank,
     loadBlogger,
     loadMeta,

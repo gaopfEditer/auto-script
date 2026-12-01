@@ -54,6 +54,18 @@ export async function syncKolvipSigLocal(body = {}) {
 }
 
 /** @param {{ kolvip: boolean, copy: boolean, telegram: boolean }} flags */
+/**
+ * @param {string[]} symbols
+ */
+export async function fetchKolvipSigRealtimePrices(symbols) {
+  const res = await fetch("/api/kolvip/sig/realtime-prices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbols }),
+  });
+  return readJsonResponse(res, "获取实时现价失败");
+}
+
 export function sigSourcesParam(flags) {
   const parts = [];
   if (flags.kolvip) parts.push("kolvip");
