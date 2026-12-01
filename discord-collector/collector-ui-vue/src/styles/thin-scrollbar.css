@@ -1,0 +1,32 @@
+/**
+ * 细滚动条（Firefox + WebKit），用于手动统计区与今日盈亏弹窗。
+ */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #5c5f66 transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: #5c5f66;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7a7d85;
+  background-clip: padding-box;
+}
+
+.thin-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
