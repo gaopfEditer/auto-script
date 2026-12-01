@@ -19,7 +19,7 @@ import {
 } from "./copy-lead-profile.js";
 import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
-import { syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
+import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
 import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
 import { createLogger } from "./logger.js";
 
@@ -342,6 +342,10 @@ export function registerKolvipSigRoutes(app, cardStore) {
         } catch {
           /* optional */
         }
+        Object.assign(
+          detail,
+          enrichCopyBloggerMissingCoins(name, /** @type {Record<string, unknown>} */ (detail)),
+        );
       }
       res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...detail });
     } catch (e) {

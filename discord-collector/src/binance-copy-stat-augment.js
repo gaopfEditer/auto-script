@@ -126,3 +126,21 @@ export function buildCopySettledCountNote(officialCount, localHistoryCount) {
   if (!Number.isFinite(loc) || loc >= off) return null;
   return `官方已结算 ${off}，本地明细 ${loc}`;
 }
+
+/**
+ * 官方 by_lead 有明确 win/loss 时用于 KPI（不从胜率反推臆造笔数）。
+ * @param {Record<string, unknown>|null} leadRow
+ * @param {number} officialCount
+ */
+export function pickOfficialCopyWinsLosses(leadRow, officialCount) {
+  if (!leadRow || typeof leadRow !== "object") return null;
+  const lwRaw = leadRow.wins ?? leadRow.win_count;
+  const llRaw = leadRow.losses ?? leadRow.loss_count;
+  if (lwRaw == null || llRaw == null) return null;
+  const wins = Number(lwRaw);
+  const losses = Number(llRaw);
+  if (!Number.isFinite(wins) || !Number.isFinite(losses) || wins < 0 || losses < 0) return null;
+  const trip = leadRow.trip_count != null ? Number(leadRow.trip_count) : Number(officialCount);
+  if (Number.isFinite(trip) && trip > 0 && wins + losses !== trip) return null;
+  return { wins, losses };
+}

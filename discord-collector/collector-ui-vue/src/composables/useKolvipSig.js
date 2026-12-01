@@ -277,11 +277,16 @@ export function useKolvipSig() {
     return Number(s) > 0 ? "多" : "空";
   }
 
-  /** @param {{ coin?: string, symbol?: string }} row */
+  /** @param {{ coin?: string, symbol?: string, pair?: string, instId?: string }} row */
   function rowCoin(row) {
-    const raw = String(row?.coin ?? row?.symbol ?? "").trim();
+    const raw = String(row?.coin ?? row?.symbol ?? row?.pair ?? row?.instId ?? "").trim();
     if (!raw) return "–";
-    const short = raw.replace(/USDT.*$/i, "").replace(/永续.*$/u, "").trim();
+    const short = raw
+      .replace(/USDT.*$/i, "")
+      .replace(/USD$/i, "")
+      .replace(/永续.*$/u, "")
+      .replace(/-SWAP$/i, "")
+      .trim();
     return short || raw;
   }
 
