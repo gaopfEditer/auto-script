@@ -2,7 +2,7 @@
  * 从 python-ai-operate 本地 signal_cards.db 读取币安带单卡片（只读）。
  */
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +10,31 @@ import { config } from "./config.js";
 import { createLogger } from "./logger.js";
 
 const log = createLogger("binance-copy-operate-local");
+
+/** Node spawn 默认 maxBuffer 1 MiB，全量 copy cards `-json` 输出常超过该值 */
+const SQLITE_JSON_MAX_BUFFER_FLOOR = 16 * 1024 * 1024;
+const SQLITE_JSON_MAX_BUFFER_CAP = 64 * 1024 * 1024;
+const NODE_DEFAULT_MAX_BUFFER = 1024 * 1024;
+
+/**
+ * @param {string} [dbPath]
+ */
+export function resolveSqliteExecMaxBuffer(dbPath = "") {
+  const fromEnv = Number(process.env.OPERATE_SIGNAL_CARDS_DB_MAX_BUFFER_BYTES);
+  if (Number.isFinite(fromEnv) && fromEnv > NODE_DEFAULT_MAX_BUFFER) {
+    return Math.min(fromEnv, SQLITE_JSON_MAX_BUFFER_CAP);
+  }
+  if (dbPath && existsSync(dbPath)) {
+    try {
+      const bytes = statSync(dbPath).size;
+      const scaled = bytes * 6 + 4 * 1024 * 1024;
+      return Math.min(SQLITE_JSON_MAX_BUFFER_CAP, Math.max(SQLITE_JSON_MAX_BUFFER_FLOOR, scaled));
+    } catch {
+      /* fallthrough */
+    }
+  }
+  return SQLITE_JSON_MAX_BUFFER_FLOOR;
+}
 
 /** @type {readonly string[]} */
 const SIGNAL_CARDS_SELECT_COLUMNS = Object.freeze([
@@ -61,19 +86,26 @@ export function resolveOperateSignalCardsDbCandidates() {
  * @param {{ loud?: boolean }} [opts]
  */
 function sqliteJsonRows(dbPath, sql, opts = {}) {
+  const maxBuffer = resolveSqliteExecMaxBuffer(dbPath);
   try {
-    const out = execFileSync(
-      "sqlite3",
-      ["-json", dbPath, sql],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-    );
+    const out = execFileSync("sqlite3", ["-json", dbPath, sql], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer,
+    });
     const trimmed = String(out || "").trim();
     if (!trimmed) return [];
     const parsed = JSON.parse(trimmed);
     return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
-    const msg = /** @type {Error} */ (e).message;
-    if (opts.loud) {
+    const err = /** @type {Error & { code?: string }} */ (e);
+    const msg = err.message || String(e);
+    const isEnobufs = err.code === "ENOBUFS" || /ENOBUFS|maxBuffer/i.test(msg);
+    if (isEnobufs) {
+      log.warn(
+        `sqlite 输出超过 maxBuffer (${maxBuffer} bytes, 默认仅 ${NODE_DEFAULT_MAX_BUFFER}) (${path.basename(dbPath)}): ${msg}`,
+      );
+    } else if (opts.loud) {
       log.warn(`sqlite 查询失败 (${path.basename(dbPath)}): ${msg}`);
     } else {
       log.debug(`sqlite 读取跳过 (${path.basename(dbPath)}): ${msg}`);
