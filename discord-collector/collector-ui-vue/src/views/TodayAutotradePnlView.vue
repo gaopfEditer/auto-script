@@ -418,9 +418,7 @@ function buildPublishRows() {
 /** @param {Record<string, unknown>} t */
 function fmtRowPct(t) {
   if (!t.closed && t.mtmStatus === "pending") return "结算中…";
-  if (!t.closed && t.mtmStatus === "error") {
-    return t.mtmError || "现价失败";
-  }
+  if (!t.closed && t.mtmStatus === "error") return "—";
   return fmtPct(t.effectivePnlPct);
 }
 
@@ -440,7 +438,7 @@ async function markOneOpenRow(cardId) {
     [cardId]: { status: "pending" },
   };
   try {
-    const j = await markTodayPnlOpenCard(cardId);
+    const j = await markTodayPnlOpenCard(cardId, selectedDayYmd.value);
     if (j?.skipped) {
       const next = { ...mtmByCardId.value };
       delete next[cardId];
