@@ -61,6 +61,7 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
     return { ok: false, error: "no_symbol", markError: markOpenUserMessage("no_symbol") };
   }
 
+  const markCtx = resolveTodayPnlMarkContext(card);
   const prog = parseProgressJson(card.progress);
   if (prog?.entryHitAt) {
     const markResult = await forceCloseEvalCardAtMark(card, { leverageOverride });
@@ -69,6 +70,8 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
         ok: true,
         pnlPct: Number(markResult.pnlPct),
         markPrice: markResult.settlementPrice ?? null,
+        entryPrice: markResult.entryPriceUsed ?? null,
+        isShort: markCtx.isShort,
         mode: "eval_force_mark",
       };
     }
@@ -84,7 +87,7 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
     return { ok: false, error: "no_entry", markError: markOpenUserMessage("no_entry") };
   }
 
-  const { isShort, leverage: lev } = resolveTodayPnlMarkContext(card);
+  const { isShort, leverage: lev } = markCtx;
   const effectiveLev = leverageOverride ?? lev;
 
   try {
@@ -102,6 +105,7 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
       pnlPct: rounded,
       markPrice: px,
       entryPrice: entry,
+      isShort,
       leverage: effectiveLev,
       mode: "planned_entry_mark",
     };
@@ -158,6 +162,7 @@ export async function computeTodayPnlCopyOpenMark(trade, opts = {}) {
       pnlPct: rounded,
       markPrice: px,
       entryPrice: entry,
+      isShort,
       leverage: lev,
       mode: "copy_trading_mark",
     };
