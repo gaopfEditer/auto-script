@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useHideKolName } from "../composables/useHideKolName.js";
 
 defineOptions({ name: "KolvipSigBloggerDetailPane" });
@@ -54,6 +54,29 @@ function rowMergeHint(r) {
 }
 
 /** @param {Record<string, unknown>} r */
+const meanInputDraft = ref("");
+
+watch(
+  () => [sig.selectedName, sig.selectedSigSource, sig.effectiveOpenNotionalMean],
+  () => {
+    const m = sig.effectiveOpenNotionalMean;
+    meanInputDraft.value = m != null && Number.isFinite(Number(m)) ? String(m) : "";
+  },
+  { immediate: true },
+);
+
+function commitOpenNotionalMean() {
+  const raw = String(meanInputDraft.value ?? "").trim();
+  if (!raw) {
+    sig.resetOpenNotionalMean();
+    meanInputDraft.value = sig.defaultOpenNotionalMean != null ? String(sig.defaultOpenNotionalMean) : "";
+    return;
+  }
+  sig.setOpenNotionalMean(raw);
+  const eff = sig.effectiveOpenNotionalMean;
+  if (eff != null) meanInputDraft.value = String(eff);
+}
+
 function openRowStatus(r) {
   const st = String(r?.status ?? "").trim();
   if (
@@ -115,7 +138,11 @@ function openRowStatus(r) {
           <small>已结算（单）</small>
         </div>
         <div>
-          <b :class="sig.stat.r >= 0 ? 'up' : 'dn'">{{ sig.fmtR(sig.stat.r) }}</b>
+          <b
+            :class="
+              Number(sig.stat.total_pnl_pct ?? sig.stat.r) >= 0 ? 'up' : 'dn'
+            "
+          >{{ sig.fmtPct(sig.stat.total_pnl_pct ?? sig.stat.r) }}</b>
           <small>累计收益</small>
         </div>
         <div>
@@ -129,6 +156,42 @@ function openRowStatus(r) {
         </div>
       </div>
       <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
+
+      <div class="kv-open-notional-mean" aria-label="开仓价值均值设定">
+        <label class="kv-mean-label">
+          <span>开仓价值均值（U）</span>
+          <input
+            v-model="meanInputDraft"
+            class="kv-mean-inp"
+            type="number"
+            min="0"
+            step="0.1"
+            placeholder="–"
+            title="5x 跟单保证金 U 等；用于「倍数」列 = 单笔开仓价值 ÷ 均值"
+            @change="commitOpenNotionalMean"
+            @keydown.enter.prevent="commitOpenNotionalMean"
+          />
+        </label>
+        <button
+          v-if="sig.openNotionalMeanIsOverride"
+          type="button"
+          class="kv-mean-reset"
+          @click="sig.resetOpenNotionalMean(); meanInputDraft = sig.defaultOpenNotionalMean != null ? String(sig.defaultOpenNotionalMean) : ''"
+        >
+          恢复推算
+        </button>
+        <p class="kv-mean-hint">
+          <template v-if="sig.openNotionalMeanSample">
+            默认由 {{ sig.openNotionalMeanSample }} 笔可识别开单价值推算
+            {{ sig.defaultOpenNotionalMean }}U
+          </template>
+          <template v-else-if="sig.defaultOpenNotionalMean != null">
+            画像默认 {{ sig.defaultOpenNotionalMean }}U
+          </template>
+          <template v-else>本地无开单价值字段时可手动填入均值</template>
+          · 倍数 = 单笔开仓价值 ÷ 均值（非 R、非 %）
+        </p>
+      </div>
 
       <div class="kv-detail-stack">
         <section class="kv-open-col" aria-label="浮动盈亏与未平仓位">
@@ -166,6 +229,7 @@ function openRowStatus(r) {
                     <th>备注</th>
                     <th>结果</th>
                     <th>收益</th>
+                    <th>倍数</th>
                     <th>开单时间</th>
                     <th>开仓价</th>
                     <th>平仓时间</th>
@@ -191,6 +255,7 @@ function openRowStatus(r) {
                     >
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtRowYieldRealtime(s) : sig.fmtRowYield(s) }}
                     </td>
+                    <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                     <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
                     <td class="kv-muted">–</td>
@@ -215,6 +280,7 @@ function openRowStatus(r) {
                   <th>备注</th>
                   <th>结果</th>
                   <th>收益</th>
+                  <th>倍数</th>
                   <th>开单时间</th>
                   <th>开仓价</th>
                   <th>平仓时间</th>
@@ -240,6 +306,7 @@ function openRowStatus(r) {
                   >
                     {{ sig.fmtRowYield(s) }}
                   </td>
+                  <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                   <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                   <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
                   <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
@@ -373,6 +440,41 @@ function openRowStatus(r) {
 .kv-wl-note {
   color: #f0b232;
   margin-left: 0.15rem;
+}
+.kv-open-notional-mean {
+  margin: 0 0 0.5rem;
+  font-size: 0.68rem;
+}
+.kv-mean-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #b5bac1;
+}
+.kv-mean-inp {
+  width: 4.5rem;
+  background: #111214;
+  border: 1px solid #404249;
+  border-radius: 4px;
+  color: #f2f3f5;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.3rem;
+}
+.kv-mean-reset {
+  margin-left: 0.35rem;
+  font-size: 0.62rem;
+  padding: 0.12rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid #404249;
+  background: #2b2d31;
+  color: #b5bac1;
+  cursor: pointer;
+}
+.kv-mean-hint {
+  margin: 0.25rem 0 0;
+  color: #72767d;
+  line-height: 1.35;
+  padding: 0 !important;
 }
 h3 {
   margin: 0.65rem 0 0.35rem;

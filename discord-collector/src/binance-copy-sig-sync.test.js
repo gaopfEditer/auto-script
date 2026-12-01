@@ -87,6 +87,18 @@ test("nightly stats include unsettled copy row with snapshot pnl", () => {
   assert.equal(blogger.history.length, 0);
 });
 
+test("cardToHistoryRow maps net_u_5 to notional for detail multiple", () => {
+  const row = cardToHistoryRow({
+    tweet_id: "nu1",
+    signal: {
+      copy_settlement: { status: "settled", net_u_5: 125.5 },
+      copy_path: { net_u_5margin: 999 },
+    },
+  });
+  assert.equal(row.net_u_5, 125.5);
+  assert.equal(row.notional, 125.5);
+});
+
 test("applyCopySnapshotOverlay labels unsettled snapshot", () => {
   const row = cardToHistoryRow({
     tweet_id: "x",

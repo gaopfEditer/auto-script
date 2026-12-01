@@ -1,4 +1,5 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
+import { computeDefaultOpenNotionalMean, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
 
 /** @param {unknown} raw */
 function blankTime(raw) {
@@ -199,6 +200,8 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
  * @param {Record<string, unknown>} row
  */
 function rowLegWeight(row) {
+  const fromOpen = rowOpenNotionalU(row);
+  if (fromOpen != null && fromOpen > 0) return fromOpen;
   const notional = Number(row.notional ?? row.qty_notional ?? row.usd_notional);
   if (Number.isFinite(notional) && notional > 0) return notional;
   const qty = Number(row.qty ?? row.size ?? row.quantity ?? row.vol);
@@ -367,6 +370,15 @@ function buildMergedClusterRow(cluster) {
   const first = sorted[0];
   const yieldPx = recomputeMergedClusterYield(sorted);
   const legCount = sorted.length;
+  let summedNotional = 0;
+  let hasNotional = false;
+  for (const leg of sorted) {
+    const nu = rowOpenNotionalU(leg);
+    if (nu != null && nu > 0) {
+      summedNotional += nu;
+      hasNotional = true;
+    }
+  }
   /** @type {Record<string, unknown>} */
   const merged = {
     ...first,
@@ -388,6 +400,11 @@ function buildMergedClusterRow(cluster) {
   }
   if (legCount > 1) {
     merged.merge_tag = MERGE_TAG_ADD;
+  }
+  if (hasNotional) {
+    const nu = Math.round(summedNotional * 10) / 10;
+    merged.open_notional_u = nu;
+    merged.notional = nu;
   }
   return reconcileBloggerRowYield(merged);
 }
@@ -448,15 +465,66 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
 }
 
 /**
+ * 面板展示用单笔价格振幅 %（不用 R 倍数、不用杠杆收益）。
+ * @param {Record<string, unknown>|null|undefined} row
+ */
+export function rowDisplayYieldPct(row) {
+  if (!row || typeof row !== "object") return null;
+  const rec = reconcileBloggerRowYield(row);
+  const p = Number(rec.pnl_pct);
+  if (Number.isFinite(p)) return Math.round(p * 100) / 100;
+  const fromPx = priceMovePnlPct(rec);
+  if (fromPx != null) return fromPx;
+  return null;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @param {{ snapshotNote?: boolean }} [opts]
+ */
+export function formatBloggerYieldPct(row, opts = {}) {
+  const p = rowDisplayYieldPct(row);
+  if (p == null || !Number.isFinite(p)) return "–";
+  const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+  const showSnapshotNote = opts.snapshotNote !== false;
+  if (!showSnapshotNote) return base;
+  const openLike =
+    String(row?.status ?? "") === "open" ||
+    row?.pnl_kind === "snapshot" ||
+    row?.settlement_state === "unsettled";
+  if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
+    return `${base}（当时结算盈亏·未平）`;
+  }
+  return base;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} history
+ */
+export function computeCumulativeReturnPct(history) {
+  const rows = Array.isArray(history) ? history : [];
+  let sum = 0;
+  let n = 0;
+  for (const h of rows) {
+    const y = rowDisplayYieldPct(h);
+    if (y == null || !Number.isFinite(y)) continue;
+    sum += y;
+    n += 1;
+  }
+  if (!n) return null;
+  return Math.round(sum * 100) / 100;
+}
+
+/**
  * @param {Array<Record<string, unknown>>} history
  */
 export function computeLocalPayoffRatio(history) {
-  const rows = (Array.isArray(history) ? history : []).map(reconcileBloggerRowYield);
+  const rows = Array.isArray(history) ? history : [];
   const wins = [];
   const losses = [];
   for (const h of rows) {
-    const y = Number(h.r ?? h.pnl_pct);
-    if (!Number.isFinite(y)) continue;
+    const y = rowDisplayYieldPct(h);
+    if (y == null || !Number.isFinite(y)) continue;
     if (y > 0.01) wins.push(y);
     else if (y < -0.01) losses.push(y);
   }
@@ -476,9 +544,9 @@ export function computeMaxLoseStreak(history) {
   );
   let best = 0;
   let cur = 0;
-  for (const h of rows.map(reconcileBloggerRowYield)) {
-    const y = Number(h.r ?? h.pnl_pct);
-    if (Number.isFinite(y) && y < -0.01) {
+  for (const h of rows) {
+    const y = rowDisplayYieldPct(h);
+    if (y != null && Number.isFinite(y) && y < -0.01) {
       cur += 1;
       best = Math.max(best, cur);
     } else {
@@ -536,11 +604,18 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (out.stat && typeof out.stat === "object") {
     const stat = { ...out.stat };
-    const pl = String(stat.pl ?? "").trim();
-    const looksLikeU = /U$/i.test(pl);
-    if (!pl || pl === "–" || looksLikeU) {
+    if (history.length) {
       const ratio = computeLocalPayoffRatio(history);
       if (ratio != null) stat.pl = String(ratio);
+      const cum = computeCumulativeReturnPct(history);
+      if (cum != null) stat.total_pnl_pct = cum;
+    } else {
+      const pl = String(stat.pl ?? "").trim();
+      const looksLikeU = /U$/i.test(pl);
+      if (!pl || pl === "–" || looksLikeU) {
+        const ratio = computeLocalPayoffRatio(history);
+        if (ratio != null) stat.pl = String(ratio);
+      }
     }
     if (stat.max_lose == null || stat.max_lose === "") {
       const streak = computeMaxLoseStreak(history);
@@ -559,5 +634,25 @@ export function enrichBloggerDetailForDisplay(detail) {
     }
     out.stat = stat;
   }
+
+  const profile =
+    out.profile && typeof out.profile === "object"
+      ? /** @type {Record<string, unknown>} */ (out.profile)
+      : null;
+  const style =
+    profile?.style && typeof profile.style === "object"
+      ? /** @type {Record<string, unknown>} */ (profile.style)
+      : null;
+  const fromRows = computeDefaultOpenNotionalMean(open, history);
+  const profileMean = Number(style?.avg_open_notional_u);
+  /** @type {Record<string, unknown>} */
+  const notionalMeta = {
+    default_open_notional_u: fromRows.mean,
+    default_open_notional_sample: fromRows.sampleSize,
+    profile_open_notional_u:
+      Number.isFinite(profileMean) && profileMean > 0 ? Math.round(profileMean * 10) / 10 : null,
+  };
+  out.open_notional_meta = notionalMeta;
+
   return out;
 }

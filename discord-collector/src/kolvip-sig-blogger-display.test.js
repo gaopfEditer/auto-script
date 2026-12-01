@@ -5,11 +5,183 @@ import {
   MERGE_TAG_ADD,
   MERGE_TAG_MIXED,
   applySnapshotPnlToOpenRows,
+  computeCumulativeReturnPct,
+  computeDefaultOpenNotionalMean,
+  computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerYieldPct,
+  formatOpenNotionalMultiple,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
+  rowDisplayYieldPct,
+  rowOpenNotionalU,
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
+
+test("rowOpenNotionalU reads copy net_u_5 and kolvip notional", () => {
+  assert.equal(rowOpenNotionalU({ net_u_5: 120 }), 120);
+  assert.equal(rowOpenNotionalU({ notional: 80.4 }), 80.4);
+  assert.equal(rowOpenNotionalU({ r: 5, pnl_pct: 3 }), null);
+});
+
+test("formatOpenNotionalMultiple is open value / mean without R or %", () => {
+  assert.equal(formatOpenNotionalMultiple({ net_u_5: 60 }, 100), "0.6");
+  assert.equal(formatOpenNotionalMultiple({ notional: 240 }, 200), "1.2");
+  assert.equal(formatOpenNotionalMultiple({ notional: 50 }, null), "–");
+  assert.equal(formatOpenNotionalMultiple({}, 100), "–");
+});
+
+test("computeDefaultOpenNotionalMean merges open and history samples", () => {
+  const { mean, sampleSize } = computeDefaultOpenNotionalMean(
+    [{ net_u_5: 100 }],
+    [{ notional: 200 }, { pnl_pct: 1 }],
+  );
+  assert.equal(sampleSize, 2);
+  assert.equal(mean, 150);
+});
+
+test("merged cluster sums open notional for multiple column", () => {
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "a",
+      coin: "BTC",
+      side: "long",
+      status: "open",
+      open_time: "2026-12-01T10:00:00+08:00",
+      net_u_5: 80,
+    },
+    {
+      id: "b",
+      coin: "BTC",
+      side: "long",
+      status: "open",
+      open_time: "2026-12-01T10:30:00+08:00",
+      net_u_5: 120,
+    },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(rowOpenNotionalU(merged[0]), 200);
+  assert.equal(formatOpenNotionalMultiple(merged[0], 100), "2");
+});
+
+test("enrich attaches open_notional_meta from multi-source rows", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    profile: { style: { avg_open_notional_u: 90 } },
+    open: [{ coin: "A", net_u_5: 100, status: "open", pnl_pct: 0 }],
+    history: [{ coin: "B", notional: 80, status: "done", pnl_pct: 1 }],
+  });
+  assert.equal(detail.open_notional_meta.default_open_notional_u, 90);
+  assert.equal(detail.open_notional_meta.default_open_notional_sample, 2);
+  assert.equal(detail.open_notional_meta.profile_open_notional_u, 90);
+});
+
+test("enrich telegram row without notional still yields – multiple", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    open: [],
+    history: [{ coin: "TG", status: "done", pnl_pct: 2, r: 9 }],
+  });
+  assert.equal(detail.open_notional_meta.default_open_notional_sample, 0);
+  assert.equal(formatOpenNotionalMultiple(detail.history[0], 50), "–");
+});
+
+test("rowDisplayYieldPct uses price-move % and ignores R multiples", () => {
+  const kolvip = rowDisplayYieldPct({
+    side: "long",
+    entry_px: 100,
+    exit_px: 110,
+    r: 2.5,
+    pnl_pct: 10,
+    status: "done",
+  });
+  assert.equal(kolvip, 10);
+  const copy = rowDisplayYieldPct({
+    side: "short",
+    entry_px: 50,
+    exit_px: 45,
+    r: 99,
+    status: "done",
+  });
+  assert.equal(copy, 10);
+  const telegram = rowDisplayYieldPct({
+    side: "long",
+    pnl_pct: -3.2,
+    r: 8,
+    status: "done",
+  });
+  assert.equal(telegram, -3.2);
+});
+
+test("computeLocalPayoffRatio from average win% / |average loss%|", () => {
+  const history = [
+    { pnl_pct: 10, r: 2, status: "done" },
+    { pnl_pct: 8, r: 1.5, status: "done" },
+    { pnl_pct: -5, r: -1, status: "done" },
+    { pnl_pct: -5, r: -1.2, status: "done" },
+  ];
+  const ratio = computeLocalPayoffRatio(history);
+  assert.equal(ratio, 1.8);
+});
+
+test("computeCumulativeReturnPct sums per-trade price-move %", () => {
+  const cum = computeCumulativeReturnPct([
+    { pnl_pct: 5.5, status: "done" },
+    { pnl_pct: -2, status: "done" },
+    { side: "long", entry_px: 10, exit_px: 11, status: "done", r: 40 },
+  ]);
+  assert.equal(cum, 13.5);
+});
+
+test("formatBloggerYieldPct never appends R unit", () => {
+  assert.equal(formatBloggerYieldPct({ pnl_pct: 7.85, r: 7.85, status: "done" }), "+7.85%");
+  assert.equal(formatBloggerYieldPct({ side: "long", entry_px: 1, status: "open" }), "–");
+  assert.ok(!formatBloggerYieldPct({ pnl_pct: -1, status: "done" }).includes("R"));
+});
+
+test("enrichBloggerDetailForDisplay overwrites kolvip R KPIs with % from history", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 3, wins: 2, losses: 1, win_rate: 66, pl: "2.1", r: 12.5 },
+    open: [],
+    history: [
+      { coin: "BTC", side: "long", status: "done", pnl_pct: 4, r: 3, entry_px: 1, exit_px: 1.04 },
+      { coin: "ETH", side: "long", status: "done", pnl_pct: 2.5, r: 2, entry_px: 1, exit_px: 1.025 },
+      { coin: "SOL", side: "short", status: "done", pnl_pct: -1.2, r: -0.8, entry_px: 1, exit_px: 1.012 },
+    ],
+  });
+  assert.equal(detail.stat.pl, "2.71");
+  assert.equal(detail.stat.total_pnl_pct, 5.3);
+});
+
+test("enrichBloggerDetailForDisplay copy_trading open row yields %", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 0, r: 0 },
+    history: [],
+    open: [
+      {
+        id: "c1",
+        coin: "DOGE",
+        side: "long",
+        status: "open",
+        entry_px: 0.1,
+        mark_price: 0.105,
+        r: 15,
+      },
+    ],
+  });
+  assert.equal(formatBloggerYieldPct(detail.open[0]), "+5%");
+});
+
+test("enrichBloggerDetailForDisplay telegram settled uses pnl_pct only", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 2, pl: "–", r: 100 },
+    open: [],
+    history: [
+      { coin: "XRP", status: "done", pnl_pct: 1.5, r: 50 },
+      { coin: "XRP", status: "done", pnl_pct: -0.5, r: -20 },
+    ],
+  });
+  assert.equal(detail.stat.total_pnl_pct, 1);
+  assert.equal(formatBloggerYieldPct(detail.history[0]), "+1.5%");
+});
 
 test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
   const row = reconcileBloggerRowYield({
