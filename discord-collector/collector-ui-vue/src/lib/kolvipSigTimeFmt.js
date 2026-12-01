@@ -81,12 +81,14 @@ export function parseKolvipSigTimeMs(raw, opts = {}) {
 
 /**
  * @param {number} ms
+ * @param {{ withSeconds?: boolean }} [opts]
  * @returns {string}
  */
-export function formatKolvipSigTimeMs(ms) {
+export function formatKolvipSigTimeMs(ms, opts = {}) {
   if (!Number.isFinite(ms)) return "–";
   const d = new Date(ms);
   if (Number.isNaN(d.getTime())) return "–";
+  const withSeconds = Boolean(opts.withSeconds);
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: TZ,
     year: "numeric",
@@ -94,10 +96,41 @@ export function formatKolvipSigTimeMs(ms) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    ...(withSeconds ? { second: "2-digit" } : {}),
     hour12: false,
   }).formatToParts(d);
   const get = (type) => parts.find((p) => p.type === type)?.value ?? "00";
-  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+  const base = `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+  return withSeconds ? `${base}:${get("second")}` : base;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @returns {{ open: { ms: number, raw: string }, close: { ms: number, raw: string } }}
+ */
+function parseOpenCloseTimes(row) {
+  const openParsed = firstParsedTime(
+    [row?.open_time, row?.entry_time, row?.entryTime, row?.at, row?.call_time],
+    {},
+  );
+  const closeRaw = row?.close_time;
+  if (closeRaw == null || closeRaw === "") {
+    return { open: openParsed, close: { ms: NaN, raw: "" } };
+  }
+  const closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  return { open: openParsed, close: closeParsed };
+}
+
+/**
+ * 开/平仓落在同一分钟时带上秒，避免屏幕上完全相同。
+ * @param {{ open: { ms: number }, close: { ms: number } }} parsed
+ */
+function historyTimeNeedsSeconds(parsed) {
+  const openMs = parsed.open.ms;
+  const closeMs = parsed.close.ms;
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs)) return false;
+  if (openMs === closeMs) return true;
+  return Math.floor(openMs / 60_000) === Math.floor(closeMs / 60_000);
 }
 
 /**
@@ -118,13 +151,14 @@ function firstParsedTime(fields, opts = {}) {
 
 /**
  * @param {{ ms: number, raw: string }} parsed
+ * @param {{ withSeconds?: boolean }} [opts]
  * @returns {{ display: string, title: string }}
  */
-function toDisplayTitle(parsed) {
+function toDisplayTitle(parsed, opts = {}) {
   if (!Number.isFinite(parsed.ms)) {
     return { display: "–", title: "" };
   }
-  const display = formatKolvipSigTimeMs(parsed.ms);
+  const display = formatKolvipSigTimeMs(parsed.ms, opts);
   const title =
     parsed.raw && /[Tt]/.test(parsed.raw)
       ? parsed.raw
@@ -134,22 +168,17 @@ function toDisplayTitle(parsed) {
 
 /** @param {Record<string, unknown>|null|undefined} row */
 export function formatKolvipSigOpenTime(row) {
-  const parsed = firstParsedTime(
-    [row?.entry_time, row?.entryTime, row?.at, row?.call_time, row?.open_time],
-    {},
-  );
-  return toDisplayTitle(parsed);
+  const times = parseOpenCloseTimes(row);
+  const withSeconds = historyTimeNeedsSeconds(times);
+  return toDisplayTitle(times.open, { withSeconds });
 }
 
 /** @param {Record<string, unknown>|null|undefined} row */
 export function formatKolvipSigCloseTime(row) {
-  const raw = row?.close_time;
-  if (raw == null || raw === "") {
+  const times = parseOpenCloseTimes(row);
+  if (times.close.raw === "" && !Number.isFinite(times.close.ms)) {
     return { display: "–", title: "" };
   }
-  const openParsed = firstParsedTime([row?.open_time, row?.entry_time, row?.at], {});
-  const parsed = firstParsedTime([raw], {
-    refMs: openParsed.ms,
-  });
-  return toDisplayTitle(parsed);
+  const withSeconds = historyTimeNeedsSeconds(times);
+  return toDisplayTitle(times.close, { withSeconds });
 }
