@@ -27,20 +27,32 @@ test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
 test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
   const base = Date.parse("2026-11-30T20:10:00+08:00");
   const rows = [
-    { id: "a", coin: "SOXL", side: "long", open_time: new Date(base).toISOString(), pnl_pct: 1 },
+    {
+      id: "a",
+      coin: "SOXL",
+      side: "long",
+      status: "open",
+      entry_px: 40,
+      mark_price: 41,
+      open_time: new Date(base).toISOString(),
+    },
     {
       id: "b",
       coin: "SOXL",
       side: "long",
+      status: "open",
+      entry_px: 42,
+      mark_price: 41,
       open_time: new Date(base + 45 * 60_000).toISOString(),
-      pnl_pct: -0.5,
     },
     {
       id: "c",
       coin: "SOXL",
       side: "long",
+      status: "open",
+      entry_px: 50,
+      mark_price: 52,
       open_time: new Date(base + 3 * 3_600_000).toISOString(),
-      pnl_pct: 2,
     },
   ];
   const merged = mergeBloggerRowsBySymbolOpenWindow(rows);
@@ -48,7 +60,78 @@ test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
   const cluster = merged.find((r) => Number(r.merged_leg_count) === 2);
   assert.ok(cluster);
   assert.equal(cluster.merge_tag, MERGE_TAG_ADD);
-  assert.equal(Number(cluster.pnl_pct), 0.5);
+  assert.ok(Math.abs(Number(cluster.pnl_pct)) < 0.05);
+  assert.notEqual(Number(cluster.pnl_pct), 2.5);
+});
+
+test("merge same-direction cluster recomputes one price-move pnl not sum", () => {
+  const base = Date.parse("2026-12-01T20:00:00+08:00");
+  const mark = 43.65;
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "s1",
+      coin: "SOXL",
+      side: "short",
+      status: "open",
+      entry_px: 35.14,
+      mark_price: mark,
+      open_time: new Date(base).toISOString(),
+    },
+    {
+      id: "s2",
+      coin: "SOXL",
+      side: "short",
+      status: "open",
+      entry_px: 35.14,
+      mark_price: mark,
+      open_time: new Date(base + 10 * 60_000).toISOString(),
+    },
+    {
+      id: "s3",
+      coin: "SOXL",
+      side: "short",
+      status: "open",
+      entry_px: 35.14,
+      mark_price: mark,
+      open_time: new Date(base + 20 * 60_000).toISOString(),
+    },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].merge_tag, MERGE_TAG_ADD);
+  assert.equal(Number(merged[0].merged_leg_count), 3);
+  assert.equal(merged[0].open_time, new Date(base).toISOString());
+  const pnl = Number(merged[0].pnl_pct);
+  assert.ok(Math.abs(pnl + 24.22) < 0.1);
+  assert.ok(Math.abs(pnl + 69.66) > 10);
+});
+
+test("merge two longs same entry uses one unrealized pct", () => {
+  const base = Date.parse("2026-12-01T18:00:00+08:00");
+  const mark = 41.65;
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "l1",
+      coin: "SOXL",
+      side: "long",
+      status: "open",
+      entry_px: 51.38,
+      mark_price: mark,
+      open_time: new Date(base).toISOString(),
+    },
+    {
+      id: "l2",
+      coin: "SOXL",
+      side: "long",
+      status: "open",
+      entry_px: 51.38,
+      mark_price: mark,
+      open_time: new Date(base + 15 * 60_000).toISOString(),
+    },
+  ]);
+  assert.equal(merged.length, 1);
+  const pnl = Number(merged[0].pnl_pct);
+  assert.ok(Math.abs(pnl + 18.94) < 0.1);
+  assert.ok(Math.abs(pnl + 37.8) > 5);
 });
 
 test("merge mixed long short within 1h keeps separate legs (no 混合多空)", () => {
@@ -107,10 +190,63 @@ test("merge long short long within 1h yields three rows", () => {
 
 test("applySnapshotPnlToOpenRows matches snapshot by id", () => {
   const open = applySnapshotPnlToOpenRows(
-    [{ id: "x1", coin: "SOXL", side: "long", status: "open", r: 0 }],
-    [{ id: "x1", pnl_pct: 2.4 }],
+    [{ id: "x1", coin: "SOXL", side: "long", status: "open", entry_px: 40, r: 0 }],
+    [{ id: "x1", pnl_pct: 2.4, mark_price: 40.96 }],
   );
   assert.equal(open[0].pnl_pct, 2.4);
+  assert.equal(open[0].mark_price, 40.96);
+});
+
+test("enrichBloggerDetailForDisplay snapshot total sums merged row pnl not legs", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    open: [
+      {
+        id: "o1",
+        coin: "SOXL",
+        side: "long",
+        status: "open",
+        entry_px: 51.38,
+        open_time: "2026-12-01T20:00:00+08:00",
+      },
+      {
+        id: "o2",
+        coin: "SOXL",
+        side: "long",
+        status: "open",
+        entry_px: 51.38,
+        open_time: "2026-12-01T20:15:00+08:00",
+      },
+    ],
+    history: [],
+    pnl_snapshots: {
+      latest: {
+        snapshot_at: "2026-12-01T14:41:00+08:00",
+        rows: [
+          {
+            id: "o1",
+            coin: "SOXL",
+            side: "long",
+            entry_px: 51.38,
+            mark_price: 41.65,
+            pnl_pct: -18.94,
+            open_time: "2026-12-01T20:00:00+08:00",
+          },
+          {
+            id: "o2",
+            coin: "SOXL",
+            side: "long",
+            entry_px: 51.38,
+            mark_price: 41.65,
+            pnl_pct: -18.94,
+            open_time: "2026-12-01T20:15:00+08:00",
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(detail.open.length, 1);
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
+  assert.ok(Math.abs(Number(detail.pnl_snapshots.latest.total_unrealized_pnl_pct) + 18.94) < 0.1);
 });
 
 test("sanitizeHistoryRowCloseFields signal row drops copied close", () => {
@@ -173,13 +309,23 @@ test("enrichBloggerDetailForDisplay merges snapshot rows", () => {
       latest: {
         snapshot_at: "2026-12-01T12:00:00.000Z",
         rows: [
-          { id: "o1", coin: "SOXL", side: "long", open_time: "2026-12-01T08:00:00+08:00", pnl_pct: 1 },
+          {
+            id: "o1",
+            coin: "SOXL",
+            side: "long",
+            entry_px: 40,
+            mark_price: 40.8,
+            open_time: "2026-12-01T08:00:00+08:00",
+            pnl_pct: 2,
+          },
           {
             id: "o2",
             coin: "SOXL",
             side: "long",
+            entry_px: 42,
+            mark_price: 40.8,
             open_time: "2026-12-01T08:20:00+08:00",
-            pnl_pct: 0.8,
+            pnl_pct: -2.86,
           },
         ],
       },
