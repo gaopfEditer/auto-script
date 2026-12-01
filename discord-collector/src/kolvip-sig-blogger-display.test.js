@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatKolvipSigCloseTime } from "../collector-ui-vue/src/lib/kolvipSigTimeFmt.js";
+import {
+  MERGE_TAG_ADD,
+  MERGE_TAG_MIXED,
+  applySnapshotPnlToOpenRows,
+  enrichBloggerDetailForDisplay,
+  mergeBloggerRowsBySymbolOpenWindow,
+  reconcileBloggerRowYield,
+} from "./kolvip-sig-blogger-display.js";
+
+test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
+  const row = reconcileBloggerRowYield({
+    side: "long",
+    entry_px: 38.99,
+    exit_px: 38.86,
+    r: 0,
+    pnl_pct: 0,
+    status: "done",
+  });
+  assert.ok(Number(row.pnl_pct) < 0);
+  assert.ok(Number(row.r) < 0);
+});
+
+test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
+  const base = Date.parse("2026-11-30T20:10:00+08:00");
+  const rows = [
+    { id: "a", coin: "SOXL", side: "long", open_time: new Date(base).toISOString(), pnl_pct: 1 },
+    {
+      id: "b",
+      coin: "SOXL",
+      side: "long",
+      open_time: new Date(base + 45 * 60_000).toISOString(),
+      pnl_pct: -0.5,
+    },
+    {
+      id: "c",
+      coin: "SOXL",
+      side: "long",
+      open_time: new Date(base + 3 * 3_600_000).toISOString(),
+      pnl_pct: 2,
+    },
+  ];
+  const merged = mergeBloggerRowsBySymbolOpenWindow(rows);
+  assert.equal(merged.length, 2);
+  const cluster = merged.find((r) => Number(r.merged_leg_count) === 2);
+  assert.ok(cluster);
+  assert.equal(cluster.merge_tag, MERGE_TAG_ADD);
+  assert.equal(Number(cluster.pnl_pct), 0.5);
+});
+
+test("merge mixed long short within 1h is 混合多空 not 短期加仓", () => {
+  const base = Date.parse("2026-11-30T20:00:00+08:00");
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    { id: "1", coin: "ETH", side: "long", open_time: new Date(base).toISOString(), pnl_pct: 1 },
+    {
+      id: "2",
+      coin: "ETH",
+      side: "short",
+      open_time: new Date(base + 30 * 60_000).toISOString(),
+      pnl_pct: -0.5,
+    },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].merge_tag, MERGE_TAG_MIXED);
+  assert.notEqual(merged[0].merge_tag, MERGE_TAG_ADD);
+});
+
+test("applySnapshotPnlToOpenRows matches snapshot by id", () => {
+  const open = applySnapshotPnlToOpenRows(
+    [{ id: "x1", coin: "SOXL", side: "long", status: "open", r: 0 }],
+    [{ id: "x1", pnl_pct: 2.4 }],
+  );
+  assert.equal(open[0].pnl_pct, 2.4);
+});
+
+test("enrichBloggerDetailForDisplay merges snapshot rows", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { count: 2, wins: 1, losses: 1, win_rate: 50, r: 0 },
+    open: [],
+    history: [
+      {
+        id: "h1",
+        coin: "SOXL",
+        side: "long",
+        open_time: "2026-11-30T20:10:00+08:00",
+        close_time: "11-30, 21:00:00",
+        entry_px: 38.99,
+        exit_px: 38.86,
+        r: 0,
+        status: "done",
+      },
+    ],
+    pnl_snapshots: {
+      latest: {
+        snapshot_at: "2026-12-01T12:00:00.000Z",
+        rows: [
+          { id: "o1", coin: "SOXL", side: "long", open_time: "2026-12-01T08:00:00+08:00", pnl_pct: 1 },
+          {
+            id: "o2",
+            coin: "SOXL",
+            side: "long",
+            open_time: "2026-12-01T08:20:00+08:00",
+            pnl_pct: 0.8,
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(formatKolvipSigCloseTime(detail.history[0]).display, "2026-11-30 21:00");
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
+  assert.equal(detail.pnl_snapshots.latest.rows[0].merge_tag, MERGE_TAG_ADD);
+});

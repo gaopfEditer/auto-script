@@ -10,6 +10,7 @@ import {
   formatKolvipSigCloseTime,
   formatKolvipSigOpenTime,
 } from "../lib/kolvipSigTimeFmt.js";
+import { enrichBloggerDetailForDisplay } from "../lib/kolvipSigBloggerRows.js";
 
 const LS_SOURCES = "kolvip.sig.sources.v1";
 
@@ -151,7 +152,7 @@ export function useKolvipSig() {
         selectedSigSource.value,
       );
       if (!j?.ok) throw new Error(j?.error || "加载博主失败");
-      blogger.value = j;
+      blogger.value = enrichBloggerDetailForDisplay(j);
     } catch {
       blogger.value = null;
     }
@@ -240,9 +241,23 @@ export function useKolvipSig() {
 
   /** 巨鲸用 R；币安带单无 R 时回落盈亏% */
   function fmtRowYield(row) {
-    const r = Number(row?.r);
-    if (Number.isFinite(r)) return fmtR(r);
     const p = Number(row?.pnl_pct);
+    const r = Number(row?.r);
+    const openLike =
+      String(row?.status ?? "") === "open" ||
+      row?.pnl_kind === "snapshot" ||
+      row?.settlement_state === "unsettled";
+    if (
+      Number.isFinite(p) &&
+      Math.abs(p) > 0.0001 &&
+      openLike &&
+      (!Number.isFinite(r) || Math.abs(r) < 0.0001)
+    ) {
+      return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+    }
+    if (Number.isFinite(r) && !(Math.abs(r) < 0.0001 && Number.isFinite(p) && Math.abs(p) > 0.02)) {
+      return fmtR(r);
+    }
     if (Number.isFinite(p)) {
       const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
       if (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled") {
@@ -255,23 +270,30 @@ export function useKolvipSig() {
 
   /** @param {number|string|null|undefined} r */
   function rowYieldUp(row) {
-    const r = Number(row?.r);
-    if (Number.isFinite(r)) return r > 0;
     const p = Number(row?.pnl_pct);
+    const r = Number(row?.r);
+    if (Number.isFinite(p) && Math.abs(p) > 0.0001 && (!Number.isFinite(r) || Math.abs(r) < 0.0001)) {
+      return p > 0.01;
+    }
+    if (Number.isFinite(r)) return r > 0;
     if (Number.isFinite(p)) return p > 0.01;
     return false;
   }
 
   function rowYieldDn(row) {
-    const r = Number(row?.r);
-    if (Number.isFinite(r)) return r < 0;
     const p = Number(row?.pnl_pct);
+    const r = Number(row?.r);
+    if (Number.isFinite(p) && Math.abs(p) > 0.0001 && (!Number.isFinite(r) || Math.abs(r) < 0.0001)) {
+      return p < -0.01;
+    }
+    if (Number.isFinite(r)) return r < 0;
     if (Number.isFinite(p)) return p < -0.01;
     return false;
   }
 
   function sideLabel(s) {
     const raw = String(s ?? "").toLowerCase();
+    if (raw === "mixed") return "多/空";
     if (raw === "long" || raw === "1" || raw === "buy") return "多";
     if (raw === "short" || raw === "-1" || raw === "sell") return "空";
     return Number(s) > 0 ? "多" : "空";
@@ -294,6 +316,7 @@ export function useKolvipSig() {
   function rowSideUp(row) {
     const s = row?.side;
     const raw = String(s ?? "").toLowerCase();
+    if (raw === "mixed") return true;
     if (raw === "long" || raw === "1" || raw === "buy") return true;
     if (raw === "short" || raw === "-1" || raw === "sell") return false;
     return Number(s) > 0;
