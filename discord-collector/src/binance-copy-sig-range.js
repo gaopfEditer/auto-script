@@ -37,7 +37,63 @@ export function sigRangeWindowLabel(sigRange) {
 export function copyCardRowId(card) {
   if (!card || typeof card !== "object") return "";
   const c = /** @type {Record<string, unknown>} */ (card);
-  return String(c.tweet_id || c.id || c.content_id || "").trim();
+  const top = String(c.tweet_id || c.id || c.content_id || "").trim();
+  if (top) return top;
+  const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
+      : {};
+  const fromSettle = String(st.content_id ?? st.close_content_id ?? st.open_content_id ?? "").trim();
+  return fromSettle;
+}
+
+/**
+ * @param {unknown} card
+ */
+export function leadIdFromCard(card) {
+  if (!card || typeof card !== "object") return "";
+  const c = /** @type {Record<string, unknown>} */ (card);
+  const h = String(c.user_handle || "").trim();
+  if (h.startsWith("copy-")) return h.slice(5);
+  const lid = String(c.list_id || "");
+  if (lid.startsWith("binance:copy:")) return lid.split(":").pop() || "";
+  const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
+  const sid = String(sig.list_id ?? sig.lead_id ?? "").trim();
+  if (sid.startsWith("binance:copy:")) return sid.split(":").pop() || "";
+  return "";
+}
+
+/**
+ * Operate API 行常缺结算字段；本地 cards.db 更完整时应在同 id 合并中胜出。
+ * @param {unknown} card
+ */
+export function copyCardSettlementScore(card) {
+  if (!card || typeof card !== "object") return 0;
+  const c = /** @type {Record<string, unknown>} */ (card);
+  const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
+      : {};
+  let score = 1;
+  if (c.created_at || c.display_time) score += 2;
+  if (c.list_id || c.user_handle) score += 2;
+  if (!st || typeof st !== "object") return score;
+  if (st.status === "settled") score += 28;
+  else if (st.status === "open") score += 10;
+  if (st.role === "close") score += 18;
+  else if (st.role === "round") score += 14;
+  else if (st.role === "open") score += 2;
+  if (st.pnl_pct != null && Number.isFinite(Number(st.pnl_pct))) score += 12;
+  if (st.close_time || st.settled_at) score += 6;
+  if (st.open_time) score += 2;
+  const legs =
+    sig.copy_round_legs && typeof sig.copy_round_legs === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_round_legs)
+      : {};
+  if (legs.close_time || legs.pnl_pct != null) score += 4;
+  return score;
 }
 
 /**
@@ -73,19 +129,43 @@ export function copyCardTradeAnchorMs(card) {
 export function mergeCopyCardPools(...pools) {
   /** @type {Map<string, Record<string, unknown>>} */
   const byId = new Map();
+  const put = (card, key) => {
+    const prev = byId.get(key);
+    if (!prev || copyCardSettlementScore(card) >= copyCardSettlementScore(prev)) {
+      byId.set(key, /** @type {Record<string, unknown>} */ (card));
+    }
+  };
   for (const pool of pools) {
     for (const card of pool || []) {
       if (!card || typeof card !== "object") continue;
       const id = copyCardRowId(card);
       const c = /** @type {Record<string, unknown>} */ (card);
-      if (id) byId.set(id, c);
+      if (id) put(c, id);
       else {
         const key = `anon:${String(c.author || "")}:${String(c.created_at || "")}:${String(c.list_id || "")}`;
-        byId.set(key, c);
+        put(c, key);
       }
     }
   }
   return [...byId.values()];
+}
+
+/**
+ * 博主明细：在 range 过滤后的全局池上，再并入该 lead 的本地 cards.db 子集（避免 Operate 窗口截断）。
+ * @param {unknown[]} mergedPool
+ * @param {unknown[]} localPool
+ * @param {string} leadId
+ * @param {string} sigRange
+ * @param {number} [nowMs]
+ */
+export function mergeBloggerCopyCardsForRange(mergedPool, localPool, leadId, sigRange, nowMs = Date.now()) {
+  const want = String(leadId || "").trim();
+  if (!want) return filterCopyCardsBySigRange(mergedPool, sigRange, nowMs);
+  const localLead = (localPool || []).filter((c) => leadIdFromCard(c) === want);
+  return mergeCopyCardPools(
+    filterCopyCardsBySigRange(mergedPool, sigRange, nowMs),
+    filterCopyCardsBySigRange(localLead, sigRange, nowMs),
+  );
 }
 
 /**

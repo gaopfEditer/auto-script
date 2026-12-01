@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildSigWindowMeta,
+  copyCardRowId,
+  copyCardSettlementScore,
   copyCardTradeAnchorMs,
   dedupeCopyTradeRows,
   filterCopyCardsBySigRange,
+  mergeBloggerCopyCardsForRange,
+  mergeCopyCardPools,
 } from "./binance-copy-sig-range.js";
 import { cardToHistoryRow } from "./binance-copy-sig-sync.js";
 import { buildCopyPnlSnapshotPayload } from "./binance-copy-pnl-snapshot.js";
@@ -114,6 +118,88 @@ test("buildSigWindowMeta all is labeled local", () => {
   const w = buildSigWindowMeta("all", { coverage_from: "2026-10-01", coverage_to: "2026-11-30" });
   assert.equal(w.local_all, true);
   assert.match(w.label, /本地/);
+});
+
+test("mergeCopyCardPools keeps cards.db settled close over Operate stub", () => {
+  const operateStub = {
+    tweet_id: "trip-1",
+    author: "Eth孙满仓",
+    list_id: "binance:copy:99",
+    signal: { copy_settlement: { status: "settled", role: "open", symbol: "ETHUSDT" } },
+  };
+  const localClose = {
+    tweet_id: "trip-1",
+    list_id: "binance:copy:99",
+    user_handle: "copy-99",
+    created_at: "2026-11-23T21:59:56+08:00",
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: "11-23, 21:59:56",
+        pnl_pct: 1.2,
+        symbol: "ETHUSDT",
+      },
+    },
+  };
+  const merged = mergeCopyCardPools([operateStub], [localClose]);
+  assert.equal(merged.length, 1);
+  assert.equal(copyCardSettlementScore(merged[0]), copyCardSettlementScore(localClose));
+  const st = /** @type {Record<string, unknown>} */ (merged[0]).signal?.copy_settlement;
+  assert.equal(st.role, "close");
+});
+
+test("mergeBloggerCopyCardsForRange injects local lead cards after short Operate window", () => {
+  const ETH_LEAD = "5221328836951983617";
+  const NOW = Date.parse("2026-12-01T08:49:00+08:00");
+  const operateRecent = {
+    tweet_id: "op-recent",
+    author: "Eth孙满仓",
+    list_id: `binance:copy:${ETH_LEAD}`,
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: "11-29, 21:23:52",
+        pnl_pct: 2,
+      },
+    },
+  };
+  const localOnly = Array.from({ length: 36 }, (_, i) => ({
+    tweet_id: `db-close-${i}`,
+    list_id: `binance:copy:${ETH_LEAD}`,
+    created_at: `2026-11-${String(12 + (i % 17)).padStart(2, "0")}T12:00:00+08:00`,
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: `11-${String(12 + (i % 17)).padStart(2, "0")}, 12:00:00`,
+        pnl_pct: 0.5,
+        symbol: "ETHUSDT",
+      },
+    },
+  }));
+  localOnly.push({
+    tweet_id: "db-close-nov24",
+    list_id: `binance:copy:${ETH_LEAD}`,
+    created_at: "2026-11-24T13:23:19+08:00",
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: "11-24, 13:23:19",
+        pnl_pct: 0.8,
+        symbol: "ETHUSDT",
+      },
+    },
+  });
+  const operatePool = [operateRecent];
+  const mergedFor30 = mergeBloggerCopyCardsForRange(operatePool, localOnly, ETH_LEAD, "30", NOW);
+  assert.ok(mergedFor30.length >= 37);
+  const mergedFor7 = mergeBloggerCopyCardsForRange(operatePool, localOnly, ETH_LEAD, "7", NOW);
+  const nov24 = mergedFor7.find((c) => copyCardRowId(c) === "db-close-nov24");
+  assert.ok(nov24, "11-24 close should remain in 7d window");
+  assert.ok(mergedFor7.length >= 6);
 });
 
 test("filterCopyCardsBySigRange keeps label close_time in 30d window", () => {

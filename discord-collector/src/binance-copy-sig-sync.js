@@ -27,6 +27,8 @@ import {
   computeSigCoverageFromRows,
   dedupeCopyTradeRows,
   filterCopyCardsBySigRange,
+  leadIdFromCard,
+  mergeBloggerCopyCardsForRange,
   mergeCopyCardPools,
 } from "./binance-copy-sig-range.js";
 import { saveBinanceCopySigCardsPool } from "./binance-copy-sig-store.js";
@@ -88,13 +90,7 @@ async function fetchJson(base, path, timeoutMs = 15000) {
 /**
  * @param {string} range
  */
-export function leadIdFromCard(card) {
-  const h = String(card?.user_handle || "").trim();
-  if (h.startsWith("copy-")) return h.slice(5);
-  const lid = String(card?.list_id || "");
-  if (lid.startsWith("binance:copy:")) return lid.split(":").pop() || "";
-  return "";
-}
+export { leadIdFromCard } from "./binance-copy-sig-range.js";
 
 /**
  * 已结算回合的开仓腿：只计平仓腿，避免重复计入历史。
@@ -426,15 +422,24 @@ export async function syncBinanceCopySigLocal(opts = {}) {
       log.warn(`Operate cards ${apiRange}: ${/** @type {Error} */ (e).message}`);
     }
   }
-  if (!poolChunks.length) {
-    throw new Error(`Operate 带单卡片不可用 (${base})`);
+  const localOperatePool = loadOperateCopyCardsFromLocalDb();
+  if (!poolChunks.length && !localOperatePool.length) {
+    throw new Error(`Operate 带单卡片不可用 (${base})，且本地 cards.db 为空`);
   }
-  mergedPool = mergeCopyCardPools(...poolChunks, loadOperateCopyCardsFromLocalDb());
+  mergedPool = mergeCopyCardPools(...poolChunks, localOperatePool);
   await saveBinanceCopySigCardsPool({
     count: mergedPool.length,
+    local_db_count: localOperatePool.length,
     merged_at: new Date().toISOString(),
-    sources: ["operate:last_90d/30d/7d", "local:cards.db"],
+    sources: poolChunks.length
+      ? ["operate:last_90d/30d/7d", "local:cards.db"]
+      : ["local:cards.db"],
   });
+  if (localOperatePool.length) {
+    log.info(`币安带单合并池 · Operate ${poolChunks.reduce((n, p) => n + p.length, 0)} + 本地 ${localOperatePool.length} → ${mergedPool.length}`);
+  } else {
+    log.warn("币安带单同步未读到本地 cards.db，明细可能少于 DB");
+  }
 
   for (const range of ranges) {
     const cards = filterCopyCardsBySigRange(mergedPool, range);
@@ -539,16 +544,22 @@ export async function syncBinanceCopySigLocal(opts = {}) {
           String(l?.name ?? "").trim() === name ||
           (lidForName && String(l?.id ?? "") === lidForName),
       );
-      const authorCards = (cards || []).filter((c) =>
-        cardBelongsToCopyBlogger(c, name, lidForName ?? ""),
+      const bloggerLeadId = String(leadConfig?.id ?? lidForName ?? "").trim();
+      const bloggerCards = mergeBloggerCopyCardsForRange(
+        mergedPool,
+        localOperatePool,
+        bloggerLeadId,
+        range,
+        snapshotAtMs,
       );
+      const authorCards = bloggerCards.filter((c) => cardBelongsToCopyBlogger(c, name, bloggerLeadId));
       const blogger = buildBloggerPayload(
         name,
-        cards,
+        bloggerCards,
         /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
         overlays,
         bloggerMeta,
-        { sigRange: range, leadId: lidForName ?? "" },
+        { sigRange: range, leadId: bloggerLeadId },
       );
       blogger.profile = buildCopyLeadProfile({
         name,

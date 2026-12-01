@@ -6,7 +6,11 @@ import {
   copyOpenUnrealizedPnlPct,
 } from "./binance-copy-open-snapshot.js";
 import { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
-import { filterCopyCardsBySigRange } from "./binance-copy-sig-range.js";
+import {
+  filterCopyCardsBySigRange,
+  mergeBloggerCopyCardsForRange,
+  mergeCopyCardPools,
+} from "./binance-copy-sig-range.js";
 import {
   buildBloggerPayload,
   cardBelongsToCopyBlogger,
@@ -228,6 +232,80 @@ test("isCopySettledOpenLegCard excludes settled open legs from history pool", ()
     isCopySettledOpenLegCard(ethStyleCloseCard("c1", "11-28, 10:00:00", "2026-11-28T10:00:00+08:00")),
     false,
   );
+});
+
+test("buildBloggerPayload full local db-like pool after operate abort", () => {
+  const NOW = Date.parse("2026-12-01T08:49:00+08:00");
+  /** Operate last_30d/7d 中断时仅剩少量近期卡（与 DB 不重叠） */
+  const operateShort = Array.from({ length: 5 }, (_, i) => ({
+    tweet_id: `op-only-${i}`,
+    author: "Eth孙满仓",
+    list_id: `binance:copy:${ETH_LEAD}`,
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time: `11-2${6 + i}, 08:00:00`,
+        pnl_pct: 1,
+        symbol: "ETHUSDT",
+      },
+    },
+  }));
+  const localCloses = Array.from({ length: 37 }, (_, i) => ({
+    tweet_id: `lc-${i}`,
+    list_id: `binance:copy:${ETH_LEAD}`,
+    created_at:
+      i === 20
+        ? "2026-11-24T13:23:19+08:00"
+        : `2026-11-${String(12 + (i % 15)).padStart(2, "0")}T10:00:00+08:00`,
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "close",
+        close_time:
+          i === 20 ? "11-24, 13:23:19" : `11-${String(12 + (i % 15)).padStart(2, "0")}, 10:00:00`,
+        pnl_pct: 0.6,
+        symbol: i % 3 === 0 ? "HYPEUSDT" : "ETHUSDT",
+      },
+    },
+  }));
+  const mergedAll = mergeBloggerCopyCardsForRange(operateShort, localCloses, ETH_LEAD, "all", NOW);
+  const bloggerAll = buildBloggerPayload(
+    "Eth孙满仓",
+    mergedAll,
+    { trip_count: 36 },
+    {},
+    {},
+    { sigRange: "all", leadId: ETH_LEAD },
+  );
+  assert.equal(bloggerAll.history.length, 42);
+  const merged30 = mergeBloggerCopyCardsForRange(
+    mergeCopyCardPools(operateShort),
+    localCloses,
+    ETH_LEAD,
+    "30",
+    NOW,
+  );
+  const blogger30 = buildBloggerPayload(
+    "Eth孙满仓",
+    merged30,
+    { trip_count: 36 },
+    {},
+    {},
+    { sigRange: "30", leadId: ETH_LEAD },
+  );
+  assert.ok(blogger30.history.length >= 37);
+  const merged7 = mergeBloggerCopyCardsForRange(operateShort, localCloses, ETH_LEAD, "7", NOW);
+  const blogger7 = buildBloggerPayload(
+    "Eth孙满仓",
+    merged7,
+    { trip_count: 6 },
+    {},
+    {},
+    { sigRange: "7", leadId: ETH_LEAD },
+  );
+  assert.ok(blogger7.history.length >= 6);
+  assert.ok(blogger7.history.some((h) => String(h.close_time).includes("11-24")));
 });
 
 test("buildBloggerPayload Eth-like: lead_id + label times fill 30d history", () => {
