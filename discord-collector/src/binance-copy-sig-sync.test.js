@@ -6,7 +6,7 @@ import {
   copyOpenUnrealizedPnlPct,
 } from "./binance-copy-open-snapshot.js";
 import { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
-import { buildBloggerPayload, cardToHistoryRow } from "./binance-copy-sig-sync.js";
+import { buildBloggerPayload, cardToHistoryRow, enrichCopyBloggerMissingCoins } from "./binance-copy-sig-sync.js";
 
 test("copy open snapshot pnl matches operate price move percent", () => {
   assert.equal(copyOpenUnrealizedPnlPct(100, 102, false), 2);
@@ -100,6 +100,43 @@ test("buildBloggerPayload all range stats from cards not leadRow", () => {
   assert.equal(only30.stat.count, 1);
   assert.equal(allLocal.stat.count, 2);
   assert.notEqual(only30.stat.win_rate, allLocal.stat.win_rate);
+});
+
+test("enrichCopyBloggerMissingCoins fills coin from cards by id", () => {
+  const cards = [
+    {
+      tweet_id: "open-x",
+      author: "Eth孙满仓",
+      signal: {
+        copy_settlement: { status: "open", side: "long" },
+        copy_round_legs: { symbol: "SOLUSDT" },
+      },
+    },
+  ];
+  const detail = {
+    open: [{ id: "open-x", side: "long", status: "open" }],
+    history: [],
+  };
+  const next = enrichCopyBloggerMissingCoins("Eth孙满仓", detail, cards);
+  assert.equal(next.open[0].coin, "SOL");
+});
+
+test("buildBloggerPayload uses official wins losses when by_lead has both", () => {
+  const cards = [
+    {
+      tweet_id: "c1",
+      author: "Eth孙满仓",
+      signal: {
+        copy_settlement: { status: "settled", pnl_pct: 1, symbol: "ETHUSDT" },
+        copy_round_legs: { open_time: "2026-11-28T08:00:00+08:00" },
+      },
+    },
+  ];
+  const leadRow = { trip_count: 36, win_rate_pct: 91.7, wins: 33, losses: 3 };
+  const w30 = buildBloggerPayload("Eth孙满仓", cards, leadRow, {}, {}, { sigRange: "30" });
+  assert.equal(w30.stat.count, 36);
+  assert.equal(w30.stat.wins, 33);
+  assert.equal(w30.stat.losses, 3);
 });
 
 test("buildBloggerPayload all stat count 不低于 30d by_lead", () => {

@@ -11,6 +11,7 @@ import {
   readTelegramChannelProfiles,
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
+import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -897,15 +898,7 @@ export function mapOperateCopyTradeCard(card) {
   const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
   if (settlement.status === "settled" && settlement.role === "open") return null;
   const rawAction = firstText(sig.raw_action, String(card.raw_text || "").split(/\s/)[0]);
-  const coins = Array.isArray(sig.coins) ? sig.coins.map((c) => String(c).trim()).filter(Boolean) : [];
-  const symbol = firstText(
-    legs.symbol,
-    settlement.symbol,
-    sig.symbol_pair,
-    coins[0],
-    sig.symbol,
-    sig.pair,
-  );
+  const { symbol } = resolveCopyTradeSymbol(card);
   const direction = copyDirectionLabel(sig);
   const entry = firstText(sig.entry, Array.isArray(sig.entries) ? sig.entries[0] : "");
   let baseText = firstText(sig.summary, card.text, card.display_blurb, card.raw_text) || "带单操作";

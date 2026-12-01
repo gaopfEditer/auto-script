@@ -30,6 +30,10 @@ const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
 const snapHistory = computed(() =>
   Array.isArray(sig.pnlSnapshots?.history) ? sig.pnlSnapshots.history.slice(0, 6) : [],
 );
+const latestSnapRows = computed(() => {
+  const rows = latestSnap.value?.rows;
+  return Array.isArray(rows) ? rows : [];
+});
 const historyCountDisplay = computed(() => {
   const official = Number(sig.stat?.count);
   const local = sig.history.length;
@@ -103,6 +107,17 @@ const historyCountDisplay = computed(() => {
           </span>
           · {{ latestSnap.open_count ?? 0 }} 笔未平
         </p>
+        <ul v-if="latestSnapRows.length" class="kv-snap-open">
+          <li v-for="r in latestSnapRows" :key="`${r.id || ''}-${r.open_time || ''}`">
+            <b>{{ sig.rowCoin(r) }}</b>
+            <span class="kv-snap-side" :class="sig.rowSideUp(r) ? 'up' : 'dn'">{{ sig.sideLabel(r.side) }}</span>
+            <span
+              v-if="r.pnl_pct != null"
+              class="n"
+              :class="Number(r.pnl_pct) >= 0 ? 'up' : 'dn'"
+            >{{ Number(r.pnl_pct) > 0 ? "+" : "" }}{{ r.pnl_pct }}%</span>
+          </li>
+        </ul>
         <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
           <li v-for="(h, i) in snapHistory" :key="i">
             <span :title="sig.fmtOpenTimeTitle({ at: h.snapshot_at })">{{
@@ -274,6 +289,24 @@ h3 small {
 .kv-snap-sum {
   padding: 0 !important;
   margin: 0 0 0.35rem;
+}
+.kv-snap-open {
+  list-style: none;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  font-size: 0.68rem;
+}
+.kv-snap-open li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+  padding: 0.14rem 0;
+  border-bottom: 1px solid rgba(64, 66, 73, 0.6);
+}
+.kv-snap-side {
+  color: #949ba4;
+  font-size: 0.65rem;
 }
 .kv-snap-hist {
   list-style: none;

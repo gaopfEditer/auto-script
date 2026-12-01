@@ -4,6 +4,7 @@ import {
   augmentCopyRankRowFromLeadRow,
   augmentCopyStatFromLeadRow,
   buildCopySettledCountNote,
+  pickOfficialCopyWinsLosses,
 } from "./binance-copy-stat-augment.js";
 import { mergeEnabledCopyLeadsIntoRankList } from "./copy-lead-profile.js";
 
@@ -59,6 +60,13 @@ test("augmentCopyStatFromLeadRow 7d uses official when cards sparse", () => {
 test("buildCopySettledCountNote when official exceeds local rows", () => {
   assert.equal(buildCopySettledCountNote(36, 6), "官方已结算 36，本地明细 6");
   assert.equal(buildCopySettledCountNote(6, 6), null);
+});
+
+test("pickOfficialCopyWinsLosses requires explicit wins and losses matching trip_count", () => {
+  assert.equal(pickOfficialCopyWinsLosses({ trip_count: 10, win_count: 8 }, 10), null);
+  const ok = pickOfficialCopyWinsLosses({ trip_count: 36, wins: 33, losses: 3 }, 36);
+  assert.deepEqual(ok, { wins: 33, losses: 3 });
+  assert.equal(pickOfficialCopyWinsLosses({ trip_count: 36, wins: 33, losses: 2 }, 36), null);
 });
 
 test("augmentCopyRankRowFromLeadRow all floor via byLead30", () => {

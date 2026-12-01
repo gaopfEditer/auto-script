@@ -1,6 +1,7 @@
 /**
  * 币安带单未平仓：按快照时刻市价估算浮动盈亏（价幅 %，与 operate round_trips 已平仓口径一致）。
  */
+import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
 
 export const COPY_SNAPSHOT_TZ = "Asia/Shanghai";
 export const COPY_SNAPSHOT_PNL_LABEL = "当时结算盈亏";
@@ -28,8 +29,7 @@ export function resolveCopyOpenMarkInputs(card) {
     sig.copy_settlement && typeof sig.copy_settlement === "object"
       ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
       : {};
-  const coins = Array.isArray(sig.coins) ? sig.coins : [];
-  let sym = String(st.symbol || sig.symbol_pair || coins[0] || "").trim().toUpperCase();
+  let sym = resolveCopyTradeSymbol(c).symbol.trim().toUpperCase();
   if (sym && !sym.endsWith("USDT")) sym = `${sym.replace(/USD$/i, "")}USDT`;
   if (!sym) return null;
 

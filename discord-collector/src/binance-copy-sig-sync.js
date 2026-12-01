@@ -33,7 +33,14 @@ import { saveBinanceCopySigCardsPool } from "./binance-copy-sig-store.js";
 import {
   augmentCopyStatFromLeadRow,
   buildCopySettledCountNote,
+  pickOfficialCopyWinsLosses,
 } from "./binance-copy-stat-augment.js";
+import {
+  ensureRowCoinFields,
+  hydrateCopyBloggerTradeCoins,
+  resolveCopyTradeSymbol,
+  shortCoinLabel,
+} from "./binance-copy-trade-symbol.js";
 
 export { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
 
@@ -104,8 +111,7 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
   const legs =
     sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
-  const sym = String(st.symbol || rt.symbol || sig.symbol_pair || (sig.coins || [])[0] || "").trim();
-  const coin = sym.replace(/USDT.*$/i, "").replace(/USD$/i, "").trim() || sym;
+  const { symbol: sym, coin } = resolveCopyTradeSymbol(card);
   const pnlRaw = st.pnl_pct ?? rt.actual_pnl_pct ?? legs.pnl_pct;
   const pnl = pnlRaw != null ? Number(pnlRaw) : null;
   const rRaw = st.actual_r ?? path.actual_r ?? rt.actual_r ?? legs.actual_r;
@@ -239,8 +245,8 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
       ? `已去重 ${settledDeduped.removedDuplicates + openDeduped.removedDuplicates} 条完全重复记录（同 id / 同开单指纹）`
       : null;
 
-  const wins = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) > 0.01).length;
-  const losses = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) < -0.01).length;
+  let wins = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) > 0.01).length;
+  let losses = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) < -0.01).length;
   const count = settled.length;
   const sumR = settled.reduce((s, h) => s + (Number(h.r) || 0), 0);
   const sumU = settled.reduce((s, h) => {
@@ -260,6 +266,14 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
   const statCount = augmented.count;
   const statWr = augmented.winRate;
   const plU = augmented.sumU ? augmented.sumU : null;
+  const officialWl = pickOfficialCopyWinsLosses(
+    /** @type {Record<string, unknown>|null} */ (leadRow && typeof leadRow === "object" ? leadRow : null),
+    statCount,
+  );
+  if (officialWl) {
+    wins = officialWl.wins;
+    losses = officialWl.losses;
+  }
   const localHistoryCount = settled.length;
   const settledCountNote = buildCopySettledCountNote(statCount, localHistoryCount);
 
@@ -545,4 +559,60 @@ export async function syncBinanceCopySigLocal(opts = {}) {
   });
 
   return { ok: true, ...meta, bloggerCount: allNames.size, bloggersDone, nightlyOpenSnapshots };
+}
+
+/**
+ * 读盘 blogger 时：用 Operate 卡片重补缺失币种（不重算盈亏）。
+ * @param {string} name
+ * @param {Record<string, unknown>} detail
+ * @param {unknown[]|null} [cards]
+ */
+export function enrichCopyBloggerMissingCoins(name, detail, cards = null) {
+  if (!detail || typeof detail !== "object") return detail;
+  const bloggerName = String(name || "").trim();
+  let pool = cards;
+  if (!pool) {
+    pool = loadOperateCopyCardsFromLocalDb().filter((c) => String(c?.author || "").trim() === bloggerName);
+  }
+  if (!Array.isArray(pool) || !pool.length) return hydrateCopyBloggerTradeCoins(detail);
+  /** @type {Map<string, { coin: string, symbol: string }>} */
+  const byId = new Map();
+  for (const c of pool) {
+    const row = cardToHistoryRow(c);
+    if (!row.id || shortCoinLabel(row) === "–") continue;
+    byId.set(String(row.id), { coin: String(row.coin), symbol: String(row.symbol) });
+  }
+  const patchRow = (row) => {
+    if (!row || typeof row !== "object") return row;
+    const r = /** @type {Record<string, unknown>} */ (row);
+    if (shortCoinLabel(r) !== "–") return ensureRowCoinFields(r);
+    const id = String(r.id ?? "").trim();
+    const hit = id ? byId.get(id) : null;
+    if (hit) return { ...r, coin: hit.coin, symbol: hit.symbol };
+    return ensureRowCoinFields(r);
+  };
+  const patchList = (list) => (Array.isArray(list) ? list.map(patchRow) : list);
+  /** @type {Record<string, unknown>} */
+  const out = { ...detail };
+  out.open = patchList(/** @type {unknown} */ (out.open));
+  out.history = patchList(/** @type {unknown} */ (out.history));
+  const snaps = out.pnl_snapshots;
+  if (snaps && typeof snaps === "object") {
+    const s = /** @type {Record<string, unknown>} */ ({ ...snaps });
+    if (s.latest && typeof s.latest === "object") {
+      const latest = /** @type {Record<string, unknown>} */ ({ ...s.latest });
+      latest.rows = patchList(latest.rows);
+      s.latest = latest;
+    }
+    if (Array.isArray(s.history)) {
+      s.history = s.history.map((ent) => {
+        if (!ent || typeof ent !== "object") return ent;
+        const e = /** @type {Record<string, unknown>} */ ({ ...ent });
+        e.rows = patchList(e.rows);
+        return e;
+      });
+    }
+    out.pnl_snapshots = s;
+  }
+  return hydrateCopyBloggerTradeCoins(out);
 }
