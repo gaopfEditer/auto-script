@@ -34,7 +34,7 @@ function isActive(tab) {
         {{ t.label }}
       </RouterLink>
     </nav>
-    <div class="manual-stats-scroll">
+    <div class="manual-stats-scroll thin-scroll">
       <RouterView />
     </div>
   </div>

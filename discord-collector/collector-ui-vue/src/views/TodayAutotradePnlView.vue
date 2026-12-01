@@ -20,6 +20,10 @@ import {
   recomputeLockedMtmPnlPct,
   serializeMtmLocksForCache,
 } from "../../../src/today-autotrade-pnl-mtm-lock.js";
+import {
+  buildTodayPnlChannelTopN,
+  TODAY_PNL_CHANNEL_RANK_BY,
+} from "../../../src/today-pnl-channel-stats.js";
 
 defineOptions({ name: "TodayAutotradePnlView" });
 
@@ -58,6 +62,10 @@ const selectedSourceBuckets = ref(new Set(["kolvip"]));
 const mtmByCardId = ref({});
 const mtmSweepActive = ref(false);
 let mtmInFlight = 0;
+/** 用户点「统一按现价结算」后置 true，并展示右侧频道榜 */
+const channelRankVisible = ref(false);
+/** @type {import('vue').Ref<ReturnType<typeof buildTodayPnlChannelTopN> | null>} */
+const channelRankSnapshot = ref(null);
 
 function shanghaiTodayYmd() {
   return new Intl.DateTimeFormat("en-CA", {
@@ -301,6 +309,24 @@ watch(batchMarginInput, () => persistMarginCache());
 watch(leverageOverrides, () => persistMarginCache(), { deep: true });
 watch(batchLeverageInput, () => persistMarginCache());
 watch(mtmByCardId, () => persistMarginCache(), { deep: true });
+
+function hideChannelRankCard() {
+  channelRankVisible.value = false;
+  channelRankSnapshot.value = null;
+}
+
+watch([selectedSourceBuckets, selectedDayYmd], () => hideChannelRankCard());
+
+function refreshChannelRankSnapshot() {
+  const scenarioRows = rows.value.map((t) => ({
+    ...t,
+    channelName: displayChannelLabel(t),
+  }));
+  channelRankSnapshot.value = buildTodayPnlChannelTopN(scenarioRows, {
+    channelLabel: (t) => String(t.channelName ?? "—"),
+  });
+  channelRankVisible.value = true;
+}
 
 const trades = computed(() => (Array.isArray(data.value?.trades) ? data.value.trades : []));
 
@@ -615,12 +641,33 @@ function ensureOpenPositionsSettled() {
 }
 
 /** @param {boolean} [force] 手动「统一按现价结算」为 true，会覆盖已锁定结果 */
-function settleOpenPositions(force = false) {
+async function settleOpenPositions(force = false) {
   const open = filteredTrades.value.filter((t) => !t.closed);
-  for (const t of open) {
-    void markOneOpenRow(Number(t.cardId), { force });
-  }
+  await Promise.all(open.map((t) => markOneOpenRow(Number(t.cardId), { force })));
 }
+
+/** 一次性市价结算完成后刷新右侧频道 TOP5 */
+async function onSettleOnceClick() {
+  await settleOpenPositions(true);
+  refreshChannelRankSnapshot();
+}
+
+/** @param {{ symbol: string, direction: string, pnlUsdt: number } | null | undefined} w */
+function fmtBestWinLine(w) {
+  if (!w) return "—";
+  const sym = String(w.symbol ?? "").trim() || "—";
+  const dir = String(w.direction ?? "").trim() || "—";
+  const pnl = Number(w.pnlUsdt);
+  const pnlStr = Number.isFinite(pnl) ? `${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} U` : "—";
+  return `${sym} ${dir} · ${pnlStr}`;
+}
+
+const channelRankRankLabel = computed(() => {
+  if (channelRankSnapshot.value?.rankBy === TODAY_PNL_CHANNEL_RANK_BY) {
+    return "按频道合计盈亏 U 排序";
+  }
+  return "按频道合计盈亏排序";
+});
 
 async function publishPickerToOperate() {
   if (!selectedRows.value.length) {
@@ -843,7 +890,7 @@ onUnmounted(() => {
               ? `按现价统一结算当前筛选下未平仓（${selectedDayYmd}）`
               : '当前筛选下无未平仓'
           "
-          @click="settleOpenPositions(true)"
+          @click="onSettleOnceClick"
         >
           {{ mtmSweepActive ? "现价结算中…" : "统一按现价结算" }}
         </button>
@@ -875,6 +922,8 @@ onUnmounted(() => {
 
     <p v-if="error" class="err">{{ error }}</p>
 
+    <div class="pnl-body">
+      <div class="pnl-body-main">
     <section v-if="rows.length" class="table-wrap">
       <table class="tbl">
         <thead>
@@ -1023,6 +1072,49 @@ onUnmounted(() => {
       当前来源筛选下无可展示卡，可勾选「实时带单」或「telegram」。
     </p>
     <p v-else-if="!loading" class="empty">今日暂无可结算卡（collect:ui 需加载最新 API）。</p>
+      </div>
+
+      <aside
+        v-if="channelRankVisible && channelRankSnapshot"
+        class="channel-rank-card thin-scroll"
+        aria-label="频道盈亏排行"
+      >
+        <header class="channel-rank-head">
+          <h2 class="channel-rank-title">频道 TOP5</h2>
+          <p class="channel-rank-sub">
+            当前筛选 · 已纳入 {{ channelRankSnapshot.settledCount }} 笔（路径已结 + 市价锁定）
+          </p>
+          <p class="channel-rank-rule muted">{{ channelRankRankLabel }}</p>
+        </header>
+        <ol class="channel-rank-list">
+          <li
+            v-for="(ch, idx) in channelRankSnapshot.channels"
+            :key="ch.channelKey"
+            class="channel-rank-item"
+          >
+            <span class="channel-rank-idx">{{ idx + 1 }}</span>
+            <div class="channel-rank-detail">
+              <p class="channel-rank-name">{{ ch.channelName }}</p>
+              <p class="channel-rank-meta">
+                盈利 <strong>{{ ch.winCount }}</strong> 笔 · 胜率
+                <strong>{{ ch.winRatePct }}%</strong>
+                <span class="muted">（{{ ch.tradeCount }} 笔纳入）</span>
+              </p>
+              <p class="channel-rank-total" :class="ch.totalPnlUsdt >= 0 ? 'up' : 'down'">
+                合计 {{ ch.totalPnlUsdt >= 0 ? "+" : "" }}{{ ch.totalPnlUsdt.toFixed(2) }} U
+              </p>
+              <p class="channel-rank-best">
+                最大盈利：
+                <span :class="ch.bestWin ? 'up' : 'muted'">{{ fmtBestWinLine(ch.bestWin) }}</span>
+              </p>
+            </div>
+          </li>
+        </ol>
+        <p v-if="!channelRankSnapshot.channels.length" class="channel-rank-empty muted">
+          当前场景下无可统计频道
+        </p>
+      </aside>
+    </div>
 
     <div v-if="pickerOpen" class="modal-backdrop" @click.self="closePicker">
       <div class="modal-panel" role="dialog" aria-modal="true">
@@ -1052,7 +1144,7 @@ onUnmounted(() => {
           </div>
         </header>
         <p v-if="publishMessage" class="modal-publish-msg">{{ publishMessage }}</p>
-        <div class="modal-body">
+        <div class="modal-body thin-scroll">
           <table class="tbl modal-tbl">
             <thead>
               <tr>
@@ -1120,10 +1212,129 @@ onUnmounted(() => {
 <style scoped>
 .today-pnl-page {
   box-sizing: border-box;
-  max-width: 1180px;
+  max-width: 100%;
   margin: 0 auto;
   padding: 1rem 1.5rem 2.5rem;
   min-height: min-content;
+}
+.pnl-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  max-width: 1520px;
+  margin: 0 auto;
+}
+.pnl-body-main {
+  flex: 1;
+  min-width: 0;
+}
+.channel-rank-card {
+  width: 288px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0.75rem;
+  max-height: min(78vh, 640px);
+  overflow-y: auto;
+  background: #2b2d31;
+  border: 1px solid #404249;
+  border-radius: 14px;
+  padding: 1rem 1rem 1.1rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.channel-rank-head {
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid #404249;
+}
+.channel-rank-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f2f3f5;
+}
+.channel-rank-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: #b5bac1;
+  line-height: 1.35;
+}
+.channel-rank-rule {
+  margin: 0.35rem 0 0;
+  font-size: 0.72rem;
+}
+.channel-rank-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.channel-rank-item {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.45rem;
+  border-radius: 10px;
+  background: #1e1f22;
+  border: 1px solid #36373d;
+}
+.channel-rank-idx {
+  flex-shrink: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #dbdee1;
+  background: #404249;
+  border-radius: 6px;
+}
+.channel-rank-detail {
+  flex: 1;
+  min-width: 0;
+}
+.channel-rank-name {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #f2f3f5;
+  word-break: break-word;
+}
+.channel-rank-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: #b5bac1;
+  line-height: 1.35;
+}
+.channel-rank-total {
+  margin: 0.3rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.channel-rank-best {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  color: #949ba4;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.channel-rank-empty {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  text-align: center;
+}
+@media (max-width: 1100px) {
+  .pnl-body {
+    flex-direction: column;
+  }
+  .channel-rank-card {
+    width: 100%;
+    position: static;
+    max-height: none;
+  }
 }
 .hero {
   background: linear-gradient(145deg, #1e1f22 0%, #2b2d31 55%, #1a3d2e 100%);
@@ -1401,7 +1612,7 @@ onUnmounted(() => {
   padding: 1rem;
 }
 .modal-panel {
-  width: min(960px, 100%);
+  width: min(1160px, 100%);
   max-height: 88vh;
   background: #2b2d31;
   border: 1px solid #404249;
