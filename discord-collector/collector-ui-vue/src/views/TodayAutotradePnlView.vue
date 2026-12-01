@@ -6,6 +6,14 @@ import {
   publishTodayPnlSelection,
 } from "../lib/todayAutotradePnlApi.js";
 import { formatCardTime } from "../lib/discordSignalApi.js";
+import { resolveEvalLeverage } from "../lib/signalExecution.js";
+import {
+  applyTodayPnlLeverageBatch,
+  parseTodayPnlLeverageInput,
+  resolveTodayPnlDisplayLeverage,
+  TODAY_PNL_LEVERAGE_MAX,
+  TODAY_PNL_LEVERAGE_MIN,
+} from "../../../src/today-autotrade-pnl-leverage.js";
 
 defineOptions({ name: "TodayAutotradePnlView" });
 
@@ -29,6 +37,9 @@ let timer = 0;
 /** @type {import('vue').Ref<Record<string, number>>} */
 const marginOverrides = ref({});
 const batchMarginInput = ref("");
+/** @type {import('vue').Ref<Record<string, number>>} */
+const leverageOverrides = ref({});
+const batchLeverageInput = ref("");
 const selectedIds = ref(/** @type {Set<number>} */ (new Set()));
 const pickerOpen = ref(false);
 const publishLoading = ref(false);
@@ -212,6 +223,12 @@ function restoreMarginCache() {
     if (j?.batchDefault != null && batchMarginInput.value === "") {
       batchMarginInput.value = String(j.batchDefault);
     }
+    if (j?.leverages && typeof j.leverages === "object") {
+      leverageOverrides.value = { ...j.leverages };
+    }
+    if (j?.batchLeverageDefault != null && batchLeverageInput.value === "") {
+      batchLeverageInput.value = String(j.batchLeverageDefault);
+    }
   } catch {
     /* ignore */
   }
@@ -226,6 +243,8 @@ function persistMarginCache() {
       JSON.stringify({
         margins: marginOverrides.value,
         batchDefault: batchMarginInput.value,
+        leverages: leverageOverrides.value,
+        batchLeverageDefault: batchLeverageInput.value,
       }),
     );
   } catch {
@@ -235,6 +254,8 @@ function persistMarginCache() {
 
 watch(marginOverrides, () => persistMarginCache(), { deep: true });
 watch(batchMarginInput, () => persistMarginCache());
+watch(leverageOverrides, () => persistMarginCache(), { deep: true });
+watch(batchLeverageInput, () => persistMarginCache());
 
 const trades = computed(() => (Array.isArray(data.value?.trades) ? data.value.trades : []));
 
@@ -245,6 +266,22 @@ function marginFor(t) {
   const ov = marginOverrides.value[id];
   if (ov != null && Number.isFinite(Number(ov)) && Number(ov) > 0) return Number(ov);
   return Number(t.defaultMarginUsdt ?? t.marginUsdt ?? 2);
+}
+
+/** @param {Record<string, unknown>} t */
+function leverageFor(t) {
+  return resolveTodayPnlDisplayLeverage(
+    leverageOverrides.value,
+    t,
+    resolveEvalLeverage(t.symbol),
+  );
+}
+
+/** @param {Record<string, unknown>} t */
+function defaultLeverageFor(t) {
+  const fromTrade = Number(t.leverage);
+  if (Number.isFinite(fromTrade) && fromTrade > 0) return fromTrade;
+  return resolveEvalLeverage(t.symbol);
 }
 
 /** @param {Record<string, unknown>} t */
@@ -278,6 +315,7 @@ function enrichTrade(t) {
   return {
     ...t,
     effectiveMarginUsdt: marginFor(t),
+    effectiveLeverage: leverageFor(t),
     effectivePnlPct: pnlPct,
     effectivePnlUsdt: pnlUsdtFor(t, pnlPct),
     mtmStatus: mtm?.status ?? "",
@@ -371,6 +409,46 @@ function applyBatchMargin() {
   marginOverrides.value = next;
 }
 
+function applyBatchLeverage() {
+  const parsed = parseTodayPnlLeverageInput(batchLeverageInput.value);
+  if (!parsed.ok) {
+    error.value = parsed.error;
+    return;
+  }
+  error.value = "";
+  leverageOverrides.value = applyTodayPnlLeverageBatch(
+    filteredTrades.value,
+    leverageOverrides.value,
+    parsed.value,
+  );
+  void settleOpenPositions();
+}
+
+/** @param {number} cardId @param {string|number} v */
+function setRowLeverage(cardId, v) {
+  const parsed = parseTodayPnlLeverageInput(v);
+  if (!parsed.ok) return;
+  leverageOverrides.value = {
+    ...leverageOverrides.value,
+    [String(cardId)]: parsed.value,
+  };
+  const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
+  if (row && !row.closed) void markOneOpenRow(cardId);
+}
+
+function resetRowLeverage(cardId) {
+  const next = { ...leverageOverrides.value };
+  delete next[String(cardId)];
+  leverageOverrides.value = next;
+  const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
+  if (row && !row.closed) void markOneOpenRow(cardId);
+}
+
+function resetAllLeverages() {
+  leverageOverrides.value = {};
+  void settleOpenPositions();
+}
+
 /** @param {number} cardId @param {string|number} v */
 function setRowMargin(cardId, v) {
   const m = Number(v);
@@ -408,6 +486,7 @@ function buildPublishRows() {
     channelName: displayChannelLabel(t),
     symbol: t.symbol,
     marginUsdt: t.effectiveMarginUsdt,
+    leverage: t.effectiveLeverage,
     pnlPct: t.effectivePnlPct,
     pnlUsdt: t.effectivePnlUsdt,
     statusLabel: outcomeLabel(t),
@@ -438,7 +517,12 @@ async function markOneOpenRow(cardId) {
     [cardId]: { status: "pending" },
   };
   try {
-    const j = await markTodayPnlOpenCard(cardId, selectedDayYmd.value);
+    const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
+    const markLev = row ? leverageFor(row) : undefined;
+    const j = await markTodayPnlOpenCard(cardId, {
+      day: selectedDayYmd.value,
+      leverage: markLev,
+    });
     if (j?.skipped) {
       const next = { ...mtmByCardId.value };
       delete next[cardId];
@@ -639,6 +723,25 @@ onUnmounted(() => {
           class="margin-inp batch"
           placeholder="如 100"
         />
+        <label class="batch-label">批量设置杠杆 (x)</label>
+        <input
+          v-model="batchLeverageInput"
+          type="number"
+          :min="TODAY_PNL_LEVERAGE_MIN"
+          :max="TODAY_PNL_LEVERAGE_MAX"
+          step="1"
+          class="margin-inp batch"
+          placeholder="如 20"
+        />
+        <button
+          type="button"
+          class="btn-secondary"
+          title="将杠杆应用到当前来源筛选下全部行"
+          @click="applyBatchLeverage"
+        >
+          应用到全部
+        </button>
+        <button type="button" class="btn-secondary" @click="resetAllLeverages">恢复默认杠杆</button>
         <button type="button" class="btn-secondary" @click="applyBatchMargin">应用到全部</button>
         <button type="button" class="btn-secondary" @click="resetAllMargins">恢复默认基数</button>
         <button
@@ -701,6 +804,7 @@ onUnmounted(() => {
             <th>频道</th>
             <th>币种</th>
             <th>保证金 (U)</th>
+            <th>杠杆 (x)</th>
             <th>盈亏%</th>
             <th>盈亏U</th>
             <th>状态</th>
@@ -757,6 +861,26 @@ onUnmounted(() => {
                 @click="resetRowMargin(Number(t.cardId))"
               >
                 默认{{ t.defaultMarginUsdt ?? t.marginUsdt }}U
+              </button>
+            </td>
+            <td class="margin-cell">
+              <input
+                type="number"
+                :min="TODAY_PNL_LEVERAGE_MIN"
+                :max="TODAY_PNL_LEVERAGE_MAX"
+                step="1"
+                class="margin-inp"
+                :value="t.effectiveLeverage"
+                @change="setRowLeverage(Number(t.cardId), ($event.target).value)"
+              />
+              <button
+                v-if="leverageOverrides[String(t.cardId)] != null"
+                type="button"
+                class="btn-link"
+                title="恢复默认杠杆"
+                @click="resetRowLeverage(Number(t.cardId))"
+              >
+                默认{{ defaultLeverageFor(t) }}x
               </button>
             </td>
             <td
