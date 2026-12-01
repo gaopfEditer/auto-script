@@ -31,9 +31,30 @@ const latestSnap = computed(() => sig.pnlSnapshots?.latest || null);
 const snapHistory = computed(() =>
   Array.isArray(sig.pnlSnapshots?.history) ? sig.pnlSnapshots.history.slice(0, 6) : [],
 );
-const latestSnapRows = computed(() => {
-  const rows = latestSnap.value?.rows;
-  return Array.isArray(rows) ? rows : [];
+/** 未平仓位：与快照 PnL 对齐后的 open 列表（单一数据源，避免与快照 rows 重复） */
+const combinedOpenRows = computed(() =>
+  Array.isArray(sig.openList) ? sig.openList : [],
+);
+const openFloatingSummary = computed(() => {
+  const rows = combinedOpenRows.value;
+  let total = null;
+  let sum = 0;
+  let hasAny = false;
+  for (const r of rows) {
+    const p = Number(r.pnl_pct);
+    if (Number.isFinite(p)) {
+      sum += p;
+      hasAny = true;
+    }
+  }
+  if (hasAny) total = Math.round(sum * 100) / 100;
+  const snap = latestSnap.value;
+  if (snap?.total_unrealized_pnl_pct != null && Number.isFinite(Number(snap.total_unrealized_pnl_pct))) {
+    total = Number(snap.total_unrealized_pnl_pct);
+  }
+  const snapshotAt = snap?.snapshot_at ?? null;
+  const count = rows.length || Number(snap?.open_count) || 0;
+  return { total, snapshotAt, count };
 });
 const historyCountDisplay = computed(() => {
   const official = Number(sig.stat?.count);
@@ -56,10 +77,6 @@ function rowMergeHint(r) {
   return "";
 }
 
-/** @param {Record<string, unknown>} r */
-function snapRowKey(r) {
-  return `${r.id || ""}-${r.open_time || ""}-${r.symbol || r.coin || ""}`;
-}
 </script>
 
 <template>
@@ -106,124 +123,119 @@ function snapRowKey(r) {
       </div>
       <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
 
-      <section v-if="latestSnap" class="kv-snap-block">
-        <h3>
-          浮动盈亏快照
-          <small
-            class="kv-time"
-            :title="sig.fmtOpenTimeTitle({ at: latestSnap.snapshot_at })"
-          >{{ sig.fmtOpenTime({ at: latestSnap.snapshot_at }) }}</small>
-        </h3>
-        <p class="kolvip-sig-detail-muted kv-snap-sum">
-          合计
-          <span
-            class="n"
-            :class="Number(latestSnap.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'"
-          >
-            {{ latestSnap.total_unrealized_pnl_pct != null ? `${latestSnap.total_unrealized_pnl_pct > 0 ? "+" : ""}${latestSnap.total_unrealized_pnl_pct}%` : "–" }}
-          </span>
-          · {{ latestSnap.open_count ?? 0 }} 笔未平
-        </p>
-        <ul v-if="latestSnapRows.length" class="kv-snap-open">
-          <li v-for="r in latestSnapRows" :key="snapRowKey(r)">
-            <span class="kv-snap-main">
-              <b>{{ sig.rowCoin(r) }}</b>
-              <span class="kv-dot" aria-hidden="true">·</span>
-              <span class="kv-snap-side" :class="sig.rowSideUp(r) ? 'up' : 'dn'">{{ sig.sideLabel(r.side) }}</span>
-              <span class="kv-dot" aria-hidden="true">·</span>
+      <div class="kv-detail-split">
+        <section class="kv-open-col" aria-label="浮动盈亏与未平仓位">
+          <div class="kv-snap-block">
+            <h3>
+              浮动盈亏 · 未平
+              <span v-if="openFloatingSummary.count" class="kv-live">● {{ openFloatingSummary.count }}</span>
+              <small
+                v-if="openFloatingSummary.snapshotAt"
+                class="kv-time"
+                :title="sig.fmtOpenTimeTitle({ at: openFloatingSummary.snapshotAt })"
+              >{{ sig.fmtOpenTime({ at: openFloatingSummary.snapshotAt }) }}</small>
+            </h3>
+            <p v-if="openFloatingSummary.count" class="kolvip-sig-detail-muted kv-snap-sum">
+              合计
               <span
-                class="kv-time kv-snap-when"
-                :title="sig.fmtOpenTimeTitle(r)"
-              >{{ sig.fmtOpenTime(r) }}</span>
-            </span>
-            <span class="kv-snap-tail">
-              <span
-                v-if="rowMergeHint(r)"
-                class="kv-merge-tag"
-                :class="r.merge_tag === '混合多空' ? 'mix' : ''"
-              >{{ rowMergeHint(r) }}</span>
-              <span
-                v-if="r.pnl_pct != null"
                 class="n"
-                :class="Number(r.pnl_pct) >= 0 ? 'up' : 'dn'"
-              >{{ Number(r.pnl_pct) > 0 ? "+" : "" }}{{ r.pnl_pct }}%</span>
-            </span>
-          </li>
-        </ul>
-        <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
-          <li v-for="(h, i) in snapHistory" :key="i">
-            <span :title="sig.fmtOpenTimeTitle({ at: h.snapshot_at })">{{
-              sig.fmtOpenTime({ at: h.snapshot_at })
-            }}</span>
-            <span :class="Number(h.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'">
-              {{ h.total_unrealized_pnl_pct }}%
-            </span>
-          </li>
-        </ul>
-      </section>
-
-      <h3>进行中 <span v-if="sig.openList.length" class="kv-live">● {{ sig.openList.length }}</span></h3>
-      <p v-if="!sig.openList.length" class="kolvip-sig-detail-muted">无进行中单子</p>
-      <div v-else class="kv-open-list">
-        <div v-for="s in sig.openList" :key="sig.rowKey(s)" class="kv-open-row">
-          <span class="kv-open-main">
-            <b>{{ sig.rowCoin(s) }}</b>
-            <span class="kv-dot">·</span>
-            <span :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</span>
-            <span class="kv-dot">·</span>
-            <span class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</span>
-          </span>
-          <span class="kv-open-tail">
-            <span v-if="rowMergeHint(s)" class="kv-merge-tag" :class="s.merge_tag === '混合多空' ? 'mix' : ''">{{ rowMergeHint(s) }}</span>
-            <span class="n kv-open-px">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</span>
-            <span
-              class="n"
-              :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
-            >
-              {{ s.pnl_pct != null ? sig.fmtRowYield(s) : "–" }}
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <h3>历史单子 <small>{{ historyCountDisplay }}</small></h3>
-      <div class="kv-hist-wrap">
-        <table class="kv-tbl">
-          <thead>
-            <tr>
-              <th>币种</th>
-              <th>方向</th>
-              <th>备注</th>
-              <th>结果</th>
-              <th>收益</th>
-              <th>开单时间</th>
-              <th>开仓价</th>
-              <th>平仓时间</th>
-              <th>平仓价</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in sig.history" :key="sig.rowKey(s)">
-              <td><b>{{ sig.rowCoin(s) }}</b></td>
-              <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
-              <td class="kv-merge-cell">
-                <span v-if="rowMergeHint(s)" class="kv-merge-tag" :class="s.merge_tag === '混合多空' ? 'mix' : ''">{{ rowMergeHint(s) }}</span>
-                <span v-else class="kv-muted">–</span>
-              </td>
-              <td>{{ s.status }}</td>
-              <td
-                class="n"
-                :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+                :class="Number(openFloatingSummary.total) >= 0 ? 'up' : 'dn'"
               >
-                {{ sig.fmtRowYield(s) }}
-              </td>
-              <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-              <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
-              <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
-              <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
-            </tr>
-          </tbody>
-        </table>
+                {{
+                  openFloatingSummary.total != null
+                    ? `${openFloatingSummary.total > 0 ? "+" : ""}${openFloatingSummary.total}%`
+                    : "–"
+                }}
+              </span>
+              · {{ openFloatingSummary.count }} 笔未平
+            </p>
+            <p v-else class="kolvip-sig-detail-muted kv-snap-sum">无进行中单子</p>
+            <div v-if="combinedOpenRows.length" class="kv-open-list">
+              <div v-for="s in combinedOpenRows" :key="sig.rowKey(s)" class="kv-open-row">
+                <span class="kv-open-main">
+                  <b>{{ sig.rowCoin(s) }}</b>
+                  <span class="kv-dot">·</span>
+                  <span :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</span>
+                  <span class="kv-dot">·</span>
+                  <span class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</span>
+                </span>
+                <span class="kv-open-tail">
+                  <span
+                    v-if="rowMergeHint(s)"
+                    class="kv-merge-tag"
+                    :class="s.merge_tag === '混合多空' ? 'mix' : ''"
+                  >{{ rowMergeHint(s) }}</span>
+                  <span
+                    v-if="s.pnl_pct != null"
+                    class="n"
+                    :class="Number(s.pnl_pct) >= 0 ? 'up' : 'dn'"
+                  >{{ Number(s.pnl_pct) > 0 ? "+" : "" }}{{ s.pnl_pct }}%</span>
+                  <span
+                    v-else
+                    class="n"
+                    :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+                  >{{ sig.fmtRowYield(s) }}</span>
+                </span>
+              </div>
+            </div>
+            <ul v-if="snapHistory.length > 1" class="kv-snap-hist">
+              <li v-for="(h, i) in snapHistory" :key="i">
+                <span :title="sig.fmtOpenTimeTitle({ at: h.snapshot_at })">{{
+                  sig.fmtOpenTime({ at: h.snapshot_at })
+                }}</span>
+                <span :class="Number(h.total_unrealized_pnl_pct) >= 0 ? 'up' : 'dn'">
+                  {{ h.total_unrealized_pnl_pct }}%
+                </span>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="kv-hist-col" aria-label="历史单子">
+          <h3>历史单子 <small>{{ historyCountDisplay }}</small></h3>
+          <div class="kv-hist-wrap">
+            <table class="kv-tbl">
+              <thead>
+                <tr>
+                  <th>币种</th>
+                  <th>方向</th>
+                  <th>备注</th>
+                  <th>结果</th>
+                  <th>收益</th>
+                  <th>开单时间</th>
+                  <th>开仓价</th>
+                  <th>平仓时间</th>
+                  <th>平仓价</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in sig.history" :key="sig.rowKey(s)">
+                  <td><b>{{ sig.rowCoin(s) }}</b></td>
+                  <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+                  <td class="kv-merge-cell">
+                    <span
+                      v-if="rowMergeHint(s)"
+                      class="kv-merge-tag"
+                      :class="s.merge_tag === '混合多空' ? 'mix' : ''"
+                    >{{ rowMergeHint(s) }}</span>
+                    <span v-else class="kv-muted">–</span>
+                  </td>
+                  <td>{{ s.status }}</td>
+                  <td
+                    class="n"
+                    :class="sig.rowYieldUp(s) ? 'up' : sig.rowYieldDn(s) ? 'dn' : ''"
+                  >
+                    {{ sig.fmtRowYield(s) }}
+                  </td>
+                  <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
+                  <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
+                  <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
+                  <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </template>
   </aside>
@@ -262,6 +274,10 @@ function snapRowKey(r) {
   max-width: 100%;
 }
 .kolvip-sig-detail-panel > *:not(.kolvip-sig-detail-head) {
+  padding-left: 0.65rem;
+  padding-right: 0.65rem;
+}
+.kolvip-sig-detail-panel > .kv-detail-split {
   padding-left: 0.65rem;
   padding-right: 0.65rem;
 }
@@ -317,31 +333,62 @@ h3 small {
 .kv-live {
   color: #49e57a;
 }
+.kv-detail-split {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-height: 0;
+  margin-top: 0.35rem;
+  padding-bottom: 0.65rem;
+}
+.kv-open-col,
+.kv-hist-col {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.kv-hist-col h3 {
+  margin-top: 0;
+}
+.kv-open-col {
+  border-right: 1px solid rgba(64, 66, 73, 0.55);
+  padding-right: 0.45rem;
+}
+.kv-hist-col {
+  padding-left: 0.1rem;
+}
+@media (max-width: 420px) {
+  .kv-detail-split {
+    flex-direction: column;
+  }
+  .kv-open-col {
+    border-right: none;
+    border-bottom: 1px solid rgba(64, 66, 73, 0.55);
+    padding-right: 0;
+    padding-bottom: 0.5rem;
+    flex: 0 0 auto;
+    max-height: 42vh;
+  }
+  .kv-hist-col {
+    flex: 1 1 auto;
+    padding-left: 0;
+  }
+}
 .kv-snap-block {
-  margin-bottom: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 0;
 }
 .kv-snap-sum {
   padding: 0 !important;
   margin: 0 0 0.35rem;
 }
-.kv-snap-open {
-  list-style: none;
-  margin: 0 0 0.35rem;
-  padding: 0;
-  font-size: 0.68rem;
-  max-height: none;
-  overflow: visible;
-}
-.kv-snap-open li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0.18rem 0;
-  border-bottom: 1px solid rgba(64, 66, 73, 0.45);
-}
-.kv-snap-main,
 .kv-open-main {
   display: inline-flex;
   flex-wrap: wrap;
@@ -349,18 +396,11 @@ h3 small {
   gap: 0.2rem;
   min-width: 0;
 }
-.kv-snap-tail,
 .kv-open-tail {
   display: inline-flex;
   align-items: baseline;
   gap: 0.35rem;
   flex-shrink: 0;
-}
-.kv-snap-side {
-  font-size: 0.65rem;
-}
-.kv-snap-when {
-  font-size: 0.65rem;
 }
 .kv-dot {
   color: #5c6068;
@@ -396,7 +436,8 @@ h3 small {
   flex-direction: column;
   gap: 0.15rem;
   margin-bottom: 0.35rem;
-  max-height: 240px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #404249 transparent;
@@ -411,15 +452,10 @@ h3 small {
   padding: 0.22rem 0;
   border-bottom: 1px solid rgba(64, 66, 73, 0.45);
 }
-.kv-open-px {
-  color: #949ba4;
-  font-size: 0.68rem;
-}
 .kv-hist-wrap {
   flex: 1;
   overflow: auto;
   min-height: 0;
-  padding-bottom: 0.75rem;
   margin-top: 0.25rem;
   scrollbar-width: thin;
   scrollbar-color: #404249 transparent;
