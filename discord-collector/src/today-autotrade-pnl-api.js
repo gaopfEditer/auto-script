@@ -23,6 +23,12 @@ import {
   sanitizeDisplayTpsl,
   TODAY_PNL_SIGNAL_DEDUPE_MS,
 } from "./today-autotrade-pnl-display.js";
+import {
+  qualifiesTodayPnlSettlementCard,
+  resolveTodayPnlSourceBucket,
+  todayPnlSourceBucketLabel,
+  TODAY_PNL_UI_SOURCES,
+} from "./today-autotrade-pnl-sources.js";
 
 const SETTLEMENT_SOURCE_TYPES = new Set(["kolvip", "telegram", "binance"]);
 
@@ -52,8 +58,10 @@ function defaultMarginFromCard(card) {
  * @param {ReturnType<typeof archiveCardToClient>} card
  */
 function qualifiesSettlementCard(card) {
-  const st = String(card.sourceType ?? "").toLowerCase();
-  if (!SETTLEMENT_SOURCE_TYPES.has(st)) return false;
+  if (!qualifiesTodayPnlSettlementCard(card)) {
+    const st = String(card.sourceType ?? "").toLowerCase();
+    if (!SETTLEMENT_SOURCE_TYPES.has(st)) return false;
+  }
   if (extractAutotradeRows(card).length) return true;
   if (!String(card.symbol ?? "").trim()) return false;
   const progress = parseProgressJson(card.progress);
@@ -239,6 +247,7 @@ function settlementRowWithoutLiveOrder(card, marginDefault) {
   const pnlUsdt =
     pnlPct != null && Number.isFinite(pnlPct) ? Math.round((m * pnlPct) / 100 * 100) / 100 : null;
   const st = String(card.sourceType ?? "").toLowerCase();
+  const bucket = resolveTodayPnlSourceBucket(card);
   return {
     cardId: card.id,
     uid: card.uid ?? (card.id != null ? `SC-${card.id}` : ""),
@@ -246,7 +255,8 @@ function settlementRowWithoutLiveOrder(card, marginDefault) {
     channelId: card.channelId,
     channelName: card.channelName,
     sourceType: st,
-    sourceLabel: sourceTypeLabel(st),
+    sourceLabel: todayPnlSourceBucketLabel(bucket) || sourceTypeLabel(st),
+    sourceBucket: bucket,
     signalAt: card.signalAt,
     orderAt: card.signalAt,
     marginUsdt: m,
@@ -305,6 +315,8 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         if (Number.isFinite(anchorMs) && (anchorMs < fromMs || anchorMs > toMs)) continue;
 
         const st = String(card.sourceType ?? "").toLowerCase();
+        const bucket = resolveTodayPnlSourceBucket(card);
+        const bucketLabel = todayPnlSourceBucketLabel(bucket);
 
         if (slices.length) {
           const margin = Math.max(...slices.map((s) => Number(s.orderSizeUsdt) || 2));
@@ -321,7 +333,8 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
               channelId: card.channelId,
               channelName: card.channelName,
               sourceType: st,
-              sourceLabel: sourceTypeLabel(st),
+              sourceLabel: bucketLabel || sourceTypeLabel(st),
+              sourceBucket: bucket,
               signalAt: card.signalAt,
               orderAt: slices.map((s) => s.at).filter(Boolean).sort()[0] ?? card.signalAt,
               marginUsdt: margin,
@@ -396,9 +409,13 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
           closedPnlUsdt: closedPnl,
           dedupeWindowMs: TODAY_PNL_SIGNAL_DEDUPE_MS,
           note:
-            `pnlUsdt = 自定义保证金 × progress.pnlPct / 100；含巨鲸/Telegram/币安广场当日可结算卡；路径进度非交易所账单；同源同币种信号 ${TODAY_PNL_SIGNAL_DEDUPE_MS / 60_000} 分钟内去重（仅列表展示）`,
+            `pnlUsdt = 自定义保证金 × progress.pnlPct / 100；含巨鲸/实时带单/Telegram/币安广场当日可结算卡；路径进度非交易所账单；同源同币种信号 ${TODAY_PNL_SIGNAL_DEDUPE_MS / 60_000} 分钟内去重（仅列表展示）`,
         },
         sourceTypes: [...SETTLEMENT_SOURCE_TYPES],
+        sourceBuckets: Object.values(TODAY_PNL_UI_SOURCES).map((s) => ({
+          id: s.id,
+          label: s.label,
+        })),
         trades: deduped,
       });
     } catch (e) {

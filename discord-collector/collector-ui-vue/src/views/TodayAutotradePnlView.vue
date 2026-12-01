@@ -11,6 +11,14 @@ defineOptions({ name: "TodayAutotradePnlView" });
 
 const MARGIN_CACHE = "today-pnl-margin-v2";
 const DISPLAY_CACHE = "today-pnl-display-v1";
+const SOURCE_FILTER_CACHE = "today-pnl-sources-v1";
+
+/** @type {{ id: string, label: string }[]} */
+const SOURCE_OPTIONS = [
+  { id: "kolvip", label: "巨鲸" },
+  { id: "copy_trading", label: "实时带单" },
+  { id: "telegram", label: "telegram" },
+];
 
 const loading = ref(false);
 const error = ref("");
@@ -27,6 +35,8 @@ const publishLoading = ref(false);
 const publishMessage = ref("");
 const hideSource = ref(false);
 const hideChannel = ref(false);
+/** @type {import('vue').Ref<Set<string>>} */
+const selectedSourceBuckets = ref(new Set(["kolvip"]));
 /** @type {import('vue').Ref<Record<number, { status: string, pnlPct?: number, markError?: string, markPrice?: number }>>} */
 const mtmByCardId = ref({});
 const mtmSweepActive = ref(false);
@@ -55,6 +65,59 @@ function loadDisplayPrefs() {
   } catch {
     /* ignore */
   }
+}
+
+function loadSourceFilterPrefs() {
+  try {
+    const raw = localStorage.getItem(SOURCE_FILTER_CACHE);
+    if (!raw) return;
+    const j = JSON.parse(raw);
+    const arr = Array.isArray(j?.buckets) ? j.buckets.map((x) => String(x)) : [];
+    const valid = arr.filter((id) => SOURCE_OPTIONS.some((o) => o.id === id));
+    if (valid.length) selectedSourceBuckets.value = new Set(valid);
+  } catch {
+    /* ignore */
+  }
+}
+
+function persistSourceFilterPrefs() {
+  try {
+    localStorage.setItem(
+      SOURCE_FILTER_CACHE,
+      JSON.stringify({ buckets: [...selectedSourceBuckets.value] }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+/** @param {string} bucketId */
+function toggleSourceBucket(bucketId) {
+  const next = new Set(selectedSourceBuckets.value);
+  if (next.has(bucketId)) {
+    if (next.size <= 1) return;
+    next.delete(bucketId);
+  } else {
+    next.add(bucketId);
+  }
+  selectedSourceBuckets.value = next;
+  persistSourceFilterPrefs();
+  void settleOpenPositions();
+}
+
+/** @param {Record<string, unknown>} t */
+function tradeSourceBucket(t) {
+  const b = String(t.sourceBucket ?? "").trim();
+  if (b) return b;
+  const st = String(t.sourceType ?? "").toLowerCase();
+  if (st === "telegram") return "telegram";
+  if (st === "kolvip") return "kolvip";
+  return "other";
+}
+
+/** @param {Record<string, unknown>} t */
+function tradeInSourceFilter(t) {
+  return selectedSourceBuckets.value.has(tradeSourceBucket(t));
 }
 
 function persistDisplayPrefs() {
@@ -175,6 +238,8 @@ watch(batchMarginInput, () => persistMarginCache());
 
 const trades = computed(() => (Array.isArray(data.value?.trades) ? data.value.trades : []));
 
+const filteredTrades = computed(() => trades.value.filter((t) => tradeInSourceFilter(t)));
+
 function marginFor(t) {
   const id = String(t.cardId);
   const ov = marginOverrides.value[id];
@@ -221,11 +286,12 @@ function enrichTrade(t) {
   };
 }
 
-const rows = computed(() => trades.value.map((t) => enrichTrade(t)));
+const rows = computed(() => filteredTrades.value.map((t) => enrichTrade(t)));
 
 const summary = computed(() => {
   let sumPnlUsdt = 0;
   let closedPnl = 0;
+  let openPnl = 0;
   let openCount = 0;
   let closedCount = 0;
   for (const t of rows.value) {
@@ -235,6 +301,7 @@ const summary = computed(() => {
     if (p != null && Number.isFinite(Number(p))) {
       sumPnlUsdt += Number(p);
       if (t.closed) closedPnl += Number(p);
+      else openPnl += Number(p);
     }
   }
   return {
@@ -243,14 +310,18 @@ const summary = computed(() => {
     closedCount,
     sumPnlUsdt: Math.round(sumPnlUsdt * 100) / 100,
     closedPnlUsdt: Math.round(closedPnl * 100) / 100,
+    openPnlUsdt: Math.round(openPnl * 100) / 100,
+    unifiedTotalUsdt: Math.round(sumPnlUsdt * 100) / 100,
     note: data.value?.summary?.note ?? "",
   };
 });
 
+const unifiedTotal = computed(() => Number(summary.value.unifiedTotalUsdt ?? summary.value.sumPnlUsdt ?? 0));
+const unifiedTotalClass = computed(() => (unifiedTotal.value >= 0 ? "up" : "down"));
+
 const dayLabel = computed(() => String(data.value?.dayLabel ?? ""));
 const publishEnabled = computed(() => data.value?.publishEnabled !== false);
-const sumPnl = computed(() => Number(summary.value?.sumPnlUsdt ?? 0));
-const sumClass = computed(() => (sumPnl.value >= 0 ? "up" : "down"));
+const filteredOpenCount = computed(() => rows.value.filter((t) => !t.closed).length);
 
 const allSelected = computed(
   () => rows.value.length > 0 && selectedIds.value.size === rows.value.length,
@@ -294,7 +365,7 @@ function applyBatchMargin() {
   }
   error.value = "";
   const next = { ...marginOverrides.value };
-  for (const t of trades.value) {
+  for (const t of filteredTrades.value) {
     next[String(t.cardId)] = m;
   }
   marginOverrides.value = next;
@@ -409,7 +480,7 @@ async function markOneOpenRow(cardId) {
 }
 
 function settleOpenPositions() {
-  const open = trades.value.filter((t) => !t.closed);
+  const open = filteredTrades.value.filter((t) => !t.closed);
   for (const t of open) {
     void markOneOpenRow(Number(t.cardId));
   }
@@ -501,6 +572,7 @@ watch(isViewingToday, () => restartAutoRefresh());
 
 onMounted(() => {
   loadDisplayPrefs();
+  loadSourceFilterPrefs();
   void load();
   restartAutoRefresh();
 });
@@ -512,7 +584,7 @@ onUnmounted(() => {
 <template>
   <div class="page today-pnl-page" :class="{ loading }">
     <header class="hero" aria-label="今日跟单盈亏摘要">
-      <p class="hero-kicker">巨鲸 / Telegram / 币安广场 · 路径结算</p>
+      <p class="hero-kicker">巨鲸 / 实时带单 / Telegram · 路径结算（只读）</p>
       <h1 class="hero-date">{{ dayLabel || "今日（上海）" }}</h1>
       <div class="hero-day-pick">
         <label class="day-label" for="today-pnl-day">查询日</label>
@@ -527,7 +599,12 @@ onUnmounted(() => {
         <button type="button" class="btn-secondary day-btn" @click="pickYesterday">昨天</button>
         <button type="button" class="btn-secondary day-btn" @click="pickToday">今天</button>
       </div>
-      <p class="hero-pnl" :class="sumClass">{{ fmtPnl(sumPnl) }}</p>
+      <p class="hero-unified-label">今日汇总结算总额</p>
+      <p class="hero-pnl" :class="unifiedTotalClass">{{ fmtPnl(unifiedTotal) }}</p>
+      <p class="hero-unified-detail">
+        已结 {{ fmtPnl(summary.closedPnlUsdt) }} · 未结按现价
+        {{ fmtPnl(summary.openPnlUsdt) }}
+      </p>
       <p class="hero-sub">
         有效卡 <strong>{{ summary.tradeCards ?? 0 }}</strong> 张 · 已结
         <strong>{{ summary.closedCount ?? 0 }}</strong> · 持仓
@@ -541,6 +618,19 @@ onUnmounted(() => {
     </header>
 
     <section class="toolbar">
+      <div class="toolbar-row source-filter-row" role="group" aria-label="来源筛选">
+        <span class="batch-label">来源</span>
+        <button
+          v-for="opt in SOURCE_OPTIONS"
+          :key="opt.id"
+          type="button"
+          class="btn-secondary source-chip"
+          :class="{ on: selectedSourceBuckets.has(opt.id) }"
+          @click="toggleSourceBucket(opt.id)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
       <div class="toolbar-row">
         <label class="batch-label">批量保证金 (U)</label>
         <input
@@ -556,15 +646,15 @@ onUnmounted(() => {
         <button
           type="button"
           class="btn-secondary"
-          :disabled="mtmSweepActive || !summary.openCount"
+          :disabled="mtmSweepActive || !filteredOpenCount"
           :title="
-            summary.openCount
-              ? `按现价重算本页「持仓中」行（${selectedDayYmd}）`
-              : '本查询日无持仓中'
+            filteredOpenCount
+              ? `按现价统一结算当前筛选下未平仓（${selectedDayYmd}）`
+              : '当前筛选下无未平仓'
           "
           @click="settleOpenPositions"
         >
-          {{ mtmSweepActive ? "持仓结算中…" : "重新结算持仓中" }}
+          {{ mtmSweepActive ? "现价结算中…" : "统一按现价结算" }}
         </button>
       </div>
       <div class="toolbar-row">
@@ -704,6 +794,9 @@ onUnmounted(() => {
         </tbody>
       </table>
     </section>
+    <p v-else-if="!loading && trades.length" class="empty">
+      当前来源筛选下无可展示卡，可勾选「实时带单」或「telegram」。
+    </p>
     <p v-else-if="!loading" class="empty">今日暂无可结算卡（collect:ui 需加载最新 API）。</p>
 
     <div v-if="pickerOpen" class="modal-backdrop" @click.self="closePicker">
@@ -851,8 +944,20 @@ onUnmounted(() => {
   padding: 0.25rem 0.65rem;
   font-size: 0.85rem;
 }
+.hero-unified-label {
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f2f3f5;
+  letter-spacing: 0.04em;
+}
+.hero-unified-detail {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: #949ba4;
+}
 .hero-pnl {
-  margin: 0;
+  margin: 0.15rem 0 0;
   font-size: 2.75rem;
   font-weight: 800;
   line-height: 1.1;
@@ -928,10 +1033,14 @@ onUnmounted(() => {
   opacity: 0.45;
   cursor: default;
 }
-.hide-toggle.on {
+.hide-toggle.on,
+.source-chip.on {
   background: rgba(88, 101, 242, 0.22);
   border-color: rgba(88, 101, 242, 0.55);
   color: #c7ceff;
+}
+.source-filter-row {
+  margin-bottom: 0.15rem;
 }
 .post-cell {
   white-space: nowrap;
