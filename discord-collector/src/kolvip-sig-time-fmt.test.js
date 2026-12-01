@@ -38,6 +38,15 @@ test("formatKolvipSigCloseTime ISO", () => {
   assert.equal(display, "2026-11-28 09:15");
 });
 
+test("formatKolvipSigCloseTime mm-dd label uses open year not 2001", () => {
+  const { display } = formatKolvipSigCloseTime({
+    open_time: "2026-11-30T20:10:00+08:00",
+    close_time: "11-30, 20:10:00",
+  });
+  assert.equal(display, "2026-11-30 20:10");
+  assert.doesNotMatch(display, /^2001-/);
+});
+
 test("filterCopyCardsBySigRange 7/30/all differ for old cards", () => {
   const NOW = Date.parse("2026-11-30T12:00:00+08:00");
   const old = {

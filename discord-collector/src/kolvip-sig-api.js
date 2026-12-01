@@ -20,6 +20,7 @@ import {
 import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
 import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
+import { enrichBloggerDetailForDisplay } from "./kolvip-sig-blogger-display.js";
 import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
 import { createLogger } from "./logger.js";
 
@@ -347,7 +348,10 @@ export function registerKolvipSigRoutes(app, cardStore) {
           enrichCopyBloggerMissingCoins(name, /** @type {Record<string, unknown>} */ (detail)),
         );
       }
-      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...detail });
+      const displayReady = enrichBloggerDetailForDisplay(
+        /** @type {Record<string, unknown>} */ (detail),
+      );
+      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...displayReady });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
