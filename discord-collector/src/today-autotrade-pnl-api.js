@@ -511,6 +511,8 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         cardId,
         pnlPct: result.pnlPct,
         markPrice: result.markPrice ?? null,
+        entryPrice: result.entryPrice ?? null,
+        isShort: result.isShort ?? null,
         mode: result.mode ?? "",
         markAt: new Date().toISOString(),
       });

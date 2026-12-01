@@ -14,6 +14,12 @@ import {
   TODAY_PNL_LEVERAGE_MAX,
   TODAY_PNL_LEVERAGE_MIN,
 } from "../../../src/today-autotrade-pnl-leverage.js";
+import {
+  buildMtmLockFromMarkResponse,
+  parseMtmLocksFromCache,
+  recomputeLockedMtmPnlPct,
+  serializeMtmLocksForCache,
+} from "../../../src/today-autotrade-pnl-mtm-lock.js";
 
 defineOptions({ name: "TodayAutotradePnlView" });
 
@@ -48,7 +54,7 @@ const hideSource = ref(false);
 const hideChannel = ref(false);
 /** @type {import('vue').Ref<Set<string>>} */
 const selectedSourceBuckets = ref(new Set(["kolvip"]));
-/** @type {import('vue').Ref<Record<number, { status: string, pnlPct?: number, markError?: string, markPrice?: number }>>} */
+/** @type {import('vue').Ref<Record<number, { status: string, locked?: boolean, pnlPct?: number, markError?: string, markPrice?: number, entryPrice?: number, isShort?: boolean, settledAt?: string }>>} */
 const mtmByCardId = ref({});
 const mtmSweepActive = ref(false);
 let mtmInFlight = 0;
@@ -113,7 +119,7 @@ function toggleSourceBucket(bucketId) {
   }
   selectedSourceBuckets.value = next;
   persistSourceFilterPrefs();
-  void settleOpenPositions();
+  void ensureOpenPositionsSettled();
 }
 
 /** @param {Record<string, unknown>} t */
@@ -188,6 +194,18 @@ function displayChannelLabel(t) {
   return s || "—";
 }
 
+async function refreshTradesOnly() {
+  if (loading.value) return;
+  try {
+    data.value = await fetchTodayAutotradePnl(selectedDayYmd.value);
+    if (data.value?.queryDay) selectedDayYmd.value = String(data.value.queryDay);
+    restoreMarginCache();
+    pruneMtmLocksForTrades();
+  } catch {
+    /* 保留上一轮数据，避免定时刷新打断已锁定结算 */
+  }
+}
+
 async function load() {
   loading.value = true;
   error.value = "";
@@ -196,13 +214,34 @@ async function load() {
     data.value = await fetchTodayAutotradePnl(selectedDayYmd.value);
     if (data.value?.queryDay) selectedDayYmd.value = String(data.value.queryDay);
     restoreMarginCache();
-    void settleOpenPositions();
+    pruneMtmLocksForTrades();
+    void ensureOpenPositionsSettled();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
     data.value = null;
   } finally {
     loading.value = false;
   }
+}
+
+function isMtmLocked(cardId) {
+  const s = mtmByCardId.value[cardId];
+  return s?.status === "ok" && s?.locked === true;
+}
+
+function pruneMtmLocksForTrades() {
+  const openIds = new Set(
+    trades.value.filter((t) => !t.closed).map((t) => Number(t.cardId)),
+  );
+  const next = { ...mtmByCardId.value };
+  let changed = false;
+  for (const id of Object.keys(next)) {
+    if (!openIds.has(Number(id))) {
+      delete next[id];
+      changed = true;
+    }
+  }
+  if (changed) mtmByCardId.value = next;
 }
 
 function cacheKey() {
@@ -229,6 +268,10 @@ function restoreMarginCache() {
     if (j?.batchLeverageDefault != null && batchLeverageInput.value === "") {
       batchLeverageInput.value = String(j.batchLeverageDefault);
     }
+    const locks = parseMtmLocksFromCache(j);
+    if (Object.keys(locks).length) {
+      mtmByCardId.value = { ...mtmByCardId.value, ...locks };
+    }
   } catch {
     /* ignore */
   }
@@ -245,6 +288,7 @@ function persistMarginCache() {
         batchDefault: batchMarginInput.value,
         leverages: leverageOverrides.value,
         batchLeverageDefault: batchLeverageInput.value,
+        mtmLocks: serializeMtmLocksForCache(mtmByCardId.value),
       }),
     );
   } catch {
@@ -256,6 +300,7 @@ watch(marginOverrides, () => persistMarginCache(), { deep: true });
 watch(batchMarginInput, () => persistMarginCache());
 watch(leverageOverrides, () => persistMarginCache(), { deep: true });
 watch(batchLeverageInput, () => persistMarginCache());
+watch(mtmByCardId, () => persistMarginCache(), { deep: true });
 
 const trades = computed(() => (Array.isArray(data.value?.trades) ? data.value.trades : []));
 
@@ -294,8 +339,13 @@ function mtmStateFor(t) {
 function displayPnlPct(t) {
   if (!t.closed) {
     const mtm = mtmStateFor(t);
-    if (mtm?.status === "ok" && mtm.pnlPct != null && Number.isFinite(Number(mtm.pnlPct))) {
-      return Number(mtm.pnlPct);
+    if (mtm?.status === "ok") {
+      if (mtm.locked) {
+        const pct = recomputeLockedMtmPnlPct(mtm, leverageFor(t));
+        if (pct != null && Number.isFinite(pct)) return pct;
+      } else if (mtm.pnlPct != null && Number.isFinite(Number(mtm.pnlPct))) {
+        return Number(mtm.pnlPct);
+      }
     }
   }
   if (t.pnlPct == null || !Number.isFinite(Number(t.pnlPct))) return null;
@@ -321,6 +371,8 @@ function enrichTrade(t) {
     mtmStatus: mtm?.status ?? "",
     mtmError: mtm?.markError ?? "",
     mtmMarkPrice: mtm?.markPrice,
+    mtmLocked: Boolean(mtm?.locked),
+    mtmSettledAt: mtm?.settledAt,
   };
 }
 
@@ -421,7 +473,6 @@ function applyBatchLeverage() {
     leverageOverrides.value,
     parsed.value,
   );
-  void settleOpenPositions();
 }
 
 /** @param {number} cardId @param {string|number} v */
@@ -432,21 +483,16 @@ function setRowLeverage(cardId, v) {
     ...leverageOverrides.value,
     [String(cardId)]: parsed.value,
   };
-  const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
-  if (row && !row.closed) void markOneOpenRow(cardId);
 }
 
 function resetRowLeverage(cardId) {
   const next = { ...leverageOverrides.value };
   delete next[String(cardId)];
   leverageOverrides.value = next;
-  const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
-  if (row && !row.closed) void markOneOpenRow(cardId);
 }
 
 function resetAllLeverages() {
   leverageOverrides.value = {};
-  void settleOpenPositions();
 }
 
 /** @param {number} cardId @param {string|number} v */
@@ -508,8 +554,9 @@ function fmtRowPnl(t) {
   return fmtPnl(t.effectivePnlUsdt);
 }
 
-/** @param {number} cardId */
-async function markOneOpenRow(cardId) {
+/** @param {number} cardId @param {{ force?: boolean }} [opts] */
+async function markOneOpenRow(cardId, opts = {}) {
+  if (!opts.force && isMtmLocked(cardId)) return;
   mtmInFlight += 1;
   mtmSweepActive.value = true;
   mtmByCardId.value = {
@@ -517,7 +564,9 @@ async function markOneOpenRow(cardId) {
     [cardId]: { status: "pending" },
   };
   try {
-    const row = filteredTrades.value.find((t) => Number(t.cardId) === cardId);
+    const row =
+      filteredTrades.value.find((t) => Number(t.cardId) === cardId) ??
+      trades.value.find((t) => Number(t.cardId) === cardId);
     const markLev = row ? leverageFor(row) : undefined;
     const j = await markTodayPnlOpenCard(cardId, {
       day: selectedDayYmd.value,
@@ -530,13 +579,10 @@ async function markOneOpenRow(cardId) {
       return;
     }
     if (j?.ok) {
+      const locked = buildMtmLockFromMarkResponse(j, row ?? {});
       mtmByCardId.value = {
         ...mtmByCardId.value,
-        [cardId]: {
-          status: "ok",
-          pnlPct: Number(j.pnlPct),
-          markPrice: j.markPrice != null ? Number(j.markPrice) : undefined,
-        },
+        [cardId]: locked,
       };
       return;
     }
@@ -561,10 +607,18 @@ async function markOneOpenRow(cardId) {
   }
 }
 
-function settleOpenPositions() {
+function ensureOpenPositionsSettled() {
   const open = filteredTrades.value.filter((t) => !t.closed);
   for (const t of open) {
     void markOneOpenRow(Number(t.cardId));
+  }
+}
+
+/** @param {boolean} [force] 手动「统一按现价结算」为 true，会覆盖已锁定结果 */
+function settleOpenPositions(force = false) {
+  const open = filteredTrades.value.filter((t) => !t.closed);
+  for (const t of open) {
+    void markOneOpenRow(Number(t.cardId), { force });
   }
 }
 
@@ -616,7 +670,16 @@ function outcomeLabel(t) {
   if (outcome === "take_profit") return "止盈";
   if (outcome === "stop_loss") return "止损";
   if (t?.closed) return "已结算";
+  if (t?.mtmLocked) return "持仓中（市价结算）";
   return "持仓中";
+}
+
+/** @param {Record<string, unknown>} t */
+function fmtMtmSettlePrice(t) {
+  if (t.closed || !t.mtmLocked || t.mtmMarkPrice == null) return "—";
+  const p = Number(t.mtmMarkPrice);
+  if (!Number.isFinite(p)) return "—";
+  return String(p);
 }
 
 /** @param {string | null | undefined} v */
@@ -646,7 +709,7 @@ function restartAutoRefresh() {
   if (timer) clearInterval(timer);
   timer = 0;
   if (isViewingToday.value) {
-    timer = window.setInterval(() => void load(), 60_000);
+    timer = window.setInterval(() => void refreshTradesOnly(), 60_000);
   }
 }
 
@@ -684,7 +747,7 @@ onUnmounted(() => {
       <p class="hero-unified-label">今日汇总结算总额</p>
       <p class="hero-pnl" :class="unifiedTotalClass">{{ fmtPnl(unifiedTotal) }}</p>
       <p class="hero-unified-detail">
-        已结 {{ fmtPnl(summary.closedPnlUsdt) }} · 未结按现价
+        已结 {{ fmtPnl(summary.closedPnlUsdt) }} · 未结（锁定市价结算）
         {{ fmtPnl(summary.openPnlUsdt) }}
       </p>
       <p class="hero-sub">
@@ -753,7 +816,7 @@ onUnmounted(() => {
               ? `按现价统一结算当前筛选下未平仓（${selectedDayYmd}）`
               : '当前筛选下无未平仓'
           "
-          @click="settleOpenPositions"
+          @click="settleOpenPositions(true)"
         >
           {{ mtmSweepActive ? "现价结算中…" : "统一按现价结算" }}
         </button>
@@ -812,6 +875,7 @@ onUnmounted(() => {
             <th>入场</th>
             <th>止损</th>
             <th>止盈</th>
+            <th>结算价</th>
           </tr>
         </thead>
         <tbody>
@@ -892,8 +956,8 @@ onUnmounted(() => {
                     : 'down'
               "
               :title="
-                t.mtmMarkPrice != null && !t.closed
-                  ? `现价 ${t.mtmMarkPrice}`
+                t.mtmLocked && t.mtmMarkPrice != null
+                  ? `市价结算 ${t.mtmMarkPrice}${t.mtmSettledAt ? ` @ ${t.mtmSettledAt}` : ''}`
                   : t.mtmError || undefined
               "
             >
@@ -912,6 +976,18 @@ onUnmounted(() => {
             </td>
             <td class="mono tpsl">{{ fmtPlanPrice(t.stopLossPrice) }}</td>
             <td class="mono tpsl">{{ fmtTakeProfit(t) }}</td>
+            <td
+              class="mono tpsl settle-col"
+              :title="
+                t.mtmLocked && t.mtmSettledAt ? `锁定于 ${t.mtmSettledAt}` : undefined
+              "
+            >
+              <template v-if="t.mtmLocked">
+                {{ fmtMtmSettlePrice(t) }}
+                <span class="mtm-settle-tag">（市价结算）</span>
+              </template>
+              <span v-else class="muted">—</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -1234,6 +1310,16 @@ onUnmounted(() => {
 .mtm-err {
   color: #faa81a;
   font-size: 0.8rem;
+}
+.mtm-settle-tag {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.68rem;
+  color: #949ba4;
+  white-space: nowrap;
+}
+.settle-col {
+  max-width: 7rem;
 }
 .tpsl {
   font-size: 0.8rem;
