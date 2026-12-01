@@ -123,6 +123,14 @@ test("parseTradeTimeMs accepts seconds timestamp", () => {
   assert.equal(ms, 1_700_000_000_000);
 });
 
+test("parseTradeTimeMs parses MM-DD, HH:mm:ss in Asia/Shanghai", () => {
+  const now = Date.parse("2026-11-30T16:30:00+08:00");
+  const ms = parseTradeTimeMs("11-29, 21:23:52", now);
+  assert.equal(ms, Date.parse("2026-11-29T21:23:52+08:00"));
+  const oldYear = parseTradeTimeMs("01-15, 08:00:00", now);
+  assert.equal(oldYear, Date.parse("2026-01-15T08:00:00+08:00"));
+});
+
 test("sanitizeCopyLeadConfig keeps tip1 and url", () => {
   const row = sanitizeCopyLeadConfig({
     id: "1",

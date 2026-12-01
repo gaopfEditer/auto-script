@@ -88,12 +88,41 @@ async function fetchJson(base, path, timeoutMs = 15000) {
 /**
  * @param {string} range
  */
-function leadIdFromCard(card) {
+export function leadIdFromCard(card) {
   const h = String(card?.user_handle || "").trim();
   if (h.startsWith("copy-")) return h.slice(5);
   const lid = String(card?.list_id || "");
   if (lid.startsWith("binance:copy:")) return lid.split(":").pop() || "";
   return "";
+}
+
+/**
+ * 已结算回合的开仓腿：只计平仓腿，避免重复计入历史。
+ * @param {unknown} card
+ */
+export function isCopySettledOpenLegCard(card) {
+  if (!card || typeof card !== "object") return false;
+  const sig = /** @type {Record<string, unknown>} */ (card).signal;
+  if (!sig || typeof sig !== "object") return false;
+  const st =
+    /** @type {Record<string, unknown>} */ (sig).copy_settlement;
+  if (!st || typeof st !== "object") return false;
+  return String(st.status) === "settled" && String(st.role) === "open";
+}
+
+/**
+ * @param {unknown} card
+ * @param {string} bloggerName
+ * @param {string} [bloggerLeadId]
+ */
+export function cardBelongsToCopyBlogger(card, bloggerName, bloggerLeadId = "") {
+  const name = String(bloggerName || "").trim();
+  if (!name) return false;
+  const author = String(/** @type {Record<string, unknown>} */ (card)?.author || "").trim();
+  if (author && author === name) return true;
+  const want = String(bloggerLeadId || "").trim();
+  const lid = leadIdFromCard(card);
+  return Boolean(want && lid && lid === want);
 }
 
 function rowIdFromCard(card) {
@@ -167,6 +196,7 @@ function buildRankPayload(cards, leadNames, extras = {}) {
     const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
     const st = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
     if (st.status !== "settled") continue;
+    if (st.role === "open") continue;
     const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
     let bucket = agg.get(lid);
     if (!bucket) {
@@ -225,7 +255,10 @@ function buildRankPayload(cards, leadNames, extras = {}) {
  */
 export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, nightlyMeta = {}, opts = {}) {
   const sigRange = String(opts.sigRange ?? "30");
-  const rows = (cards || []).filter((c) => String(c?.author || "").trim() === name);
+  const bloggerLeadId = String(opts.leadId ?? "").trim();
+  const rows = (cards || []).filter(
+    (c) => cardBelongsToCopyBlogger(c, name, bloggerLeadId) && !isCopySettledOpenLegCard(c),
+  );
   let history = rows
     .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
     .filter((r) => r.id);
@@ -506,14 +539,16 @@ export async function syncBinanceCopySigLocal(opts = {}) {
           String(l?.name ?? "").trim() === name ||
           (lidForName && String(l?.id ?? "") === lidForName),
       );
-      const authorCards = (cards || []).filter((c) => String(c?.author || "").trim() === name);
+      const authorCards = (cards || []).filter((c) =>
+        cardBelongsToCopyBlogger(c, name, lidForName ?? ""),
+      );
       const blogger = buildBloggerPayload(
         name,
         cards,
         /** @type {Record<string, unknown>|null} */ (leadSummary ?? null),
         overlays,
         bloggerMeta,
-        { sigRange: range },
+        { sigRange: range, leadId: lidForName ?? "" },
       );
       blogger.profile = buildCopyLeadProfile({
         name,

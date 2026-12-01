@@ -7,6 +7,7 @@ import {
   augmentCopyStatFromLeadRow,
   floorCopyStatWith30dLeadRow,
 } from "./binance-copy-stat-augment.js";
+import { CARD_ARCHIVE_TZ, shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
 
 /** @type {readonly string[]} */
 export const COPY_LEAD_SCALE_KEYS = Object.freeze([
@@ -44,10 +45,39 @@ export const COPY_WINDOW_LABEL_BY_SIG_RANGE = Object.freeze({
   all: "全部（本地已同步数据）",
 });
 
+/** Operate 卡片常见墙钟标签时区（与 cards.db / Console 一致） */
+export const COPY_TRADE_TIME_TZ = CARD_ARCHIVE_TZ;
+
+/**
+ * `MM-DD, HH:mm:ss` 或 `MM-DD HH:mm:ss`（上海墙钟；年份按当前上海日推断，超前 >2 天则用上一年）。
+ * @param {unknown} raw
+ * @param {number} [nowMs]
+ */
+export function parseCopyTradeTimeLabelMs(raw, nowMs = Date.now()) {
+  const s = String(raw ?? "").trim();
+  const m = s.match(/^(\d{1,2})-(\d{1,2})\s*,?\s*(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (!m) return NaN;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return NaN;
+  let year = Number(shanghaiYmdFromMs(nowMs).slice(0, 4));
+  const pad = (n) => String(n).padStart(2, "0");
+  let iso = `${year}-${pad(month)}-${pad(day)}T${pad(Number(m[3]))}:${m[4]}:${m[5]}+08:00`;
+  let ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return NaN;
+  if (ms > nowMs + 2 * 86_400_000) {
+    year -= 1;
+    iso = `${year}-${pad(month)}-${pad(day)}T${pad(Number(m[3]))}:${m[4]}:${m[5]}+08:00`;
+    ms = Date.parse(iso);
+  }
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
 /**
  * @param {unknown} raw
+ * @param {number} [nowMs]
  */
-export function parseTradeTimeMs(raw) {
+export function parseTradeTimeMs(raw, nowMs = Date.now()) {
   if (raw == null || raw === "") return NaN;
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return raw > 0 && raw < 1e12 ? raw * 1000 : raw;
@@ -57,6 +87,8 @@ export function parseTradeTimeMs(raw) {
     const n = Number(s);
     return n < 1e12 ? n * 1000 : n;
   }
+  const labelMs = parseCopyTradeTimeLabelMs(s, nowMs);
+  if (Number.isFinite(labelMs)) return labelMs;
   const parsed = Date.parse(s);
   return Number.isFinite(parsed) ? parsed : NaN;
 }
