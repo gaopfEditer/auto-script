@@ -16,6 +16,7 @@ import {
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
+import { formatOpenNotionalMultiple } from "../lib/kolvipSigOpenNotional.js";
 import {
   applyRealtimeSettlementToOpenRows,
   bloggerRealtimeSettleStorageKey,
@@ -33,6 +34,27 @@ import {
 } from "../lib/kolvipSigRealtimeSettle.js";
 
 const LS_SOURCES = "kolvip.sig.sources.v1";
+const LS_OPEN_NOTIONAL_MEAN = "kolvip.sig.openNotionalMean.v1";
+
+/** @returns {Record<string, number>} */
+function loadOpenNotionalMeanOverrides() {
+  try {
+    const raw = localStorage.getItem(LS_OPEN_NOTIONAL_MEAN);
+    if (raw) {
+      const j = JSON.parse(raw);
+      return j && typeof j === "object" ? j : {};
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+/** @param {string} name @param {string} sigSource */
+function bloggerOpenNotionalKey(name, sigSource) {
+  const src = String(sigSource || "_").trim() || "_";
+  return `${src}::${String(name || "").trim()}`;
+}
 
 /** @returns {{ kolvip: boolean, copy: boolean, telegram: boolean }} */
 function loadSourceFlags() {
@@ -89,6 +111,7 @@ export function useKolvipSig() {
   const selectedName = ref("");
   const selectedSigSource = ref("");
   const sourceFlags = ref(loadSourceFlags());
+  const openNotionalMeanOverrides = ref(loadOpenNotionalMeanOverrides());
   const realtimeSettling = ref(false);
   const realtimeSettleError = ref("");
   const realtimeSettledAt = ref(/** @type {string|null} */ (null));
@@ -134,6 +157,59 @@ export function useKolvipSig() {
       ? blogger.value.pnl_snapshots
       : null,
   );
+  const openNotionalMeta = computed(() =>
+    blogger.value?.open_notional_meta && typeof blogger.value.open_notional_meta === "object"
+      ? blogger.value.open_notional_meta
+      : null,
+  );
+  const defaultOpenNotionalMean = computed(() => {
+    const meta = openNotionalMeta.value;
+    const fromRows = Number(meta?.default_open_notional_u);
+    if (Number.isFinite(fromRows) && fromRows > 0) return fromRows;
+    const fromProfile = Number(meta?.profile_open_notional_u);
+    if (Number.isFinite(fromProfile) && fromProfile > 0) return fromProfile;
+    return null;
+  });
+  const openNotionalMeanSample = computed(
+    () => Number(openNotionalMeta.value?.default_open_notional_sample) || 0,
+  );
+  const openNotionalMeanKey = computed(() =>
+    bloggerOpenNotionalKey(selectedName.value, selectedSigSource.value),
+  );
+  const openNotionalMeanIsOverride = computed(() => {
+    const ov = Number(openNotionalMeanOverrides.value[openNotionalMeanKey.value]);
+    return Number.isFinite(ov) && ov > 0;
+  });
+  const effectiveOpenNotionalMean = computed(() => {
+    const ov = Number(openNotionalMeanOverrides.value[openNotionalMeanKey.value]);
+    if (Number.isFinite(ov) && ov > 0) return ov;
+    return defaultOpenNotionalMean.value;
+  });
+
+  /** @param {number|string|null|undefined} value */
+  function setOpenNotionalMean(value) {
+    if (!selectedName.value) return;
+    const key = openNotionalMeanKey.value;
+    const next = { ...openNotionalMeanOverrides.value };
+    const n = Number(value);
+    if (Number.isFinite(n) && n > 0) next[key] = Math.round(n * 10) / 10;
+    else delete next[key];
+    openNotionalMeanOverrides.value = next;
+    try {
+      localStorage.setItem(LS_OPEN_NOTIONAL_MEAN, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function resetOpenNotionalMean() {
+    setOpenNotionalMean(null);
+  }
+
+  /** @param {Record<string, unknown>} row */
+  function fmtOpenNotionalMultiple(row) {
+    return formatOpenNotionalMultiple(row, effectiveOpenNotionalMean.value);
+  }
 
   const realtimeSettleStorageKey = computed(() =>
     bloggerRealtimeSettleStorageKey({
@@ -503,6 +579,14 @@ export function useKolvipSig() {
     openList,
     coverageMeta,
     pnlSnapshots,
+    openNotionalMeta,
+    defaultOpenNotionalMean,
+    openNotionalMeanSample,
+    effectiveOpenNotionalMean,
+    openNotionalMeanIsOverride,
+    setOpenNotionalMean,
+    resetOpenNotionalMean,
+    fmtOpenNotionalMultiple,
     openFloatingSummary,
     openExitColumnLabel,
     realtimeSettling,

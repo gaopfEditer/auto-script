@@ -1,4 +1,5 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
+import { computeDefaultOpenNotionalMean, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
 
 /** @param {unknown} raw */
 function blankTime(raw) {
@@ -199,6 +200,8 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
  * @param {Record<string, unknown>} row
  */
 function rowLegWeight(row) {
+  const fromOpen = rowOpenNotionalU(row);
+  if (fromOpen != null && fromOpen > 0) return fromOpen;
   const notional = Number(row.notional ?? row.qty_notional ?? row.usd_notional);
   if (Number.isFinite(notional) && notional > 0) return notional;
   const qty = Number(row.qty ?? row.size ?? row.quantity ?? row.vol);
@@ -367,6 +370,15 @@ function buildMergedClusterRow(cluster) {
   const first = sorted[0];
   const yieldPx = recomputeMergedClusterYield(sorted);
   const legCount = sorted.length;
+  let summedNotional = 0;
+  let hasNotional = false;
+  for (const leg of sorted) {
+    const nu = rowOpenNotionalU(leg);
+    if (nu != null && nu > 0) {
+      summedNotional += nu;
+      hasNotional = true;
+    }
+  }
   /** @type {Record<string, unknown>} */
   const merged = {
     ...first,
@@ -388,6 +400,11 @@ function buildMergedClusterRow(cluster) {
   }
   if (legCount > 1) {
     merged.merge_tag = MERGE_TAG_ADD;
+  }
+  if (hasNotional) {
+    const nu = Math.round(summedNotional * 10) / 10;
+    merged.open_notional_u = nu;
+    merged.notional = nu;
   }
   return reconcileBloggerRowYield(merged);
 }
@@ -617,5 +634,25 @@ export function enrichBloggerDetailForDisplay(detail) {
     }
     out.stat = stat;
   }
+
+  const profile =
+    out.profile && typeof out.profile === "object"
+      ? /** @type {Record<string, unknown>} */ (out.profile)
+      : null;
+  const style =
+    profile?.style && typeof profile.style === "object"
+      ? /** @type {Record<string, unknown>} */ (profile.style)
+      : null;
+  const fromRows = computeDefaultOpenNotionalMean(open, history);
+  const profileMean = Number(style?.avg_open_notional_u);
+  /** @type {Record<string, unknown>} */
+  const notionalMeta = {
+    default_open_notional_u: fromRows.mean,
+    default_open_notional_sample: fromRows.sampleSize,
+    profile_open_notional_u:
+      Number.isFinite(profileMean) && profileMean > 0 ? Math.round(profileMean * 10) / 10 : null,
+  };
+  out.open_notional_meta = notionalMeta;
+
   return out;
 }

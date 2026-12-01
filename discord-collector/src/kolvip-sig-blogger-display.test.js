@@ -6,14 +6,83 @@ import {
   MERGE_TAG_MIXED,
   applySnapshotPnlToOpenRows,
   computeCumulativeReturnPct,
+  computeDefaultOpenNotionalMean,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
   formatBloggerYieldPct,
+  formatOpenNotionalMultiple,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
   rowDisplayYieldPct,
+  rowOpenNotionalU,
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
+
+test("rowOpenNotionalU reads copy net_u_5 and kolvip notional", () => {
+  assert.equal(rowOpenNotionalU({ net_u_5: 120 }), 120);
+  assert.equal(rowOpenNotionalU({ notional: 80.4 }), 80.4);
+  assert.equal(rowOpenNotionalU({ r: 5, pnl_pct: 3 }), null);
+});
+
+test("formatOpenNotionalMultiple is open value / mean without R or %", () => {
+  assert.equal(formatOpenNotionalMultiple({ net_u_5: 60 }, 100), "0.6");
+  assert.equal(formatOpenNotionalMultiple({ notional: 240 }, 200), "1.2");
+  assert.equal(formatOpenNotionalMultiple({ notional: 50 }, null), "–");
+  assert.equal(formatOpenNotionalMultiple({}, 100), "–");
+});
+
+test("computeDefaultOpenNotionalMean merges open and history samples", () => {
+  const { mean, sampleSize } = computeDefaultOpenNotionalMean(
+    [{ net_u_5: 100 }],
+    [{ notional: 200 }, { pnl_pct: 1 }],
+  );
+  assert.equal(sampleSize, 2);
+  assert.equal(mean, 150);
+});
+
+test("merged cluster sums open notional for multiple column", () => {
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "a",
+      coin: "BTC",
+      side: "long",
+      status: "open",
+      open_time: "2026-12-01T10:00:00+08:00",
+      net_u_5: 80,
+    },
+    {
+      id: "b",
+      coin: "BTC",
+      side: "long",
+      status: "open",
+      open_time: "2026-12-01T10:30:00+08:00",
+      net_u_5: 120,
+    },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(rowOpenNotionalU(merged[0]), 200);
+  assert.equal(formatOpenNotionalMultiple(merged[0], 100), "2");
+});
+
+test("enrich attaches open_notional_meta from multi-source rows", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    profile: { style: { avg_open_notional_u: 90 } },
+    open: [{ coin: "A", net_u_5: 100, status: "open", pnl_pct: 0 }],
+    history: [{ coin: "B", notional: 80, status: "done", pnl_pct: 1 }],
+  });
+  assert.equal(detail.open_notional_meta.default_open_notional_u, 90);
+  assert.equal(detail.open_notional_meta.default_open_notional_sample, 2);
+  assert.equal(detail.open_notional_meta.profile_open_notional_u, 90);
+});
+
+test("enrich telegram row without notional still yields – multiple", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    open: [],
+    history: [{ coin: "TG", status: "done", pnl_pct: 2, r: 9 }],
+  });
+  assert.equal(detail.open_notional_meta.default_open_notional_sample, 0);
+  assert.equal(formatOpenNotionalMultiple(detail.history[0], 50), "–");
+});
 
 test("rowDisplayYieldPct uses price-move % and ignores R multiples", () => {
   const kolvip = rowDisplayYieldPct({

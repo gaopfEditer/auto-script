@@ -154,6 +154,14 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   const exitRaw = legs.close_exit_px ?? st.exit_px ?? rt.exit_px ?? legs.exit_px ?? path.exit;
   const entry = entryRaw != null ? Number(entryRaw) : null;
   const exitPx = exitRaw != null ? Number(exitRaw) : null;
+  const nuRaw =
+    st.net_u_5 ??
+    path.net_u_5margin ??
+    legs.net_u_5 ??
+    st.notional_u ??
+    path.notional_u ??
+    legs.notional_u;
+  const netU5 = nuRaw != null ? Number(nuRaw) : null;
   /** @type {Record<string, unknown>} */
   const row = {
     id: rowIdFromCard(card),
@@ -172,6 +180,10 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     settled: st.status === "settled",
     lead_id: leadIdFromCard(card),
   };
+  if (Number.isFinite(netU5) && netU5 > 0) {
+    row.net_u_5 = Math.round(netU5 * 10) / 10;
+    row.notional = row.net_u_5;
+  }
   if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
   return row;
 }
