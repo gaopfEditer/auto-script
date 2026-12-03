@@ -10,6 +10,7 @@ import { isTelegramGroupChatId } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel } from "./telegram-auto-trade.js";
 import { loadBitgetTradeConfig, resolveChannelBitgetTrade } from "./bitget-trade-config.js";
 import { listKolvipAutotradeChannelIds, loadKolvipBitgetAutotrade } from "./kolvip-bitget-autotrade.js";
+import { isCopyLeadAutoTradeChannel } from "./binance-copy-lead-flags.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 const _envPath = path.join(_dir, "..", ".env");
@@ -59,6 +60,7 @@ export function classifyWeexAutoTradeChannel(channelId, envList, profilesFile) {
   if (ids.includes(cid)) return "discord";
   const kolvip = loadKolvipBitgetAutotrade();
   if (kolvip.enabled && listKolvipAutotradeChannelIds().map(String).includes(cid)) return "discord";
+  if (isCopyLeadAutoTradeChannel(cid)) return "discord";
   if (ids.length) return "reject";
   return "discord";
 }

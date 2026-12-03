@@ -355,6 +355,11 @@ async function main() {
       m.startBinanceCopyPnlSnapshotJob(config.binanceCopyPnlSnapshotIntervalMs),
     );
   }
+  if (config.binanceCopyAutotradeEnabled && (config.bitgetEnabled || config.weexEnabled)) {
+    void import("./binance-copy-autotrade.js").then((m) =>
+      m.startBinanceCopyAutotradeJob(config.binanceCopyAutotradePollMs, { bitgetOrder, weexOrder, log }),
+    );
+  }
   registerKolvipManualBackfillRoutes(app, { store, signalCards });
   registerTodayAutotradePnlRoutes(app, { store });
   registerCommunityRoutes(app, store, createLogger("community"), broadcast, { communityFeed });

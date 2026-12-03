@@ -775,6 +775,18 @@ export const config = {
   operateSignalCardsDb: (process.env.OPERATE_SIGNAL_CARDS_DB ?? "").trim()
     ? path.resolve(process.env.OPERATE_SIGNAL_CARDS_DB.trim())
     : path.resolve(_collectorRoot, "..", "..", "python-ai-operate", "output", "signals", "cards.db"),
+  /** python-ai-operate 币安跟单带单员 YAML（favorite / autotrade） */
+  binanceCopyTradingSignalsYaml: (process.env.BINANCE_COPY_TRADING_SIGNALS_YAML ?? "").trim()
+    ? path.resolve(process.env.BINANCE_COPY_TRADING_SIGNALS_YAML.trim())
+    : path.resolve(_collectorRoot, "..", "..", "python-ai-operate", "config", "binance_copy_trading_signals.yaml"),
+  /** 币安带单 autotrade:true 新开仓信号 → Bitget/WEEX（须平台开关打开） */
+  binanceCopyAutotradeEnabled: !["0", "false", "no", "off"].includes(
+    String(process.env.BINANCE_COPY_AUTOTRADE_ENABLED ?? "1").toLowerCase(),
+  ),
+  binanceCopyAutotradePollMs: Math.max(
+    15_000,
+    Number(process.env.BINANCE_COPY_AUTOTRADE_POLL_MS ?? 45_000),
+  ),
   /** collect:ui 启动时自动守护 telegram/listen.py（默认开；与 /telegram 页面无关） */
   telegramListenAutoStart: !["0", "false", "no", "off"].includes(
     String(process.env.TELEGRAM_LISTEN_AUTO_START ?? "1").toLowerCase(),

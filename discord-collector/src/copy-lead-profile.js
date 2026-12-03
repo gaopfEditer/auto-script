@@ -690,5 +690,7 @@ export function sanitizeCopyLeadConfig(lead) {
   }
   if (o.tip1 != null && String(o.tip1).trim()) out.tip1 = String(o.tip1).trim();
   if (o.url != null && String(o.url).trim()) out.url = String(o.url).trim();
+  if (o.favorite != null) out.favorite = o.favorite === true;
+  if (o.autotrade != null) out.autotrade = o.autotrade === true;
   return out;
 }
