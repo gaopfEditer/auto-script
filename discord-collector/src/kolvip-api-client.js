@@ -8,6 +8,7 @@ import {
   noteKolvipAuthSuccess,
   pauseKolvipAuth,
 } from "./kolvip-auth-gate.js";
+import { kolvipBrowserHttpHeaders } from "./kolvip-browser-client.js";
 
 export const KOLVIP_API_SUCCESS = 20000;
 export const KOLVIP_API_AUTH_CODE = 50008;
@@ -38,7 +39,8 @@ export async function kolvipApiRequest(client, path, req = {}) {
   const method = req.method || "GET";
   const auth = req.auth !== false;
   const timeoutMs = req.timeoutMs ?? client.timeoutMs ?? 15_000;
-  const headers = { Accept: "application/json" };
+  /** @type {Record<string, string>} */
+  const headers = kolvipBrowserHttpHeaders();
   if (req.body !== undefined && method !== "GET") {
     headers["Content-Type"] = "application/json";
   }
