@@ -5,7 +5,10 @@ import {
   kolvipMessageToDiscordRow,
   parseKolvipMessageTimeMs,
 } from "./kolvip-cdp-message.js";
-import { parseWtokenFromLocalStorageExport } from "./kolvip-api-auth.js";
+import {
+  parseWtokenFromLocalStorageExport,
+  resolveKolvipCdpConnectUrl,
+} from "./kolvip-api-auth.js";
 import { kolvipApiRawToDomMessage } from "./kolvip-api-message.js";
 import { parseCdpConnectHostPort } from "./kolvip-cdp-connect.js";
 import {
@@ -203,6 +206,26 @@ describe("parseCdpConnectHostPort", () => {
     const p = parseCdpConnectHostPort("http://127.0.0.1:9222");
     assert.equal(p.host, "127.0.0.1");
     assert.equal(p.port, 9222);
+  });
+});
+
+describe("resolveKolvipCdpConnectUrl", () => {
+  it("KOLVIP_CDP_CONNECT_URL 存在时不回退 Discord CDP", () => {
+    const key = "KOLVIP_CDP_CONNECT_URL";
+    const prev = process.env[key];
+    const prevCdp = process.env.CDP_CONNECT_URL;
+    try {
+      process.env.CDP_CONNECT_URL = "http://127.0.0.1:9222";
+      process.env[key] = "http://127.0.0.1:9223";
+      assert.equal(resolveKolvipCdpConnectUrl(), "http://127.0.0.1:9223");
+      process.env[key] = "";
+      assert.equal(resolveKolvipCdpConnectUrl(), "");
+    } finally {
+      if (prev === undefined) delete process.env[key];
+      else process.env[key] = prev;
+      if (prevCdp === undefined) delete process.env.CDP_CONNECT_URL;
+      else process.env.CDP_CONNECT_URL = prevCdp;
+    }
   });
 });
 

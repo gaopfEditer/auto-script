@@ -164,9 +164,19 @@ export async function extractWtokenFromCdp(connectUrl) {
 /**
  * @param {ReturnType<typeof import('./logger.js').createLogger>} [log]
  */
+/** 已配置 KOLVIP_CDP_CONNECT_URL 时不得回退到 Discord CDP（如 9222）。 */
+export function resolveKolvipCdpConnectUrl() {
+  if (Object.prototype.hasOwnProperty.call(process.env, "KOLVIP_CDP_CONNECT_URL")) {
+    return String(process.env.KOLVIP_CDP_CONNECT_URL ?? "").trim();
+  }
+  const fromConfig = String(config.kolvipCdpConnectUrl ?? "").trim();
+  if (fromConfig) return fromConfig;
+  return String(config.cdpConnectUrl ?? "").trim();
+}
+
 async function readWtokenFromCdpIfEnabled(log) {
   if (!config.kolvipApiCdpTokenSync) return "";
-  const connectUrl = (config.kolvipCdpConnectUrl || config.cdpConnectUrl || "").trim();
+  const connectUrl = resolveKolvipCdpConnectUrl();
   if (!connectUrl) return "";
   try {
     const fromCdp = await extractWtokenFromCdp(connectUrl);

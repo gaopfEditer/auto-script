@@ -18,6 +18,7 @@ import {
   maybeResumeKolvipAuth,
   pauseKolvipAuth,
 } from "./kolvip-auth-gate.js";
+import { kolvipBrowserWsHeaders } from "./kolvip-browser-client.js";
 
 /** 官网 Live：服务器约每 25 秒发心跳，客户端同样间隔发 ping */
 export const KOLVIP_WS_PING_INTERVAL_MS = 25_000;
@@ -71,6 +72,16 @@ export function kolvipWebSocketUrl(wtoken) {
   const base = String(config.kolvipApiBaseUrl ?? "https://kolvip.vip/api-v1").replace(/\/$/, "");
   const wsBase = base.replace(/^http/i, "ws");
   return `${wsBase}/webu/ws?token=${encodeURIComponent(String(wtoken ?? "").trim())}`;
+}
+
+/**
+ * @param {string} wtoken
+ */
+export function kolvipWsConnectOptions(wtoken) {
+  return {
+    url: kolvipWebSocketUrl(wtoken),
+    headers: kolvipBrowserWsHeaders(),
+  };
 }
 
 /**
@@ -322,8 +333,8 @@ export function createKolvipWsService(deps) {
         connecting = false;
         return;
       }
-      const url = kolvipWebSocketUrl(wtoken);
-      const ws = new WebSocket(url);
+      const { url, headers } = kolvipWsConnectOptions(wtoken);
+      const ws = new WebSocket(url, { headers });
       socket = ws;
       ws.on("open", () => {
         connecting = false;

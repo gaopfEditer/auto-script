@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   kolvipWebSocketUrl,
+  kolvipWsConnectOptions,
   parseKolvipWsFrame,
   kolvipWsClientPingPayload,
   kolvipWsRetryDelayMs,
@@ -14,6 +15,13 @@ describe("kolvip-ws-service", () => {
     const url = kolvipWebSocketUrl("abc.token");
     assert.match(url, /^wss:\/\/kolvip\.vip\/api-v1\/webu\/ws\?token=/);
     assert.ok(url.includes(encodeURIComponent("abc.token")));
+  });
+
+  it("ws connect options include browser Origin headers", () => {
+    const opt = kolvipWsConnectOptions("abc.token");
+    assert.ok(opt.url.includes("abc.token"));
+    assert.match(opt.headers.Origin, /^https:\/\/kolvip\.vip/);
+    assert.match(opt.headers["User-Agent"], /Chrome/);
   });
 
   it("parses msg frame", () => {
