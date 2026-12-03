@@ -20,9 +20,15 @@
 | `KOLVIP_API_WTOKEN_PRIORITY` | `file-first` | `cdp-first`：先 CDP 再 `KOLVIP_API_TOKEN_FILE` 兜底 |
 | `KOLVIP_CDP_CONNECT_URL` | 空→`CDP_CONNECT_URL` | kolvip 专用 Chrome（如 `http://127.0.0.1:9223` 已登录 `/web`） |
 | `KOLVIP_WS_ENABLED` | `1` | 订阅 `wss://…/webu/ws?token=`（与官网同路，秒级） |
-| `KOLVIP_POLL_DEFER_WHEN_WS` | `1` | WS 在线时 HTTP 轮询降为兜底 |
-| `KOLVIP_POLL_FALLBACK_MS` | `600000` | WS 在线时 HTTP 全量补拉间隔 |
-| `KOLVIP_POLL_INTERVAL_MS` | `90000` | HTTP 轮询 tick（WS 断线或兜底时扫 8 精选频道） |
+| `KOLVIP_LIST_FETCH_PER_HOUR_MIN` | `3` | 主动列表拉取（精选 HTTP / 胜率同步）每小时最少次数 |
+| `KOLVIP_LIST_FETCH_PER_HOUR_MAX` | `10` | 同上，每小时最多次数；实际间隔在两者之间随机 |
+| `KOLVIP_HTTP_QUIET_ENABLED` | `1` | `0` 关闭夜间列表静默 |
+| `KOLVIP_HTTP_QUIET_TZ` | `Asia/Hong_Kong` | 列表静默窗口时区 |
+| `KOLVIP_HTTP_QUIET_START` / `END` | `0` / `9` | 默认 00:00 起、09:00 恢复（半开区间）；此窗口内不拉精选列表与胜率 HTTP，仅保留 WS |
+| `KOLVIP_POLL_INTERVAL_MS` | 空 | 显式毫秒则覆盖随机节奏（仍加抖动）；默认不设 |
+| `KOLVIP_SIG_SYNC_INTERVAL_MS` | 空 | 显式毫秒覆盖胜率同步；`0`=关；默认与列表相同（3–10 次/小时随机） |
+| `KOLVIP_API_CHANNEL_DELAY_MS` | `1000` | 多频道间隔下限，运行时再加抖动（≥1s） |
+| `KOLVIP_POLL_DEFER_WHEN_WS` | `1` | 保留开关；默认节奏下 WS 在线时也不再密扫列表 |
 | `KOLVIP_BYPASS_DISCORD_SIGNALS` | 源开时 `1` | 旁路 Discord 同频道建卡 |
 | `KOLVIP_CDP_ENABLED` | `0` | DOM 兜底 |
 | `KOLVIP_CHANNEL_IDS` | 空 | 覆盖默认 8 精选 |
@@ -35,18 +41,42 @@
 
 与官网 `kolvip.vip/web` 相同：`wss://{KOLVIP_API_BASE_URL}/webu/ws?token={wtoken}`。
 
-| `type` | 处理 |
+| `type` | 处理（对齐官网 `kolvip.vip/web` 的 Live） |
 |--------|------|
-| `msg` | `data` 与 `/webu/messages` 同结构 → `discord_messages` + 建卡 |
-| `hb` | 心跳，忽略 |
+| `msg` / `msgs` | 增量消息 → `discord_messages` + 建卡 |
+| `hb` / `pong` | 服务端心跳，只更新 lastRx，确认连接还活着 |
+| 客户端 `{"type":"ping"}` | 每 25 秒发送（与官网相同） |
 
-本地 `collect:ui` 在 `KOLVIP_WS_ENABLED=1` 时常驻连接；`GET /api/kolvip/status` 的 `ws.connected` 可看是否在线。WS 在线且 `KOLVIP_POLL_DEFER_WHEN_WS=1` 时，HTTP 仅每 `KOLVIP_POLL_FALLBACK_MS` 补扫精选 8 频道。
+本地 `collect:ui` 在 `KOLVIP_WS_ENABLED=1` 时常驻连接；连续 60 秒无下行则丢弃旧连接并重连。失败退避为 0.5s / 2s / 4s / 8s / 15s；短命连接不会在 open 当下把失败计数清零。`GET /api/kolvip/status` 的 `ws.connected` 可看是否在线。
 
-**防漏消息（类 Discord 主动拉取）**
+主动列表 HTTP（精选 `/webu/messages`、胜率 `/webu/sig/*`）默认每小时随机 3–10 次，作为兜底；实时以 WebSocket 推送为主。 `KOLVIP_HTTP_QUIET_*` 默认在 Asia/Hong_Kong 00:00–09:00 停止这些列表请求与会打到相同接口的模拟浏览，只维持 WebSocket 心跳与增量 `messages_after`；09:00 起恢复原 3–10 次/小时节奏。登录失效（50008 / WS 4001·4003）后暂停列表与 WS 重连，直到 wtoken 更新。
+
+WS 连续异常最多重试 `KOLVIP_WS_RETRY_MAX` 次（默认 5）。每次重试都会打日志（`异常重试 2/5`）。达到上限后**停止重连**，等待 `KOLVIP_WS_RETRY_PAUSE_MIN_MS`–`KOLVIP_WS_RETRY_PAUSE_MAX_MS`（默认 10–30 分钟）再复查一次并重新计 5 次；不会无限密试。
+
+### 模拟浏览（可关）
+
+默认稀疏地模拟官网点击：打开胜率榜 top1/top2（`/webu/sig/rank` + `/webu/sig/blogger`）或侧栏频道 1/2（`/webu/messages?before_id=0`，与官网 `api.history` 相同）。不另造接口。
+
+| 变量 / 文件 | 默认 | 含义 |
+|-------------|------|------|
+| `config/kolvip-browse-sim.json` | 见仓库内文件 | 不用改代码即可调频率、夜间窗口、动作列表 |
+| `KOLVIP_BROWSE_SIM_ENABLED` | `1` | `0` 关闭模拟浏览 |
+| `KOLVIP_BROWSE_TZ` | `Asia/Hong_Kong` | 判断日夜间的时区 |
+| `KOLVIP_BROWSE_NIGHT_START` / `END` | `23` / `8` | 夜间窗口（可跨日，如 23:00–08:00） |
+| `KOLVIP_BROWSE_DAY_PER_HOUR_MIN` / `MAX` | `1` / `3` | 日间每小时动作次数 |
+| `KOLVIP_BROWSE_NIGHT_PER_HOUR_MIN` / `MAX` | `0` / `1` | 夜间每小时次数；0 表示可以整段空闲，只维持 WS 增量 |
+| `KOLVIP_BROWSE_STAY_MS_MIN` / `MAX` | `8000` / `60000` | 打开后停留 |
+| `KOLVIP_BROWSE_ACTIONS` | `top1,top2,channel1,channel2` | 随机点击的动作 |
+| `KOLVIP_WS_RETRY_MAX` | `5` | 异常重试上限 |
+| `KOLVIP_WS_RETRY_PAUSE_MIN_MS` / `MAX` | `600000` / `1800000` | 停止后复查等待 |
+
+环境变量优先于 JSON 文件，便于临时关掉或加大间隔。
+
+**防漏消息**
 
 | 时机 | 行为 |
 |------|------|
-| WS **重连** | 自动 `runOnce()` 扫精选 8 频道 |
+| WS **重连** | 按官网走 `GET /webu/messages_after?after_id=&limit=500` 增量补拉，**不**整表扫 8 路精选 |
 | Show **切频道** | `show-history-warm` → kolvip `GET /webu/messages`；**库内已预热且在 TTL 内则跳过**（默认与巨鲸 **30 天** 窗口一致，读 MySQL） |
 | Show **向上翻** | `POST /api/kolvip/channels/catchup`（`beforeMessageId` = 最旧 `kolvip-{ch}-{id}`，**不受 TTL 限制**） |
 | 榜单 `kolvip-scan-*` 轮转 | 同上 TTL；实时仍走 **WebSocket** |
@@ -133,7 +163,7 @@ done
 | `KOLVIP_BACKFILL_BATCH_SIZE` | `40` | 每批条数 |
 | `KOLVIP_BACKFILL_BATCH_COOLDOWN_MS` | `60000` | 批间冷却 |
 | `KOLVIP_BACKFILL_TICK_MS` | `45000` | tick 间隔 |
-| `KOLVIP_API_CHANNEL_DELAY_MS` | `800` | 多频道 API 间隔 |
+| `KOLVIP_API_CHANNEL_DELAY_MS` | `1000` | 多频道 API 间隔下限，另加抖动 |
 
 流程：API 分页 → `ingestKolvipMessageBatch(mode=backfill)` → `runBatchLiquidation` → `discord_signal_cards` + progress → eval 汇总。
 

@@ -300,3 +300,12 @@ export function fetchCommunityAdminAudit(limit = 50, offset = 0) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   return communityFetch(`/api/community/admin/audit?${params}`);
 }
+
+/**
+ * @param {number} [hours]
+ */
+export function fetchCommunityAdminBehavior(hours = 24) {
+  const params = new URLSearchParams({ hours: String(hours) });
+  return communityFetch(`/api/community/admin/behavior?${params}`);
+}
+

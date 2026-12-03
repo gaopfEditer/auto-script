@@ -62,6 +62,7 @@ import { registerTelegramGroupEvalRoutes } from "./telegram-group-eval-api.js";
 import { registerTelegramBackfillRoutes } from "./telegram-backfill-api.js";
 import { registerDiscordBackfillRoutes } from "./discord-backfill-api.js";
 import { registerCommunityRoutes } from "./community-api.js";
+import { getCommunityAccessMonitor } from "./community-access-monitor.js";
 import { createCardPriceMonitor } from "./card-price-monitor.js";
 import { createCardExternalSink } from "./card-external-sink.js";
 import { createBitgetOrderService } from "./bitget-order-service.js";
@@ -323,6 +324,7 @@ async function main() {
   };
 
   app.use(express.json({ limit: "512kb" }));
+  app.use(getCommunityAccessMonitor(createLogger("access")).middleware);
 
   registerDiscordCdnProxyRoutes(app, createLogger("discord-cdn"));
 
@@ -343,7 +345,7 @@ async function main() {
   registerTwitterCdpRoutes(app, twitterCdp);
   registerKolvipCdpRoutes(app, kolvipCdp, store, kolvipBackfill);
   registerKolvipSigRoutes(app, store);
-  if (config.kolvipSigSyncIntervalMs > 0) {
+  if (config.kolvipSigSyncIntervalMs !== 0) {
     startKolvipSigPeriodicSync(config.kolvipSigSyncIntervalMs);
     void import("./kolvip-eval-rank.js").then((m) => m.ensureKolvipEvalRankFromSig());
     void import("./kolvip-api-catalog.js").then((m) => m.loadKolvipCatalogCache());

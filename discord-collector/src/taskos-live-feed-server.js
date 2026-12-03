@@ -17,6 +17,8 @@ import { enqueuePriorityCard } from "./priority-queue-client.js";
 import {
   DEFAULT_FEED_PORT,
   QUEUE_LIMIT,
+  clampQueueLimit,
+  memoryLimitForSource,
   defaultPipelineAuditDir,
   defaultPublishLogDir,
   defaultRangePendingPath,
@@ -47,6 +49,7 @@ import {
   COPY_CARDS_POLL_LIMIT,
   leadIdFromOperateCard,
 } from "./taskos-live-feed.js";
+import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const COLLECTOR_ROOT = path.resolve(__dir, "..");
@@ -144,7 +147,7 @@ function mapIncomingPushCards(cards) {
   return out;
 }
 
-function capItems(items, limit = QUEUE_LIMIT) {
+function capItems(items, limit) {
   const bySource = new Map();
   for (const item of items || []) {
     if (!item || !item.source) continue;
@@ -153,7 +156,10 @@ function capItems(items, limit = QUEUE_LIMIT) {
   }
   const out = [];
   for (const [source, rows] of bySource) {
-    out.push(...itemsForSource(rows, source, limit));
+    const cap = limit == null || limit === "" || !Number.isFinite(Number(limit)) || Number(limit) <= 0
+      ? memoryLimitForSource(source)
+      : clampQueueLimit(limit, source);
+    out.push(...itemsForSource(rows, source, cap));
   }
   return dedupeCopyPriorityItems(out);
 }
@@ -204,7 +210,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
   let collectRetry = null;
 
   function snapshot() {
-    items = capItems(loadFeedItemsFromFiles(paths), QUEUE_LIMIT);
+    items = capItems(loadFeedItemsFromFiles(paths));
     for (const it of items) if (it.id) knownIds.add(it.id);
     return items;
   }
@@ -233,21 +239,38 @@ export function createTaskosLiveFeedServer(opts = {}) {
     return copyLeadCatalog;
   }
 
-  async function fetchOperateCopyCards() {
-    const base = operateConsoleBase();
-    const data = await fetchJson(copyCardsQueryUrl(base), 20000);
-    const cards = Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.cards)
-        ? data.cards
-        : [];
-    const mapped = new Map();
-    for (const raw of cards) {
+  function ingestMappedCopyCards(mapped, cards) {
+    for (const raw of cards || []) {
       const item = mapOperateCopyTradeCard(raw);
       if (item?.id) mapped.set(item.id, item);
     }
+  }
+
+  async function fetchOperateCopyCards() {
+    const mapped = new Map();
+    try {
+      ingestMappedCopyCards(mapped, loadOperateCopyCardsFromLocalDb());
+    } catch (err) {
+      log.warn?.(`copy cards local db: ${err && err.message ? err.message : err}`);
+    }
+    const base = operateConsoleBase();
+    let cards = [];
+    try {
+      const data = await fetchJson(copyCardsQueryUrl(base), 20000);
+      cards = Array.isArray(data?.items)
+        ? data.items
+        : Array.isArray(data?.cards)
+          ? data.cards
+          : [];
+      ingestMappedCopyCards(mapped, cards);
+    } catch {
+      /* operate console may be slow; local db already loaded */
+    }
     const leadIds = copyLeadCatalog.map((row) => String(row.id || "").trim()).filter(Boolean);
     await Promise.all(leadIds.map(async (leadId) => {
+      const already = [...mapped.values()].some((it) => String(it.source || "") === `copy_lead_${leadId}` || String(it.source || "").endsWith(leadId));
+      // Skip HTTP if this lead already has a 30d-scale local/global set; still fill empty leads.
+      if (already) return;
       if (cards.some((c) => leadIdFromOperateCard(c) === leadId)) return;
       try {
         const perLead = await fetchJson(
@@ -255,10 +278,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
           12000,
         );
         const rows = Array.isArray(perLead?.items) ? perLead.items : Array.isArray(perLead?.cards) ? perLead.cards : [];
-        for (const raw of rows) {
-          const item = mapOperateCopyTradeCard(raw);
-          if (item?.id) mapped.set(item.id, item);
-        }
+        ingestMappedCopyCards(mapped, rows);
       } catch {
         /* ignore per-lead */
       }
@@ -268,13 +288,20 @@ export function createTaskosLiveFeedServer(opts = {}) {
 
   function ingestCopyFeedSnapshot(mapped, { mirror = false } = {}) {
     const deduped = dedupeCopyPriorityItems(mapped || []);
-    const prevCopyIds = new Set(items.filter((it) => isCopyFeedSourceId(it?.source)).map((it) => it.id));
+    const prevCopy = items.filter((it) => isCopyFeedSourceId(it?.source));
+    // A transient empty operate/DB poll must not wipe the last good copy rows;
+    // the next 5s tick would otherwise flash clients empty then refill them.
+    if (!deduped.length && prevCopy.length) {
+      log.warn?.("copy trade snapshot: skipped empty replace of existing copy rows");
+      return [];
+    }
+    const prevCopyIds = new Set(prevCopy.map((it) => it.id));
     const nextCopyIds = new Set(deduped.map((it) => it.id));
     for (const id of prevCopyIds) {
       if (!nextCopyIds.has(id)) knownIds.delete(id);
     }
     const nonCopy = items.filter((it) => it && !isCopyFeedSourceId(it.source));
-    const next = capItems(mergePriorityItems(nonCopy, deduped), QUEUE_LIMIT);
+    const next = capItems(mergePriorityItems(nonCopy, deduped));
     const fresh = [];
     const changed = [];
     const byId = new Map(items.map((it) => [it.id, it]));
@@ -340,7 +367,7 @@ export function createTaskosLiveFeedServer(opts = {}) {
     }
     if (!fresh.length && !changed.length) return [];
     const outgoing = fresh.concat(changed);
-    items = capItems(mergePriorityItems(items, outgoing), QUEUE_LIMIT);
+    items = capItems(mergePriorityItems(items, outgoing));
     const payloadLines = outgoing.map((it) => JSON.stringify(it));
     for (const ws of sockets) {
       if (ws.readyState !== 1) continue;
@@ -594,9 +621,10 @@ export function createTaskosLiveFeedServer(opts = {}) {
     }
     if (url.pathname === "/queue/priority") {
       const source = String(url.searchParams.get("source") || "").trim();
-      const limit = Number(url.searchParams.get("limit") || QUEUE_LIMIT);
+      const rawLimit = Number(url.searchParams.get("limit") || QUEUE_LIMIT);
+      const limit = clampQueueLimit(rawLimit, source || "");
       if (!source) {
-        sendJson(res, 200, { items: capItems(items, limit) });
+        sendJson(res, 200, { items: capItems(items, rawLimit) });
         return;
       }
       sendJson(res, 200, queuePayload(items, source, limit));

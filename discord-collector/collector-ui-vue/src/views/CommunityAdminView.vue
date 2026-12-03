@@ -7,6 +7,7 @@ import {
   fetchCommunityAdminAudit,
   fetchCommunityAdminMe,
   fetchCommunityAdminMembers,
+  fetchCommunityAdminBehavior,
   grantCommunityAdminMembership,
   setCommunityAdminRole,
 } from "../lib/communityApi.js";
@@ -22,6 +23,35 @@ const error = ref("");
 const query = ref("");
 const members = ref([]);
 const audit = ref([]);
+const behavior = ref(null);
+const behaviorError = ref("");
+const behaviorHours = ref(24);
+
+function formatHkTime(ts) {
+  const d = typeof ts === "number" ? new Date(ts) : new Date(String(ts || ""));
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(d);
+}
+
+function sourceLabel(row) {
+  const ip = row.ip || "未知来源";
+  if (row.memberId) return `${ip} · 会员#${row.memberId}`;
+  if (row.sessionFp) return `${ip} · 已登录会话`;
+  return `${ip} · 匿名`;
+}
+
+const hourMax = computed(() => {
+  const rows = behavior.value?.hourly || [];
+  return Math.max(1, ...rows.map((h) => Number(h.count) || 0));
+});
 const adminMe = ref(null);
 const grantDays = ref(30);
 const grantPlan = ref("vip");
@@ -71,12 +101,29 @@ async function loadAudit() {
   }
 }
 
+async function loadBehavior() {
+  behaviorError.value = "";
+  try {
+    const data = await fetchCommunityAdminBehavior(behaviorHours.value);
+    behavior.value = data;
+  } catch (e) {
+    behavior.value = null;
+    const status = /** @type {any} */ (e).status;
+    if (status === 404) {
+      behaviorError.value =
+        "分析接口尚未加载到当前运行的 collect:ui。页面已就绪，批准后再重启一次即可开始采集与展示（不会打印 token）。";
+    } else {
+      behaviorError.value = e instanceof Error ? e.message : String(e);
+    }
+  }
+}
+
 async function bootstrap() {
   loading.value = true;
   error.value = "";
   const ok = await loadAdminMe();
   if (ok) {
-    await Promise.all([searchMembers(), loadAudit()]);
+    await Promise.all([searchMembers(), loadAudit(), loadBehavior()]);
   }
   loading.value = false;
 }
@@ -88,7 +135,7 @@ async function onGrant(member) {
       plan: grantPlan.value,
       days: Number(grantDays.value) || 30,
     });
-    await Promise.all([searchMembers(), loadAudit()]);
+    await Promise.all([searchMembers(), loadAudit(), loadBehavior()]);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
@@ -138,7 +185,7 @@ async function onEnsureUid(member) {
   error.value = "";
   try {
     await ensureCommunityAdminUid(member.id);
-    await Promise.all([searchMembers(), loadAudit()]);
+    await Promise.all([searchMembers(), loadAudit(), loadBehavior()]);
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   }
@@ -259,6 +306,95 @@ onMounted(() => {
             </tbody>
           </table>
         </div>
+
+        <section class="ca-behavior">
+          <div class="ca-behavior-head">
+            <h2>用户行为分析</h2>
+            <label class="ca-inline">
+              窗口
+              <select v-model.number="behaviorHours" class="ca-input sm" @change="loadBehavior">
+                <option :value="6">6 小时</option>
+                <option :value="24">24 小时</option>
+                <option :value="72">3 天</option>
+              </select>
+            </label>
+            <button type="button" class="ca-btn sm ghost" @click="loadBehavior">刷新</button>
+          </div>
+          <p class="ca-sub">监测本站前端与 API 的异常读取（高频、匿名反复拉取、脚本特征、会话切换、路径扫描）。只记录路径与来源，不保存 cookie / token。</p>
+          <p v-if="behaviorError" class="ca-warn">{{ behaviorError }}</p>
+          <template v-else-if="behavior">
+            <div class="ca-stats">
+              <div class="ca-stat">
+                <div class="ca-stat-n">{{ behavior.summary?.total ?? 0 }}</div>
+                <div class="ca-muted">访问</div>
+              </div>
+              <div class="ca-stat">
+                <div class="ca-stat-n">{{ behavior.summary?.uniqueIps ?? 0 }}</div>
+                <div class="ca-muted">来源 IP</div>
+              </div>
+              <div class="ca-stat">
+                <div class="ca-stat-n">{{ behavior.summary?.anonymous ?? 0 }}</div>
+                <div class="ca-muted">匿名 API</div>
+              </div>
+              <div class="ca-stat warn">
+                <div class="ca-stat-n">{{ behavior.summary?.flagged ?? 0 }}</div>
+                <div class="ca-muted">异常标记</div>
+              </div>
+            </div>
+            <p v-if="!behavior.summary?.total" class="ca-muted">
+              窗口内暂无采集数据。采集随 collect:ui 启动后开始写入。
+            </p>
+            <div v-if="behavior.hourly?.length" class="ca-bars" aria-label="按小时访问量">
+              <div
+                v-for="h in behavior.hourly"
+                :key="h.hour"
+                class="ca-bar-col"
+                :title="`${h.hour} 共 ${h.count}，异常 ${h.flagged}`"
+              >
+                <div class="ca-bar-track">
+                  <span class="ca-bar" :style="{ height: `${Math.round((h.count / hourMax) * 100)}%` }" />
+                  <span
+                    v-if="h.flagged"
+                    class="ca-bar flag"
+                    :style="{ height: `${Math.round((h.flagged / hourMax) * 100)}%` }"
+                  />
+                </div>
+                <span class="ca-bar-label">{{ String(h.hour).slice(-2) }}</span>
+              </div>
+            </div>
+            <div class="ca-table-wrap">
+              <table class="ca-table">
+                <thead>
+                  <tr>
+                    <th>时间（香港）</th>
+                    <th>来源</th>
+                    <th>路径</th>
+                    <th>标记</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, i) in (behavior.anomalies?.length ? behavior.anomalies : behavior.events) || []" :key="`${row.ts}-${i}`">
+                    <td class="ca-muted tiny">{{ formatHkTime(row.ts) }}</td>
+                    <td>{{ sourceLabel(row) }}</td>
+                    <td>
+                      <code>{{ row.method }} {{ row.path }}</code>
+                      <span class="ca-muted tiny"> · {{ row.status || "—" }}</span>
+                    </td>
+                    <td>
+                      <span v-if="row.flags?.length" class="ca-flags">
+                        <em v-for="f in row.flags" :key="f">{{ f }}</em>
+                      </span>
+                      <span v-else class="ca-muted">正常</span>
+                    </td>
+                  </tr>
+                  <tr v-if="!((behavior.anomalies?.length ? behavior.anomalies : behavior.events) || []).length">
+                    <td colspan="4" class="ca-muted">暂无记录。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </section>
 
         <section class="ca-audit">
           <h2>操作日志</h2>
@@ -407,5 +543,92 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.45rem;
   font-size: 0.86rem;
+}
+.ca-behavior {
+  margin-top: 2rem;
+}
+.ca-behavior h2,
+.ca-audit h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+.ca-behavior-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.35rem;
+}
+.ca-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1rem;
+}
+.ca-stat {
+  min-width: 6.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.ca-stat.warn {
+  border-color: rgba(242, 201, 76, 0.35);
+}
+.ca-stat-n {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.ca-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 88px;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+}
+.ca-bar-col {
+  flex: 1 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+.ca-bar-track {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+.ca-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #c9a227;
+}
+.ca-bar.flag {
+  background: #e05c5c;
+  opacity: 0.85;
+}
+.ca-bar-label {
+  font-size: 0.65rem;
+  color: var(--muted, #9a958c);
+  margin-top: 2px;
+}
+.ca-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.ca-flags em {
+  font-style: normal;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(224, 92, 92, 0.18);
+  color: #ffb4b4;
 }
 </style>

@@ -12,6 +12,7 @@ import {
 } from "./kolvip-cdp-config.js";
 import { kolvipApiFetchChannelMessages, KolvipApiError } from "./kolvip-api-client.js";
 import { buildKolvipApiClient } from "./kolvip-api-fetch.js";
+import { isKolvipAuthPaused } from "./kolvip-auth-gate.js";
 import { kolvipApiRawToDomMessage } from "./kolvip-api-message.js";
 import {
   loadKolvipCatalogCache,
@@ -221,6 +222,7 @@ export function createKolvipBackfillService(store, log, deps = {}) {
     if (ticking) return;
     if (!config.kolvipBackfillEnabled) return;
     if (!signalCards) return;
+    if (isKolvipAuthPaused()) return;
     ticking = true;
     try {
       const state = await loadState();

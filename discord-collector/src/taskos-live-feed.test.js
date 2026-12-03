@@ -29,6 +29,10 @@ import {
   enrichCdpItemsFromRunStart,
   itemBelongsToFeedSource,
   itemsForSource,
+  QUEUE_LIMIT,
+  COPY_QUEUE_LIMIT,
+  memoryLimitForSource,
+  clampQueueLimit,
   BINANCE_COPY_SOURCE,
   buildCopyLeadSourceEntries,
   copyLeadRowsToFeedSources,
@@ -173,6 +177,25 @@ test("itemsForSource aggregates binance copy under binance_copy_trading", () => 
   assert.equal(itemBelongsToFeedSource(lead, BINANCE_COPY_SOURCE.id), true);
   const rows = itemsForSource([lead], BINANCE_COPY_SOURCE.id, 50);
   assert.equal(rows.length, 1);
+});
+
+test("copy sources default queue cap keeps 30d-scale history; other sources stay at 200", () => {
+  const copyItems = [];
+  const otherItems = [];
+  const start = Date.parse("2026-11-01T00:00:00.000Z");
+  for (let i = 0; i < 250; i++) {
+    const createdAt = new Date(start + i * 1000).toISOString();
+    copyItems.push({ id: "copy:" + i, source: "copy_lead_x", createdAt, card: {}, meta: {} });
+    otherItems.push({ id: "tg:" + i, source: "tg_1", createdAt, card: {}, meta: {} });
+  }
+  assert.equal(memoryLimitForSource("copy_lead_x"), COPY_QUEUE_LIMIT);
+  assert.equal(memoryLimitForSource(BINANCE_COPY_SOURCE.id), COPY_QUEUE_LIMIT);
+  assert.equal(memoryLimitForSource("autoscript_cards"), QUEUE_LIMIT);
+  assert.equal(itemsForSource(copyItems, "copy_lead_x").length, 250);
+  assert.equal(itemsForSource(copyItems, "copy_lead_x", 200).length, 200);
+  assert.equal(itemsForSource(otherItems, "tg_1").length, 200);
+  assert.equal(clampQueueLimit(99999, "copy_lead_x"), COPY_QUEUE_LIMIT);
+  assert.equal(clampQueueLimit(500, "tg_1"), QUEUE_LIMIT);
 });
 
 test("whitelist matches only the six autotrade channels", () => {
@@ -700,4 +723,22 @@ test("publishNew does not emit another card when the same order is re-persisted"
   } finally {
     await svc.close();
   }
+});
+
+test("ingestCopyFeedSnapshot does not wipe existing copy rows on an empty fetch", () => {
+  const svc = createTaskosLiveFeedServer({
+    disableCollectUi: true,
+    log: { info() {}, warn() {} },
+  });
+  const row = {
+    id: "copy:keep-1",
+    source: "copy_lead_demo",
+    createdAt: "2026-12-02T02:00:00.000Z",
+    card: { symbol: "BTCUSDT" },
+    meta: { via: "copy_trading" },
+  };
+  svc.ingestCopyFeedSnapshot([row], { mirror: false });
+  assert.ok(svc.getItems().some((it) => it.id === "copy:keep-1"));
+  assert.deepEqual(svc.ingestCopyFeedSnapshot([], { mirror: false }), []);
+  assert.ok(svc.getItems().some((it) => it.id === "copy:keep-1"));
 });

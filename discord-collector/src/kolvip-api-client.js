@@ -3,6 +3,12 @@
  * 端点来自 SPA 内嵌脚本（webu/*）。
  */
 
+import {
+  kolvipTokenFingerprint,
+  noteKolvipAuthSuccess,
+  pauseKolvipAuth,
+} from "./kolvip-auth-gate.js";
+
 export const KOLVIP_API_SUCCESS = 20000;
 export const KOLVIP_API_AUTH_CODE = 50008;
 
@@ -62,14 +68,20 @@ export async function kolvipApiRequest(client, path, req = {}) {
   }
   const j = await res.json();
   if (j?.code === KOLVIP_API_SUCCESS) {
+    if (auth && client.wtoken) {
+      noteKolvipAuthSuccess(kolvipTokenFingerprint(client.wtoken));
+    }
     return j.data;
   }
   const msg = String(j?.message ?? "请求失败");
   if (j?.code === KOLVIP_API_AUTH_CODE) {
-    throw new KolvipApiError(
-      msg.includes("封禁") ? msg : "登录已失效，请更新 wtoken",
-      "auth"
-    );
+    const reason = msg.includes("封禁") ? msg : "登录已失效，请更新 wtoken";
+    if (auth && client.wtoken) {
+      pauseKolvipAuth(reason, kolvipTokenFingerprint(client.wtoken));
+    } else {
+      pauseKolvipAuth(reason);
+    }
+    throw new KolvipApiError(reason, "auth");
   }
   throw new KolvipApiError(msg, "biz");
 }
@@ -102,6 +114,25 @@ export async function kolvipApiFetchChannelMessages(client, channelId, opts = {}
   const data = await kolvipApiRequest(
     client,
     `/webu/messages?channel_id=${ch}&before_id=${before}&limit=${limit}`,
+    { method: "GET" }
+  );
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.messages)) return data.messages;
+  return [];
+}
+
+/**
+ * 官网 Live.catchUp：GET /webu/messages_after?after_id=&limit=（按全局最大消息 id 增量补拉，不是 8 路整表）。
+ * @param {KolvipApiClientOpts} client
+ * @param {string|number} afterId
+ * @param {{ limit?: number }} [opts]
+ */
+export async function kolvipApiFetchMessagesAfter(client, afterId, opts = {}) {
+  const after = Math.max(0, Number(afterId) || 0);
+  const limit = Math.min(500, Math.max(1, Number(opts.limit) || 500));
+  const data = await kolvipApiRequest(
+    client,
+    `/webu/messages_after?after_id=${after}&limit=${limit}`,
     { method: "GET" }
   );
   if (Array.isArray(data)) return data;

@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { hashPassword } from "./community-auth.js";
 import { isMembershipActive } from "./community-membership.js";
 import { newMemberUid } from "./community-member-uid.js";
+import { getCommunityAccessMonitor } from "./community-access-monitor.js";
 
 /** @returns {string} 上海时区当日 00:00:00（与审计 created_at 比较） */
 function shanghaiDayStartForAudit() {
@@ -243,6 +244,17 @@ export function createCommunityAdminService(store, log) {
       await requireAdmin(token);
       const rows = await store.communityListAdminAudit(limit, offset);
       return { items: rows };
+    },
+
+    /**
+     * 用户行为分析（防御监测）：异常访问模式，不含 token。
+     * @param {string} token
+     * @param {{ hours?: number }} [opts]
+     */
+    async listBehavior(token, opts = {}) {
+      await requireAdmin(token);
+      const hours = Math.min(72, Math.max(1, Number(opts.hours) || 24));
+      return getCommunityAccessMonitor(log).analyze({ windowMs: hours * 3_600_000 });
     },
 
     /**

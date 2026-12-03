@@ -28,6 +28,19 @@ function resolveDiscordShowSidebar() {
   };
 }
 
+
+/** @param {string[]} names @returns {number | null} */
+function envNumberIfSet(names, min = 0) {
+  for (const name of names) {
+    const raw = process.env[name];
+    if (raw === undefined || String(raw).trim() === "") continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) continue;
+    return Math.max(min, n);
+  }
+  return null;
+}
+
 /** @typedef {{ host: string; port: number; user: string; password: string; database: string }} MysqlConfig */
 
 /** @type {MysqlConfig} */
@@ -902,21 +915,40 @@ export const config = {
     Number(process.env.KOLVIP_API_TIMEOUT_MS ?? 15_000) || 15_000
   ),
   kolvipApiChannelDelayMs: Math.max(
-    0,
-    Number(process.env.KOLVIP_API_CHANNEL_DELAY_MS ?? 800) || 800
+    1000,
+    Number(process.env.KOLVIP_API_CHANNEL_DELAY_MS ?? 1000) || 1000
+  ),
+  /** 主动列表拉取（精选 HTTP / 胜率同步）每小时次数下限，默认 3 */
+  kolvipListFetchPerHourMin: Math.max(
+    1,
+    Number(process.env.KOLVIP_LIST_FETCH_PER_HOUR_MIN ?? 3) || 3
+  ),
+  /** 主动列表拉取每小时次数上限，默认 10；实际间隔在 [min,max] 内随机 */
+  kolvipListFetchPerHourMax: Math.max(
+    1,
+    Number(process.env.KOLVIP_LIST_FETCH_PER_HOUR_MAX ?? 10) || 10
+  ),
+  /** 00:00–09:00（可配）停止精选/胜率 HTTP 列表，仅保留 WebSocket */
+  kolvipHttpQuietEnabled: !["0", "false", "no", "off"].includes(
+    String(process.env.KOLVIP_HTTP_QUIET_ENABLED ?? "1").toLowerCase()
+  ),
+  kolvipHttpQuietTimezone: (process.env.KOLVIP_HTTP_QUIET_TZ ?? "Asia/Hong_Kong").trim() || "Asia/Hong_Kong",
+  kolvipHttpQuietStartHour: Math.min(
+    23,
+    Math.max(0, Number(process.env.KOLVIP_HTTP_QUIET_START ?? 0) || 0)
+  ),
+  kolvipHttpQuietEndHour: Math.min(
+    23,
+    Math.max(0, Number(process.env.KOLVIP_HTTP_QUIET_END ?? 9) || 0)
   ),
   kolvipApiMaxPerChannel: Math.min(
     150,
     Math.max(5, Number(process.env.KOLVIP_API_MAX_PER_CHANNEL ?? 40) || 40)
   ),
-  kolvipPollIntervalMs: Math.max(
-    15_000,
-    Number(
-      process.env.KOLVIP_POLL_INTERVAL_MS ??
-        process.env.KOLVIP_API_INTERVAL_MS ??
-        process.env.KOLVIP_CDP_INTERVAL_MS ??
-        90_000
-    ) || 90_000
+  /** 未设置时走每小时随机 3–10 次；显式毫秒则按该间隔（仍加抖动） */
+  kolvipPollIntervalMs: envNumberIfSet(
+    ["KOLVIP_POLL_INTERVAL_MS", "KOLVIP_API_INTERVAL_MS", "KOLVIP_CDP_INTERVAL_MS"],
+    15_000
   ),
   kolvipWsEnabled: !["0", "false", "no", "off"].includes(
     String(process.env.KOLVIP_WS_ENABLED ?? "1").toLowerCase()
@@ -925,14 +957,25 @@ export const config = {
     1000,
     Number(process.env.KOLVIP_WS_RECONNECT_MS ?? 5_000) || 5_000
   ),
+  /** WS 连续异常最多重试次数，达到后停止，隔一段时间再复查 */
+  kolvipWsRetryMax: Math.max(
+    1,
+    Number(process.env.KOLVIP_WS_RETRY_MAX ?? 5) || 5
+  ),
+  kolvipWsRetryPauseMinMs: Math.max(
+    60_000,
+    Number(process.env.KOLVIP_WS_RETRY_PAUSE_MIN_MS ?? 10 * 60_000) || 10 * 60_000
+  ),
+  kolvipWsRetryPauseMaxMs: Math.max(
+    60_000,
+    Number(process.env.KOLVIP_WS_RETRY_PAUSE_MAX_MS ?? 30 * 60_000) || 30 * 60_000
+  ),
+  kolvipBrowseSimFile: (process.env.KOLVIP_BROWSE_SIM_FILE ?? "").trim(),
   /** WS 已连接时 HTTP 轮询降为兜底（漏消息、断线补偿） */
   kolvipPollDeferWhenWs: !["0", "false", "no", "off"].includes(
     String(process.env.KOLVIP_POLL_DEFER_WHEN_WS ?? "1").toLowerCase()
   ),
-  kolvipPollFallbackMs: Math.max(
-    60_000,
-    Number(process.env.KOLVIP_POLL_FALLBACK_MS ?? 600_000) || 600_000
-  ),
+  kolvipPollFallbackMs: envNumberIfSet(["KOLVIP_POLL_FALLBACK_MS"], 60_000),
   /** 留空则沿用 CDP_CONNECT_URL（同一 Chrome :9222，需已登录 kolvip.vip/web） */
   kolvipCdpConnectUrl: (process.env.KOLVIP_CDP_CONNECT_URL ?? "").trim(),
   kolvipWebUrl: (process.env.KOLVIP_WEB_URL ?? "https://kolvip.vip/web").trim(),
@@ -1000,11 +1043,8 @@ export const config = {
     8,
     Math.max(0, Number(process.env.KOLVIP_BACKFILL_MAX_RETRIES ?? 3) || 3)
   ),
-  /** 博主胜率本地镜像定时同步（0=关）；默认 2 分钟，与线上面板 refresh 同级 */
-  kolvipSigSyncIntervalMs: Math.max(
-    0,
-    Number(process.env.KOLVIP_SIG_SYNC_INTERVAL_MS ?? 120_000) || 0
-  ),
+  /** 博主胜率定时同步间隔；未设置=与精选列表相同（每小时随机 3–10 次）；0=关 */
+  kolvipSigSyncIntervalMs: envNumberIfSet(["KOLVIP_SIG_SYNC_INTERVAL_MS"], 0),
   /** 币安带单未平仓浮动盈亏快照间隔（默认 30 分钟；0=关）。写入 data/binance-copy-sig/pnl-snapshots/ */
   binanceCopyPnlSnapshotIntervalMs: Math.max(
     0,

@@ -6,14 +6,25 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { fetchKolvipChannelsViaCdp, probeKolvipCdp } from "./kolvip-cdp-fetch.js";
-import { fetchKolvipChannelsViaApi } from "./kolvip-api-fetch.js";
+import { buildKolvipApiClient, fetchKolvipChannelsViaApi } from "./kolvip-api-fetch.js";
+import { kolvipApiFetchMessagesAfter } from "./kolvip-api-client.js";
+import { kolvipApiRawToDomMessage } from "./kolvip-api-message.js";
 import { getKolvipChannelMappings, kolvipWebUrl } from "./kolvip-cdp-config.js";
 import { resolveKolvipApiWtoken } from "./kolvip-api-auth.js";
 import {
   ingestKolvipMessageBatch,
   loadKolvipSeen,
+  maxKolvipSeenDataId,
   saveKolvipSeen,
 } from "./kolvip-ingest.js";
+import {
+  startKolvipRandomHourlyTimer,
+  isKolvipHttpQuietHours,
+  applyKolvipHttpQuietToDelayMs,
+  msUntilKolvipHttpQuietEnd,
+  kolvipHttpQuietOptsFromConfig,
+} from "./kolvip-schedule.js";
+import { isKolvipAuthPaused, getKolvipAuthGateStatus } from "./kolvip-auth-gate.js";
 import { createKolvipWsService } from "./kolvip-ws-service.js";
 import {
   catchupKolvipChannelMessages,
@@ -24,6 +35,7 @@ import {
 import { kolvipScanVirtualChannelId } from "./kolvip-scan-config.js";
 import { shouldSkipKolvipShowTailCatchup } from "./kolvip-show-catchup-cache.js";
 import { syncKolvipChannelCatalog } from "./kolvip-api-catalog.js";
+import { createKolvipBrowseSim } from "./kolvip-browse-sim.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEEN_PATH = path.join(__dirname, "..", "data", "kolvip-cdp-seen.json");
@@ -42,6 +54,8 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
   /** @type {Record<string, unknown> | null} */
   let seenShared = null;
 
+  /** @type {ReturnType<typeof createKolvipBrowseSim> | null} */
+  let browseSim = null;
   /** @type {ReturnType<typeof createKolvipWsService> | null} */
   let wsService = null;
   if (signalCards) {
@@ -58,16 +72,19 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
         seenShared = seen;
         await saveKolvipSeen(fs, SEEN_PATH, seen);
       },
-      onReconnect: () => {
-        log.info("巨鲸 WS 重连 — HTTP 补拉精选频道 + Show 榜单频道");
-        void runOnce().catch((e) =>
-          log.warn(`巨鲸重连补拉: ${/** @type {Error} */ (e).message}`)
+      onReconnect: (info) => {
+        const downForMs = Number(info?.downForMs) || 0;
+        log.info(
+          `巨鲸 WS 重连 — 按官网走 messages_after 增量补拉（断开 ${Math.round(downForMs / 1000)}s，不扫 8 路列表）`
+        );
+        void catchUpAfterMaxSeen(downForMs).catch((e) =>
+          log.warn(`巨鲸重连增量补拉: ${/** @type {Error} */ (e).message}`)
         );
       },
     });
   }
 
-  /** @type {ReturnType<typeof setInterval> | null} */
+  /** @type {ReturnType<typeof setInterval> | ReturnType<typeof setTimeout> | (() => void) | null} */
   let timer = null;
   let running = false;
   /** @type {Record<string, unknown> | null} */
@@ -149,8 +166,66 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
     };
   }
 
+  async function catchUpAfterMaxSeen(downForMs = 0) {
+    if (isKolvipAuthPaused()) {
+      return { ok: false, skipped: "auth_paused" };
+    }
+    const seen = seenShared ?? (await loadKolvipSeen(fs, SEEN_PATH));
+    seenShared = seen;
+    const afterId = maxKolvipSeenDataId(seen);
+    if (!afterId) {
+      return { ok: true, skipped: "no_max_seen", downForMs };
+    }
+    try {
+      const { client } = await buildKolvipApiClient(log);
+      const raw = await kolvipApiFetchMessagesAfter(client, afterId, { limit: 500 });
+      const byCh = new Map();
+      for (const row of raw) {
+        const dom = kolvipApiRawToDomMessage(row);
+        const kid = String(row?.channel_id ?? "").trim();
+        if (!dom.dataId || !kid) continue;
+        const list = byCh.get(kid) || [];
+        list.push(dom);
+        byCh.set(kid, list);
+      }
+      let upserted = 0;
+      for (const [kid, messages] of byCh) {
+        const mapping = getKolvipChannelMappings().find((m) => String(m.kolvipChannelId) === kid);
+        const result = await ingestKolvipMessageBatch({
+          kolvipChannelId: kid,
+          channelName: mapping?.logicName ?? kid,
+          messages,
+          mode: "live",
+          curated: Boolean(mapping),
+          seen,
+          signalCards,
+          store,
+          log,
+          broadcast,
+        });
+        upserted += Number(result.messagesUpserted) || 0;
+      }
+      await saveKolvipSeen(fs, SEEN_PATH, seen);
+      seenShared = seen;
+      if (downForMs > 60_000 && upserted > 0) {
+        log.info(`巨鲸已补齐断线期间 ${upserted} 条消息`);
+      }
+      return { ok: true, afterId, channels: byCh.size, upserted, downForMs };
+    } catch (e) {
+      const error = /** @type {Error} */ (e).message;
+      log.warn(`巨鲸 messages_after 补拉失败: ${error}`);
+      return { ok: false, error, downForMs };
+    }
+  }
+
   async function runOnce() {
     if (running) return { ok: false, skipped: "busy", lastRun };
+    if (isKolvipAuthPaused()) {
+      return { ok: false, skipped: "auth_paused", lastRun };
+    }
+    if (isKolvipHttpQuietHours(new Date(), httpQuietOpts())) {
+      return { ok: false, skipped: "http_quiet", lastRun };
+    }
     if (!config.kolvipSignalEnabled) {
       return { ok: false, skipped: "disabled" };
     }
@@ -280,28 +355,52 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
     }
   }
 
+  function httpQuietOpts() {
+    return kolvipHttpQuietOptsFromConfig(config);
+  }
+
+  function listFetchTick() {
+    if (isKolvipHttpQuietHours(new Date(), httpQuietOpts())) {
+      const ms = msUntilKolvipHttpQuietEnd(new Date(), httpQuietOpts());
+      log.info(
+        `夜间静默窗口（${config.kolvipHttpQuietStartHour}:00–${config.kolvipHttpQuietEndHour}:00 ${config.kolvipHttpQuietTimezone}）停止精选列表 HTTP，仅保留 WS，约 ${Math.round(ms / 1000)}s 后恢复`
+      );
+      return;
+    }
+    void catchupShowScanChannelsRoundRobin().catch((e) =>
+      log.warn(`巨鲸榜单 tick: ${/** @type {Error} */ (e).message}`)
+    );
+    void runOnce().catch((e) => log.warn(`Kolvip tick: ${/** @type {Error} */ (e).message}`));
+  }
+
   function schedule() {
     if (timer) {
-      clearInterval(timer);
+      if (typeof timer === "function") timer();
+      else clearInterval(timer);
       timer = null;
     }
     if (!config.kolvipSignalEnabled) return;
-    timer = setInterval(() => {
-      void catchupShowScanChannelsRoundRobin().catch((e) =>
-        log.warn(`巨鲸榜单 tick: ${/** @type {Error} */ (e).message}`)
-      );
-      if (
-        config.kolvipWsEnabled &&
-        config.kolvipPollDeferWhenWs &&
-        wsService?.isConnected()
-      ) {
-        const lastAt = lastRun?.at ? Date.parse(String(lastRun.at)) : 0;
-        if (Number.isFinite(lastAt) && Date.now() - lastAt < config.kolvipPollFallbackMs) {
-          return;
-        }
-      }
-      void runOnce().catch((e) => log.warn(`Kolvip tick: ${/** @type {Error} */ (e).message}`));
-    }, config.kolvipPollIntervalMs);
+    if (config.kolvipPollIntervalMs && config.kolvipPollIntervalMs > 0) {
+      const jittered = () => {
+        const base = config.kolvipPollIntervalMs;
+        const j = Math.round(base * 0.15 * Math.random());
+        const raw = Math.max(60_000, base - j + Math.round(base * 0.15 * Math.random()));
+        return applyKolvipHttpQuietToDelayMs(raw, new Date(), httpQuietOpts());
+      };
+      const loop = () => {
+        timer = setTimeout(() => {
+          listFetchTick();
+          loop();
+        }, jittered());
+      };
+      loop();
+      return;
+    }
+    timer = startKolvipRandomHourlyTimer(listFetchTick, {
+      minPerHour: config.kolvipListFetchPerHourMin,
+      maxPerHour: Math.max(config.kolvipListFetchPerHourMin, config.kolvipListFetchPerHourMax),
+      quiet: httpQuietOpts(),
+    });
   }
 
   async function status() {
@@ -323,6 +422,12 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
       ws: wsService?.status?.() ?? { enabled: config.kolvipWsEnabled, connected: false },
       pollDeferWhenWs: config.kolvipPollDeferWhenWs,
       pollFallbackMs: config.kolvipPollFallbackMs,
+      listFetchPerHour: {
+        min: config.kolvipListFetchPerHourMin,
+        max: Math.max(config.kolvipListFetchPerHourMin, config.kolvipListFetchPerHourMax),
+        fixedIntervalMs: config.kolvipPollIntervalMs,
+      },
+      authGate: getKolvipAuthGateStatus(),
       ...probeResult,
     };
   }
@@ -334,12 +439,13 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
     }
     schedule();
     if (config.kolvipWsEnabled) wsService?.start();
+    if (!browseSim) browseSim = createKolvipBrowseSim({ log });
+    browseSim.start();
+    const listPlan = config.kolvipPollIntervalMs
+      ? `poll≈${Math.round(config.kolvipPollIntervalMs / 1000)}s±抖动`
+      : `列表兜底 ${config.kolvipListFetchPerHourMin}–${Math.max(config.kolvipListFetchPerHourMin, config.kolvipListFetchPerHourMax)} 次/小时随机`;
     pushLog(
-      `巨鲸已启动 mode=${config.kolvipFetchMode} ws=${config.kolvipWsEnabled ? "on" : "off"} poll=${Math.round(config.kolvipPollIntervalMs / 1000)}s 精选=${getKolvipChannelMappings().length}`
-    );
-    void runOnce().catch((e) => pushLog(`首次抓取: ${/** @type {Error} */ (e).message}`));
-    void catchupShowScanChannelsRoundRobin({ batchSize: 5, limit: 40 }).catch((e) =>
-      pushLog(`首次榜单补拉: ${/** @type {Error} */ (e).message}`)
+      `巨鲸已启动 mode=${config.kolvipFetchMode} ws=${config.kolvipWsEnabled ? "on" : "off"} ${listPlan} 精选=${getKolvipChannelMappings().length}（启动不整表拉取，实时靠 WS）`
     );
     void syncKolvipChannelCatalog(log, store).catch((e) =>
       pushLog(`频道目录/头像: ${/** @type {Error} */ (e).message}`)
@@ -347,11 +453,16 @@ export function createKolvipCdpService(store, log, broadcast, deps = {}) {
   }
 
   function stop() {
-    wsService?.stop();
     if (timer) {
-      clearInterval(timer);
+      if (typeof timer === "function") timer();
+      else {
+        clearInterval(timer);
+        clearTimeout(timer);
+      }
       timer = null;
     }
+    browseSim?.stop();
+    wsService?.stop();
   }
 
   /**

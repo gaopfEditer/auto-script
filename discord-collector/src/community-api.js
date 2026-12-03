@@ -508,6 +508,15 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
     }
   });
 
+  app.get("/api/community/admin/behavior", async (req, res) => {
+    try {
+      const hours = Number(req.query.hours) || 24;
+      res.json({ ok: true, ...(await admin.listBehavior(tokenOf(req), { hours })) });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
   app.post("/api/community/twitter/authors", async (req, res) => {
     try {
       if (!communityFeed?.upsertAuthor) {

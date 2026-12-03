@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "timezone": "Asia/Hong_Kong",
+  "nightStartHour": 23,
+  "nightEndHour": 8,
+  "dayActionsPerHourMin": 1,
+  "dayActionsPerHourMax": 3,
+  "nightActionsPerHourMin": 0,
+  "nightActionsPerHourMax": 1,
+  "stayMsMin": 8000,
+  "stayMsMax": 60000,
+  "actions": ["top1", "top2", "channel1", "channel2"],
+  "historyLimit": 50,
+  "sigRange": "30",
+  "comment": "稀疏模拟官网点击：打开胜率榜 top1/top2 或侧栏频道1/频道2。只发官网会发的 /webu/messages 与 /webu/sig/*。晚上（默认 23:00–08:00 香港时间）可以接近空闲，WebSocket 增量不受影响。enabled=false 可关闭。"
+}

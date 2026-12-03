@@ -2,7 +2,7 @@
  * 今日盈亏页：未平仓一次性市价结算锁定（只读展示，localStorage，不写库）。
  */
 import { isShortDirection } from "./card-direction.js";
-import { alignPnlWithOutcome, calcLeveragePnl, parseEntryPrice } from "./card-price-fetch.js";
+import { alignPnlWithOutcome, calcLeveragePnl, parseEntryPrice } from "./card-price-math.js";
 
 /**
  * @param {Record<string, unknown>} trade

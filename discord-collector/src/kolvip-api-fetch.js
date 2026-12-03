@@ -8,6 +8,12 @@ import {
   KolvipApiError,
 } from "./kolvip-api-client.js";
 import { resolveKolvipApiWtoken } from "./kolvip-api-auth.js";
+import { kolvipChannelSpacingMs } from "./kolvip-schedule.js";
+import {
+  isKolvipAuthPaused,
+  kolvipTokenFingerprint,
+  maybeResumeKolvipAuth,
+} from "./kolvip-auth-gate.js";
 import { kolvipApiRawToDomMessage } from "./kolvip-api-message.js";
 
 function sleep(ms) {
@@ -19,6 +25,14 @@ function sleep(ms) {
  */
 export async function buildKolvipApiClient(log) {
   const { wtoken, source } = await resolveKolvipApiWtoken(log);
+  const fp = kolvipTokenFingerprint(wtoken);
+  if (isKolvipAuthPaused()) {
+    maybeResumeKolvipAuth(fp);
+    if (isKolvipAuthPaused()) {
+      throw new KolvipApiError("登录已失效，请更新 wtoken", "auth");
+    }
+    log?.info?.("巨鲸 wtoken 已更新，恢复 HTTP/WS");
+  }
   if (!wtoken) {
     throw new KolvipApiError(
       "未配置巨鲸 wtoken（KOLVIP_API_WTOKEN 或 data/kolvip-api-token.json；可选 KOLVIP_API_CDP_TOKEN_SYNC=1）",
@@ -50,11 +64,13 @@ export async function fetchKolvipChannelsViaApi(opts) {
   /** @type {Array<{ channel: typeof opts.channels[number], messages: import('./kolvip-cdp-message.js').KolvipDomMessage[], error?: string }>} */
   const results = [];
   const maxPerChannel = Math.min(150, Math.max(5, opts.maxPerChannel || 40));
-  const delayMs = config.kolvipApiChannelDelayMs;
-
   for (let i = 0; i < opts.channels.length; i++) {
     const channel = opts.channels[i];
-    if (i > 0 && delayMs > 0) await sleep(delayMs);
+    if (i > 0) await sleep(kolvipChannelSpacingMs(config.kolvipApiChannelDelayMs));
+    if (isKolvipAuthPaused()) {
+      results.push({ channel, messages: [], error: "登录已失效，请更新 wtoken" });
+      continue;
+    }
     try {
       const raw = await kolvipApiFetchChannelMessages(client, channel.kolvipChannelId, {
         beforeId: 0,
@@ -73,6 +89,7 @@ export async function fetchKolvipChannelsViaApi(opts) {
         e instanceof KolvipApiError ? e.message : /** @type {Error} */ (e).message;
       log.warn(`巨鲸 API 频道 ${channel.logicName} 失败: ${error}`);
       results.push({ channel, messages: [], error });
+      if (e instanceof KolvipApiError && e.kind === "auth") break;
     }
   }
   return { results, tokenSource };

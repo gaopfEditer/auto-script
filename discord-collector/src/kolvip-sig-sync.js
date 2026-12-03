@@ -8,6 +8,16 @@ import {
   kolvipApiSigRank,
 } from "./kolvip-api-client.js";
 import { createLogger } from "./logger.js";
+import { config } from "./config.js";
+import {
+  kolvipChannelSpacingMs,
+  startKolvipRandomHourlyTimer,
+  isKolvipHttpQuietHours,
+  applyKolvipHttpQuietToDelayMs,
+  msUntilKolvipHttpQuietEnd,
+  kolvipHttpQuietOptsFromConfig,
+} from "./kolvip-schedule.js";
+import { isKolvipAuthPaused } from "./kolvip-auth-gate.js";
 import {
   KOLVIP_SIG_RANGES,
   loadKolvipSigMeta,
@@ -49,7 +59,11 @@ function namesFromRank(rankPayload) {
  */
 export async function syncKolvipSigLocal(opts = {}) {
   const ranges = opts.ranges?.length ? opts.ranges : [...KOLVIP_SIG_RANGES];
-  const bloggerDelayMs = Math.max(0, Number(opts.bloggerDelayMs) || 400);
+  const bloggerDelayMs = Math.max(0, Number(opts.bloggerDelayMs) || 0);
+  const spacing = () =>
+    bloggerDelayMs > 0
+      ? kolvipChannelSpacingMs(Math.max(1000, bloggerDelayMs))
+      : kolvipChannelSpacingMs(1000);
   const detailLimit = Math.max(0, Number(opts.detailLimit) || 0);
 
   const { client, tokenSource } = await buildKolvipApiClient(log);
@@ -70,13 +84,20 @@ export async function syncKolvipSigLocal(opts = {}) {
   const names = [...allNames].sort((a, b) => a.localeCompare(b, "zh"));
   for (const name of names) {
     for (const range of ranges) {
-      if (bloggerDelayMs > 0) await sleep(bloggerDelayMs);
+      await sleep(spacing());
+      if (isKolvipAuthPaused()) {
+        log.warn("登录已失效，中止博主胜率同步");
+        return { ok: false, error: "登录已失效，请更新 wtoken" };
+      }
       try {
         const data = await kolvipApiSigBlogger(client, name, range);
         await saveKolvipSigBlogger(name, range, data);
         bloggersDone += 1;
       } catch (e) {
         log.warn(`博主 ${name} range=${range} 同步失败: ${/** @type {Error} */ (e).message}`);
+        if (/** @type {{ kind?: string }} */ (e).kind === "auth") {
+          return { ok: false, error: /** @type {Error} */ (e).message };
+        }
       }
     }
   }
@@ -86,7 +107,7 @@ export async function syncKolvipSigLocal(opts = {}) {
     const ref = await kolvipApiSigRank(client, "30");
     const ranked = namesFromRank(ref).slice(0, 3);
     for (const name of ranked) {
-      if (bloggerDelayMs > 0) await sleep(bloggerDelayMs);
+      await sleep(spacing());
       let blogger;
       try {
         blogger = await kolvipApiSigBlogger(client, name, "30");
@@ -97,7 +118,7 @@ export async function syncKolvipSigLocal(opts = {}) {
       for (const s of hist.slice(0, detailLimit)) {
         const id = s?.id;
         if (id == null) continue;
-        if (bloggerDelayMs > 0) await sleep(bloggerDelayMs);
+        await sleep(spacing());
         try {
           const d = await kolvipApiSigDetail(client, id);
           await saveKolvipSigDetail(id, d);
@@ -140,14 +161,25 @@ export async function syncKolvipSigLocal(opts = {}) {
  * @param {number} intervalMs
  */
 export function startKolvipSigPeriodicSync(intervalMs) {
-  const ms = Math.max(60_000, Number(intervalMs) || 0);
-  if (!ms) return () => {};
+  if (intervalMs === 0) return () => {};
   let busy = false;
+  const quietOpts = () => kolvipHttpQuietOptsFromConfig(config);
   const tick = async () => {
     if (busy) return;
+    if (isKolvipHttpQuietHours(new Date(), quietOpts())) {
+      const ms = msUntilKolvipHttpQuietEnd(new Date(), quietOpts());
+      log.info(
+        `夜间静默窗口停止胜率同步（${config.kolvipHttpQuietStartHour}:00–${config.kolvipHttpQuietEndHour}:00 ${config.kolvipHttpQuietTimezone}），仅保留 WS，约 ${Math.round(ms / 1000)}s 后恢复`
+      );
+      return;
+    }
+    if (isKolvipAuthPaused()) {
+      log.warn("登录已失效，跳过博主胜率定时同步");
+      return;
+    }
     busy = true;
     try {
-      const sync = await syncKolvipSigLocal({ bloggerDelayMs: 300, detailLimit: 0 });
+      const sync = await syncKolvipSigLocal({ bloggerDelayMs: 1000, detailLimit: 0 });
       if (sync?.ok !== false) {
         const { ensureKolvipEvalRankFromSig } = await import("./kolvip-eval-rank.js");
         await ensureKolvipEvalRankFromSig();
@@ -158,9 +190,28 @@ export function startKolvipSigPeriodicSync(intervalMs) {
       busy = false;
     }
   };
-  const t = setInterval(() => void tick(), ms);
-  void tick();
-  return () => clearInterval(t);
+  const minH = config.kolvipListFetchPerHourMin;
+  const maxH = Math.max(minH, config.kolvipListFetchPerHourMax);
+  if (Number(intervalMs) > 0) {
+    const base = Math.max(60_000, Number(intervalMs));
+    let timer = null;
+    let stopped = false;
+    const loop = () => {
+      if (stopped) return;
+      const jitter = Math.round(base * 0.15 * Math.random());
+      const raw = Math.max(60_000, base - jitter + Math.round(base * 0.15 * Math.random()));
+      const ms = applyKolvipHttpQuietToDelayMs(raw, new Date(), quietOpts());
+      timer = setTimeout(() => {
+        void tick().finally(loop);
+      }, ms);
+    };
+    loop();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }
+  return startKolvipRandomHourlyTimer(tick, { minPerHour: minH, maxPerHour: maxH, quiet: quietOpts() });
 }
 
 export async function kolvipSigLocalStatus() {

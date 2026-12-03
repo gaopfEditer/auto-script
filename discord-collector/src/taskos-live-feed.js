@@ -18,6 +18,10 @@ const _dir = path.dirname(fileURLToPath(import.meta.url));
 export const DISPLAY_TIME_ZONE = "Asia/Hong_Kong";
 export const DEFAULT_FEED_PORT = 3852;
 export const QUEUE_LIMIT = 200;
+/** Per-source in-memory / default HTTP cap for binance copy leads (30d history). */
+export const COPY_QUEUE_LIMIT = 3000;
+/** Hard clamp for any /queue/priority?limit= request. */
+export const QUEUE_MAX_LIMIT = 3000;
 
 export const AUTOSCRIPT_CARD_SOURCE = Object.freeze({ id: "autoscript_cards", name: "信号卡片" });
 export const AUTOSCRIPT_ORDER_SOURCE = Object.freeze({ id: "autoscript_orders", name: "自动挂单/下单" });
@@ -85,7 +89,8 @@ export const BINANCE_COPY_SOURCE = Object.freeze({ id: "binance_copy_trading", n
 export const BINANCE_COPY_SIG_DATA_DIR = path.join(_dir, "..", "data", "binance-copy-sig");
 
 export const COPY_CARDS_API_RANGE = "last_30d";
-export const COPY_CARDS_POLL_LIMIT = 500;
+/** Operate / local poll size; must exceed a busy lead's 30d raw legs. */
+export const COPY_CARDS_POLL_LIMIT = 4000;
 
 /** operate 卡片 → 带单员 id（与 binance-copy-sig-sync 对齐） */
 export function leadIdFromOperateCard(card) {
@@ -1226,6 +1231,18 @@ export function isCopyFeedSourceId(sourceId) {
   return s === BINANCE_COPY_SOURCE.id || s.startsWith("copy_lead_");
 }
 
+/** Copy leads keep 30d-scale history; other sources stay on the small default cap. */
+export function memoryLimitForSource(sourceId) {
+  return isCopyFeedSourceId(sourceId) ? COPY_QUEUE_LIMIT : QUEUE_LIMIT;
+}
+
+export function clampQueueLimit(limit, sourceId) {
+  const cap = sourceId ? memoryLimitForSource(sourceId) : QUEUE_MAX_LIMIT;
+  const n = Number(limit);
+  if (!Number.isFinite(n) || n <= 0) return cap;
+  return Math.min(Math.floor(n), cap);
+}
+
 /** 币安带单汇总源包含各 copy_lead_* 条目 */
 export function itemBelongsToFeedSource(item, sourceId) {
   if (!item || !sourceId) return false;
@@ -1257,16 +1274,17 @@ export function mergePriorityItems(existing, incoming) {
   return order.map((id) => map.get(id));
 }
 
-export function itemsForSource(items, sourceId, limit = QUEUE_LIMIT) {
+export function itemsForSource(items, sourceId, limit) {
+  const cap = clampQueueLimit(limit, sourceId);
   const rows = (items || [])
     .filter((it) => itemBelongsToFeedSource(it, sourceId))
     .slice()
     .sort((a, b) => String(a.createdAt || "") < String(b.createdAt || "") ? -1 : 1);
-  if (rows.length <= limit) return rows;
-  return rows.slice(rows.length - limit);
+  if (rows.length <= cap) return rows;
+  return rows.slice(rows.length - cap);
 }
 
-export function queuePayload(items, sourceId, limit = QUEUE_LIMIT) {
+export function queuePayload(items, sourceId, limit) {
   return { items: itemsForSource(items, sourceId, limit) };
 }
 

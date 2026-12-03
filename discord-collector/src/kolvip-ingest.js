@@ -29,6 +29,22 @@ export async function saveKolvipSeen(fs, seenPath, data) {
   await fs.writeFile(seenPath, JSON.stringify(data), "utf8");
 }
 
+
+/** 官网 catchUp 用的全局 maxSeen：各频道已记 dataId 的最大值。 */
+export function maxKolvipSeenDataId(seen) {
+  let max = 0;
+  if (!seen || typeof seen !== "object") return 0;
+  for (const bucket of Object.values(seen)) {
+    const ids = bucket && typeof bucket === "object" ? bucket.ids : null;
+    if (!Array.isArray(ids)) continue;
+    for (const id of ids) {
+      const n = Number(id);
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+  }
+  return max;
+}
+
 export async function rememberKolvipDataIds(all, kolvipChannelId, dataIds) {
   const bucket =
     all[kolvipChannelId] && typeof all[kolvipChannelId] === "object"
