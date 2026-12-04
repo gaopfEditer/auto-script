@@ -1,7 +1,7 @@
 import { readJsonResponse } from "./httpJson.js";
 import { contentAccessRequestHeaders } from "./httpAccessHeaders.js";
 
-/** @typedef {'7'|'30'|'all'} KolvipSigRange */
+/** @typedef {'7'|'30'|'180'|'all'} KolvipSigRange */
 
 export async function fetchKolvipSigMeta() {
   const res = await fetch("/api/kolvip/sig/meta", { cache: "no-store" });

@@ -84,7 +84,7 @@ import {
   resolveContentAccess,
   sanitizeDiscordMessageRows,
 } from "./community-content-access.js";
-import { startKolvipSigPeriodicSync } from "./kolvip-sig-sync.js";
+import { startBinanceCopySigPeriodicSync, startKolvipSigPeriodicSync } from "./kolvip-sig-sync.js";
 import { registerKolvipManualBackfillRoutes } from "./kolvip-backfill-manual-api.js";
 import { registerTodayAutotradePnlRoutes } from "./today-autotrade-pnl-api.js";
 import { registerTwitterCdpRoutes } from "./twitter-cdp-api.js";
@@ -349,6 +349,9 @@ async function main() {
     startKolvipSigPeriodicSync(config.kolvipSigSyncIntervalMs);
     void import("./kolvip-eval-rank.js").then((m) => m.ensureKolvipEvalRankFromSig());
     void import("./kolvip-api-catalog.js").then((m) => m.loadKolvipCatalogCache());
+  }
+  if (config.binanceCopySigSyncIntervalMs > 0) {
+    startBinanceCopySigPeriodicSync(config.binanceCopySigSyncIntervalMs);
   }
   if (config.binanceCopyPnlSnapshotIntervalMs > 0) {
     void import("./binance-copy-pnl-snapshot.js").then((m) =>

@@ -43,7 +43,7 @@ import {
   resolveContentAccess,
 } from "./community-content-access.js";
 
-const RANGE_OK = new Set(["7", "30", "all"]);
+const RANGE_OK = new Set(["7", "30", "180", "all"]);
 
 /**
  * @param {string} range
@@ -70,7 +70,12 @@ async function loadMergedSigRank(range, sources, access = null) {
         index.by_lead_7 && typeof index.by_lead_7 === "object"
           ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_7)
           : {};
-      const byLead = range === "7" ? byLead7 : byLead30;
+      const byLead180 =
+        index.by_lead_180 && typeof index.by_lead_180 === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_180)
+          : {};
+      const byLead =
+        range === "7" ? byLead7 : range === "180" ? byLead180 || byLead30 : byLead30;
       /** @type {Record<string, string>} */
       const idToName = {};
       for (const l of leads) {
@@ -230,7 +235,12 @@ export function registerKolvipSigRoutes(app, cardStore) {
         index.by_lead_7 && typeof index.by_lead_7 === "object"
           ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_7)
           : {};
-      const byLead = range === "7" ? byLead7 : byLead30;
+      const byLead180 =
+        index.by_lead_180 && typeof index.by_lead_180 === "object"
+          ? /** @type {Record<string, Record<string, unknown>>} */ (index.by_lead_180)
+          : {};
+      const byLead =
+        range === "7" ? byLead7 : range === "180" ? byLead180 || byLead30 : byLead30;
       const leadConfig = leads.find((l) => String(l?.name ?? "").trim() === name) || null;
       const lid = leadConfig?.id != null ? String(leadConfig.id) : "";
       const leadRow = lid && byLead[lid] ? byLead[lid] : null;

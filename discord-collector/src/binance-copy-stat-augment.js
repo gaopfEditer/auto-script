@@ -34,7 +34,9 @@ export function augmentCopyStatFromLeadRow(sigRange, fromCards, leadRow) {
   if (!Number.isFinite(leadCount) || leadCount <= 0) return fromCards;
   const cardCount = fromCards.count;
 
-  const applyOfficial = leadCount > cardCount;
+  const applyOfficial =
+    leadCount > cardCount &&
+    (cardCount <= 0 || leadCount <= cardCount * 1.15 + 2 || sigRange === "all");
   if (sigRange === "7" || sigRange === "30") {
     if (!applyOfficial) return fromCards;
     return {

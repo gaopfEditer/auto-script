@@ -1045,6 +1045,11 @@ export const config = {
   ),
   /** 博主胜率定时同步间隔；未设置=与精选列表相同（每小时随机 3–10 次）；0=关 */
   kolvipSigSyncIntervalMs: envNumberIfSet(["KOLVIP_SIG_SYNC_INTERVAL_MS"], 0),
+  /** 币安带单 → data/binance-copy-sig（/show/rank）；默认 15min，0=仅手动/夜间 */
+  binanceCopySigSyncIntervalMs: Math.max(
+    0,
+    Number(process.env.BINANCE_COPY_SIG_SYNC_INTERVAL_MS ?? 900_000) || 0,
+  ),
   /** 币安带单未平仓浮动盈亏快照间隔（默认 30 分钟；0=关）。写入 data/binance-copy-sig/pnl-snapshots/ */
   binanceCopyPnlSnapshotIntervalMs: Math.max(
     0,

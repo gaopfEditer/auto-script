@@ -57,6 +57,18 @@ test("augmentCopyStatFromLeadRow 7d uses official when cards sparse", () => {
   assert.equal(next.winRate, 55);
 });
 
+test("7d ignores inflated official trip_count vs local deduped rows", () => {
+  const base = { count: 18, wins: 10, losses: 8, sumR: 3, sumU: 40, winRate: 55.6 };
+  const next = augmentCopyStatFromLeadRow("7", base, {
+    trip_count: 146,
+    win_rate_pct: 86,
+    sum_actual_r: 67.67,
+    sum_net_u: 287.3,
+  });
+  assert.equal(next.count, 18);
+  assert.equal(next.winRate, 55.6);
+});
+
 test("buildCopySettledCountNote when official exceeds local rows", () => {
   assert.equal(buildCopySettledCountNote(36, 6), "官方已结算 36，本地明细 6");
   assert.equal(buildCopySettledCountNote(6, 6), null);

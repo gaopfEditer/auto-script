@@ -98,7 +98,7 @@ export function resolveBloggerName(label, list) {
 }
 
 export function useKolvipSig() {
-  /** @type {import('vue').Ref<'7'|'30'|'all'>} */
+  /** @type {import('vue').Ref<'7'|'30'|'180'|'all'>} */
   const range = ref("30");
   const loading = ref(false);
   const syncing = ref(false);
@@ -119,6 +119,7 @@ export function useKolvipSig() {
   const rangeLabels = {
     7: "近 7 天",
     30: "近 30 天",
+    180: "近半年",
     all: "全部（本地）",
   };
   const sourceLabels = { kolvip: "巨鲸", copy: "实时带单", telegram: "Telegram" };

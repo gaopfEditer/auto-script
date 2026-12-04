@@ -1,5 +1,5 @@
 /**
- * 币安带单 sig 窗口：7 / 30 / 全部（全部 = 本地已拉取的 Operate + cards.db 合并池，不做 180 天臆断）。
+ * 币安带单 sig 窗口：7 / 30 / 近半年(180) / 全部（全部 = 本地已同步合并池）。
  */
 import { parseTradeTimeMs } from "./copy-lead-profile.js";
 
@@ -7,6 +7,7 @@ import { parseTradeTimeMs } from "./copy-lead-profile.js";
 export const SIG_RANGE_DAYS = Object.freeze({
   7: 7,
   30: 30,
+  180: 180,
   all: null,
 });
 
@@ -18,6 +19,7 @@ export function operateFetchRangeForSigRange(uiRange) {
   const r = String(uiRange || "30");
   if (r === "7") return "last_7d";
   if (r === "30") return "last_30d";
+  if (r === "180") return "last_180d";
   return "last_90d";
 }
 
@@ -28,6 +30,7 @@ export function sigRangeWindowLabel(sigRange) {
   const r = String(sigRange || "30");
   if (r === "7") return "近 7 天";
   if (r === "30") return "近 30 天";
+  if (r === "180") return "近半年（180 天）";
   return "全部（本地已同步数据）";
 }
 
@@ -254,8 +257,10 @@ export function buildSigWindowMeta(sigRange, coverage = {}) {
     local_all: r === "all",
     api_note:
       r === "all"
-        ? "Operate 最长 last_90d + 本地 cards.db 合并；非完整 180 天官方接口"
-        : `Operate ${operateFetchRangeForSigRange(r)}`,
+        ? "Operate last_90d 卡池 + 本地 cards.db 合并；深度历史以本地 DB 为准"
+        : r === "180"
+          ? "Operate last_180d 汇总 + 本地 cards.db 合并"
+          : `Operate ${operateFetchRangeForSigRange(r)}`,
     ...coverage,
   };
 }

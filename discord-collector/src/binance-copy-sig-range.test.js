@@ -38,10 +38,12 @@ test("filterCopyCardsBySigRange separates 7 30 and drops untimed from bounded wi
   const pool = [untimed, mid, recent];
   const r7 = filterCopyCardsBySigRange(pool, "7", NOW);
   const r30 = filterCopyCardsBySigRange(pool, "30", NOW);
+  const r180 = filterCopyCardsBySigRange(pool, "180", NOW);
   const rall = filterCopyCardsBySigRange(pool, "all", NOW);
   assert.equal(r7.length, 1);
   assert.equal(r7[0].tweet_id, "new");
   assert.equal(r30.length, 2);
+  assert.equal(r180.length, 2);
   assert.equal(rall.length, 3);
   assert.notDeepEqual(
     r7.map((c) => c.tweet_id).sort(),

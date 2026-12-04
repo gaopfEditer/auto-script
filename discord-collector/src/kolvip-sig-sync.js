@@ -160,6 +160,44 @@ export async function syncKolvipSigLocal(opts = {}) {
 /**
  * @param {number} intervalMs
  */
+/**
+ * 定时把 Operate 币安带单 → data/binance-copy-sig（/show/rank 实时带单）。
+ * 与巨鲸 HTTP 同步独立，不依赖 wtoken。
+ * @param {number} intervalMs 0=关闭
+ */
+export function startBinanceCopySigPeriodicSync(intervalMs) {
+  if (intervalMs === 0) return () => {};
+  let busy = false;
+  const base = Math.max(60_000, Number(intervalMs) || 900_000);
+  let timer = null;
+  let stopped = false;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const { syncBinanceCopySigLocal } = await import("./binance-copy-sig-sync.js");
+      await syncBinanceCopySigLocal();
+      log.info("定时：币安带单 → binance-copy-sig 已刷新（show/rank 实时带单）");
+    } catch (e) {
+      log.warn(`定时币安带单同步失败: ${/** @type {Error} */ (e).message}`);
+    } finally {
+      busy = false;
+    }
+  };
+  const loop = () => {
+    if (stopped) return;
+    const jitter = Math.round(base * 0.1 * Math.random());
+    timer = setTimeout(() => {
+      void tick().finally(loop);
+    }, base - jitter);
+  };
+  void tick().finally(loop);
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+  };
+}
+
 export function startKolvipSigPeriodicSync(intervalMs) {
   if (intervalMs === 0) return () => {};
   let busy = false;

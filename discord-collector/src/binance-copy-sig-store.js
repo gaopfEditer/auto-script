@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const BINANCE_COPY_SIG_DATA_DIR = path.join(__dirname, "..", "data", "binance-copy-sig");
 
 /** @type {readonly string[]} */
-export const BINANCE_COPY_SIG_RANGES = ["7", "30", "all"];
+export const BINANCE_COPY_SIG_RANGES = ["7", "30", "180", "all"];
 
 /**
  * @param {string} range
