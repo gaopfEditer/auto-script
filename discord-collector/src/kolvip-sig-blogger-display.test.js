@@ -137,6 +137,38 @@ test("formatBloggerYieldPct never appends R unit", () => {
   assert.ok(!formatBloggerYieldPct({ pnl_pct: -1, status: "done" }).includes("R"));
 });
 
+test("missing pnl_pct shows – not 0% for open market-entry without prices", () => {
+  const openUnsettled = {
+    coin: "ETH",
+    side: "short",
+    status: "open",
+    open_time: "2026-12-07T10:57:00+08:00",
+    pnl_pct: null,
+    entry_px: null,
+    mark_price: null,
+    pnl_kind: "snapshot",
+    settlement_state: "unsettled",
+  };
+  assert.equal(rowDisplayYieldPct(openUnsettled), null);
+  assert.equal(formatBloggerYieldPct(openUnsettled), "–");
+  assert.equal(
+    formatBloggerYieldPct({
+      coin: "ETH",
+      side: "short",
+      status: "open",
+      pnl_pct: null,
+      entry_px: 3200,
+      mark_price: 3100,
+    }),
+    "+3.13%",
+  );
+});
+
+test("settled trade with real 0% pnl still shows 0%", () => {
+  assert.equal(formatBloggerYieldPct({ pnl_pct: 0, status: "done", entry_px: 1, exit_px: 1 }), "0%");
+  assert.equal(rowDisplayYieldPct({ pnl_pct: 0, status: "done" }), 0);
+});
+
 test("enrichBloggerDetailForDisplay overwrites kolvip R KPIs with % from history", () => {
   const detail = enrichBloggerDetailForDisplay({
     stat: { count: 3, wins: 2, losses: 1, win_rate: 66, pl: "2.1", r: 12.5 },

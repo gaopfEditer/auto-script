@@ -6,6 +6,13 @@ function blankTime(raw) {
   return raw == null || String(raw).trim() === "";
 }
 
+/** @param {unknown} raw stored pnl_pct — null/empty is missing; literal 0 is valid */
+function finiteStoredPct(raw) {
+  if (raw == null || raw === "") return null;
+  const p = Number(raw);
+  return Number.isFinite(p) ? p : null;
+}
+
 /**
  * 展示前去掉误写入的开仓副本（未平仓 signal、缺 close、开平价相同等），不写库。
  * @param {Record<string, unknown>} row
@@ -134,7 +141,7 @@ export function reconcileBloggerRowYield(row) {
   if (!row || typeof row !== "object") return row;
   const next = { ...row };
   const r = Number(next.r);
-  const pnl = Number(next.pnl_pct);
+  const pnl = finiteStoredPct(next.pnl_pct);
   const fromPx = priceMovePnlPct(next);
   const status = String(next.status ?? "");
   const isOpen = status === "open" || next.settlement_state === "unsettled" || next.pnl_kind === "snapshot";
@@ -142,8 +149,8 @@ export function reconcileBloggerRowYield(row) {
   if (fromPx != null) {
     const rMissing = !Number.isFinite(r);
     const rZeroed = Number.isFinite(r) && Math.abs(r) < 0.0001 && Math.abs(fromPx) > 0.02;
-    const pnlMissing = !Number.isFinite(pnl);
-    const pnlZeroed = Number.isFinite(pnl) && Math.abs(pnl) < 0.0001 && Math.abs(fromPx) > 0.02;
+    const pnlMissing = pnl == null;
+    const pnlZeroed = pnl != null && Math.abs(pnl) < 0.0001 && Math.abs(fromPx) > 0.02;
     if (pnlMissing || pnlZeroed) next.pnl_pct = fromPx;
     if (!isOpen && (rMissing || rZeroed) && (pnlMissing || pnlZeroed)) {
       next.r = fromPx;
@@ -152,8 +159,8 @@ export function reconcileBloggerRowYield(row) {
   }
 
   const r2 = Number(next.r);
-  const pnl2 = Number(next.pnl_pct);
-  if (isOpen && Number.isFinite(pnl2) && Math.abs(pnl2) > 0.0001) {
+  const pnl2 = finiteStoredPct(next.pnl_pct);
+  if (isOpen && pnl2 != null && Math.abs(pnl2) > 0.0001) {
     if (!Number.isFinite(r2) || Math.abs(r2) < 0.0001) {
       next.r = null;
     }
@@ -231,8 +238,8 @@ function weightedAverage(parts) {
  */
 function impliedMarkFromPnl(row) {
   const entry = Number(row.entry_px ?? row.entry_price);
-  const pnl = Number(row.pnl_pct);
-  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(pnl)) return null;
+  const pnl = finiteStoredPct(row.pnl_pct);
+  if (!Number.isFinite(entry) || entry <= 0 || pnl == null) return null;
   const kind = rowSideKind(row.side);
   if (kind === "long") return entry * (1 + pnl / 100);
   if (kind === "short") return entry * (1 - pnl / 100);
@@ -306,8 +313,8 @@ function recomputeMergedClusterYield(sorted) {
   const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
   if (entryPx == null || exitPx == null) {
     const pnls = sorted
-      .map((r) => Number(reconcileBloggerRowYield(r).pnl_pct))
-      .filter((p) => Number.isFinite(p));
+      .map((r) => finiteStoredPct(reconcileBloggerRowYield(r).pnl_pct))
+      .filter((p) => p != null);
     if (!pnls.length) return { pnl_pct: null, r: null, entry_px: entryPx };
     const avg = pnls.reduce((s, v) => s + v, 0) / pnls.length;
     return {
@@ -471,8 +478,8 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
 export function rowDisplayYieldPct(row) {
   if (!row || typeof row !== "object") return null;
   const rec = reconcileBloggerRowYield(row);
-  const p = Number(rec.pnl_pct);
-  if (Number.isFinite(p)) return Math.round(p * 100) / 100;
+  const p = finiteStoredPct(rec.pnl_pct);
+  if (p != null) return Math.round(p * 100) / 100;
   const fromPx = priceMovePnlPct(rec);
   if (fromPx != null) return fromPx;
   return null;
@@ -593,8 +600,8 @@ export function enrichBloggerDetailForDisplay(detail) {
     );
     let total = 0;
     for (const r of mergedSnap) {
-      const p = Number(r.pnl_pct);
-      if (Number.isFinite(p)) total += p;
+      const p = finiteStoredPct(r.pnl_pct);
+      if (p != null) total += p;
     }
     latest.rows = mergedSnap;
     latest.total_unrealized_pnl_pct = Math.round(total * 100) / 100;
