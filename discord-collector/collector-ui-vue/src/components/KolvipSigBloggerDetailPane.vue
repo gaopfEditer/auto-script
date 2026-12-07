@@ -155,11 +155,21 @@ function openRowStatus(r) {
           <small>最大连亏</small>
         </div>
       </div>
-      <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
+        <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
+
+      <div
+        v-if="sig.windowOpenNotionalTotalU != null"
+        class="kv-open-notional-window"
+        aria-label="当前窗口开单总规模"
+      >
+        <span>开单总规模</span>
+        <b class="n">{{ sig.windowOpenNotionalTotalU }} USDT</b>
+        <small>（当前窗口可识别开仓价值合计，含未平）</small>
+      </div>
 
       <div class="kv-open-notional-mean" aria-label="开仓价值均值设定">
         <label class="kv-mean-label">
-          <span>开仓价值均值（U）</span>
+          <span>平均开仓价值（USDT）</span>
           <input
             v-model="meanInputDraft"
             class="kv-mean-inp"
@@ -167,7 +177,7 @@ function openRowStatus(r) {
             min="0"
             step="0.1"
             placeholder="–"
-            title="5x 跟单保证金 U 等；用于「倍数」列 = 单笔开仓价值 ÷ 均值"
+            title="开仓腿名义 USDT；倍数 = 单笔开仓价值 ÷ 均值"
             @change="commitOpenNotionalMean"
             @keydown.enter.prevent="commitOpenNotionalMean"
           />
@@ -181,14 +191,14 @@ function openRowStatus(r) {
           恢复推算
         </button>
         <p class="kv-mean-hint">
-          <template v-if="sig.openNotionalMeanSample">
-            默认由 {{ sig.openNotionalMeanSample }} 笔可识别开单价值推算
-            {{ sig.defaultOpenNotionalMean }}U
+          <template v-if="sig.openNotionalMeanSample && sig.defaultOpenNotionalMean != null">
+            默认 {{ sig.openNotionalMeanBasisLabel }} {{ sig.openNotionalMeanSample }} 笔均值
+            {{ sig.defaultOpenNotionalMean }} USDT
           </template>
           <template v-else-if="sig.defaultOpenNotionalMean != null">
-            画像默认 {{ sig.defaultOpenNotionalMean }}U
+            画像默认 {{ sig.defaultOpenNotionalMean }} USDT
           </template>
-          <template v-else>本地无开单价值字段时可手动填入均值</template>
+          <template v-else>本地无开仓名义时可手动填入均值</template>
           · 倍数 = 单笔开仓价值 ÷ 均值（非 R、非 %）
         </p>
       </div>
@@ -229,6 +239,7 @@ function openRowStatus(r) {
                     <th>备注</th>
                     <th>结果</th>
                     <th>收益</th>
+                    <th>开仓价值</th>
                     <th>倍数</th>
                     <th>开单时间</th>
                     <th>开仓价</th>
@@ -255,6 +266,7 @@ function openRowStatus(r) {
                     >
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtRowYieldRealtime(s) : sig.fmtRowYield(s) }}
                     </td>
+                    <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                     <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                     <td class="n">{{ sig.fmtOpenEntryPx(s) }}</td>
@@ -280,6 +292,7 @@ function openRowStatus(r) {
                   <th>备注</th>
                   <th>结果</th>
                   <th>收益</th>
+                  <th>开仓价值</th>
                   <th>倍数</th>
                   <th>开单时间</th>
                   <th>开仓价</th>
@@ -306,6 +319,7 @@ function openRowStatus(r) {
                   >
                     {{ sig.fmtRowYield(s) }}
                   </td>
+                  <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                   <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                   <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                   <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
@@ -440,6 +454,15 @@ function openRowStatus(r) {
 .kv-wl-note {
   color: #f0b232;
   margin-left: 0.15rem;
+}
+.kv-open-notional-window {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: #9aa0a6;
+}
+.kv-open-notional-window b {
+  margin: 0 0.35rem;
+  color: #e8eaed;
 }
 .kv-open-notional-mean {
   margin: 0 0 0.5rem;

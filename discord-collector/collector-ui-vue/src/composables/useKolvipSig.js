@@ -17,7 +17,10 @@ import {
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
-import { formatOpenNotionalMultiple } from "../lib/kolvipSigOpenNotional.js";
+import {
+  formatOpenNotionalDisplay,
+  formatOpenNotionalMultiple,
+} from "../lib/kolvipSigOpenNotional.js";
 import {
   applyRealtimeSettlementToOpenRows,
   bloggerRealtimeSettleStorageKey,
@@ -175,6 +178,13 @@ export function useKolvipSig() {
   const openNotionalMeanSample = computed(
     () => Number(openNotionalMeta.value?.default_open_notional_sample) || 0,
   );
+  const openNotionalMeanBasisLabel = computed(() =>
+    String(openNotionalMeta.value?.default_open_notional_basis_label || "上月日历月").trim(),
+  );
+  const windowOpenNotionalTotalU = computed(() => {
+    const n = Number(openNotionalMeta.value?.window_open_notional_total_u);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  });
   const openNotionalMeanKey = computed(() =>
     bloggerOpenNotionalKey(selectedName.value, selectedSigSource.value),
   );
@@ -211,6 +221,11 @@ export function useKolvipSig() {
   /** @param {Record<string, unknown>} row */
   function fmtOpenNotionalMultiple(row) {
     return formatOpenNotionalMultiple(row, effectiveOpenNotionalMean.value);
+  }
+
+  /** @param {Record<string, unknown>} row */
+  function fmtOpenNotionalU(row) {
+    return formatOpenNotionalDisplay(row);
   }
 
   const realtimeSettleStorageKey = computed(() =>
@@ -588,11 +603,14 @@ export function useKolvipSig() {
     openNotionalMeta,
     defaultOpenNotionalMean,
     openNotionalMeanSample,
+    openNotionalMeanBasisLabel,
+    windowOpenNotionalTotalU,
     effectiveOpenNotionalMean,
     openNotionalMeanIsOverride,
     setOpenNotionalMean,
     resetOpenNotionalMean,
     fmtOpenNotionalMultiple,
+    fmtOpenNotionalU,
     openFloatingSummary,
     openExitColumnLabel,
     realtimeSettling,

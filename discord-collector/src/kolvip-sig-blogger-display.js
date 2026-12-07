@@ -17,7 +17,11 @@ export {
   sanitizeHistoryRowCloseFields,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
 export {
+  buildOpenNotionalMeta,
   computeDefaultOpenNotionalMean,
+  computeWindowOpenNotionalTotalU,
+  formatOpenNotionalDisplay,
   formatOpenNotionalMultiple,
+  openNotionalUsdtFromCard,
   rowOpenNotionalU,
-} from "../collector-ui-vue/src/lib/kolvipSigOpenNotional.js";
+} from "./binance-copy-open-notional.js";

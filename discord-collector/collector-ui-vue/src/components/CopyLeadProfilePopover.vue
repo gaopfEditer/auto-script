@@ -141,7 +141,7 @@ const coverageLine = computed(() => {
             </span>
           </li>
           <li v-if="profile.style?.avg_open_notional_u != null">
-            开单价值 U 均值 <b>{{ profile.style.avg_open_notional_u }}</b>
+            开仓名义 USDT 均值 <b>{{ profile.style.avg_open_notional_u }}</b>
             <span v-if="profile.style?.notional_sample_size">
               （{{ profile.style.notional_sample_size }} 笔可核对）
             </span>
