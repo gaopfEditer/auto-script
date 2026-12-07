@@ -3,6 +3,7 @@
  */
 import { isShortDirection } from "./card-direction.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
+import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
 
 export const COPY_SNAPSHOT_TZ = "Asia/Shanghai";
 export const COPY_SNAPSHOT_PNL_LABEL = "当时结算盈亏";
@@ -20,9 +21,9 @@ export function isCopySettlementOpen(card) {
 
 /**
  * @param {unknown} card
- * @returns {{ symbol: string, entry: number, isShort: boolean } | null}
+ * @returns {{ symbol: string, isShort: boolean, entryForPnl: number|null, fillEntry: number|null, refEntry: number|null, entry_px_kind: string|null }|null}
  */
-export function resolveCopyOpenMarkInputs(card) {
+export function resolveCopyOpenSnapshotContext(card) {
   if (!card || typeof card !== "object") return null;
   const c = /** @type {Record<string, unknown>} */ (card);
   const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
@@ -34,22 +35,29 @@ export function resolveCopyOpenMarkInputs(card) {
   if (sym && !sym.endsWith("USDT")) sym = `${sym.replace(/USD$/i, "")}USDT`;
   if (!sym) return null;
 
-  const entries = Array.isArray(sig.entries) ? sig.entries : [];
-  let entry = Number(sig.entry);
-  if (!Number.isFinite(entry) || entry <= 0) {
-    entry = Number(entries[0]);
-  }
   const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
   const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
-  if (!Number.isFinite(entry) || entry <= 0) {
-    entry = Number(legs.open_entry_px ?? legs.entry_px ?? st.entry_px);
-  }
-  if (!Number.isFinite(entry) || entry <= 0) return null;
-
-  /** 与 cardToHistoryRow / 博主明细「方向」列一致 */
   const sideForDisplay = st.side || rt.side || legs.side || sig.direction || "";
   const isShort = isShortDirection(sideForDisplay);
-  return { symbol: sym, entry, isShort };
+  const pricing = resolveCopyCardEntryFields(card);
+  return {
+    symbol: sym,
+    isShort,
+    entryForPnl: pricing.entryForPnl,
+    fillEntry: pricing.fillEntry,
+    refEntry: pricing.refEntry,
+    entry_px_kind: pricing.entry_px_kind,
+  };
+}
+
+/**
+ * @param {unknown} card
+ * @returns {{ symbol: string, entry: number, isShort: boolean } | null}
+ */
+export function resolveCopyOpenMarkInputs(card) {
+  const ctx = resolveCopyOpenSnapshotContext(card);
+  if (!ctx || !ctx.entryForPnl) return null;
+  return { symbol: ctx.symbol, entry: ctx.entryForPnl, isShort: ctx.isShort };
 }
 
 /**
@@ -69,8 +77,8 @@ export function copyOpenUnrealizedPnlPct(entry, mark, isShort) {
  */
 export async function snapshotCopyOpenCard(card, opts = {}) {
   if (!isCopySettlementOpen(card)) return null;
-  const inputs = resolveCopyOpenMarkInputs(card);
-  if (!inputs) return { error: "no_entry_or_symbol" };
+  const ctx = resolveCopyOpenSnapshotContext(card);
+  if (!ctx) return { error: "no_symbol" };
 
   const snapshotAtMs = Number(opts.snapshotAtMs) > 0 ? Number(opts.snapshotAtMs) : Date.now();
   const fetchPrice =
@@ -80,24 +88,35 @@ export async function snapshotCopyOpenCard(card, opts = {}) {
       return fetchFuturesPrice(sym);
     });
   try {
-    const tick = await fetchPrice(inputs.symbol);
+    const tick = await fetchPrice(ctx.symbol);
     const mark = Number(tick?.price);
     if (!Number.isFinite(mark) || mark <= 0) return { error: "price_invalid" };
-    const pnlPct = copyOpenUnrealizedPnlPct(inputs.entry, mark, inputs.isShort);
-    if (pnlPct == null) return { error: "pnl_unavailable" };
     const snapshotAt = new Date(snapshotAtMs).toISOString();
-    return {
+    /** @type {Record<string, unknown>} */
+    const base = {
       ok: true,
-      pnl_pct: pnlPct,
-      snapshot_pnl_pct: pnlPct,
       mark_price: mark,
-      entry_price: inputs.entry,
-      symbol: inputs.symbol,
+      symbol: ctx.symbol,
       settlement_state: "unsettled",
       pnl_kind: "snapshot",
       snapshot_at: snapshotAt,
       snapshot_label: COPY_SNAPSHOT_PNL_LABEL,
       status: "open",
+    };
+    if (ctx.fillEntry != null) base.entry_price = ctx.fillEntry;
+    if (ctx.refEntry != null) base.ref_entry_px = ctx.refEntry;
+    if (ctx.entry_px_kind) base.entry_px_kind = ctx.entry_px_kind;
+
+    if (ctx.entryForPnl == null) {
+      return { ...base, snapshot_error: "no_entry" };
+    }
+    const pnlPct = copyOpenUnrealizedPnlPct(ctx.entryForPnl, mark, ctx.isShort);
+    if (pnlPct == null) return { error: "pnl_unavailable", mark_price: mark, symbol: ctx.symbol };
+    return {
+      ...base,
+      pnl_pct: pnlPct,
+      snapshot_pnl_pct: pnlPct,
+      entry_price: ctx.fillEntry ?? ctx.entryForPnl,
     };
   } catch (e) {
     return { error: "price_fetch_failed", detail: String(/** @type {Error} */ (e).message ?? e) };
@@ -132,6 +151,7 @@ export async function enrichCopyCardsOpenSnapshots(cards, opts = {}) {
         snapshot_label: COPY_SNAPSHOT_PNL_LABEL,
         snapshot_error: snap?.error ?? "unknown",
         status: "open",
+        ...(snap?.mark_price != null ? { mark_price: snap.mark_price, symbol: snap.symbol } : {}),
       };
     }
   }
@@ -154,6 +174,18 @@ function leadOverlayKey(card) {
 export function applyCopySnapshotOverlay(row, overlay) {
   if (!overlay || !row) return row;
   const next = { ...row, ...overlay, status: "open", settled: false };
+  if (overlay.mark_price != null && Number.isFinite(Number(overlay.mark_price))) {
+    next.mark_price = Number(overlay.mark_price);
+  }
+  if (overlay.entry_price != null && Number.isFinite(Number(overlay.entry_price)) && !next.entry_px) {
+    next.entry_px = Number(overlay.entry_price);
+  }
+  if (overlay.ref_entry_px != null && next.ref_entry_px == null) {
+    next.ref_entry_px = overlay.ref_entry_px;
+  }
+  if (overlay.entry_px_kind && !next.entry_px_kind) {
+    next.entry_px_kind = overlay.entry_px_kind;
+  }
   if (overlay.pnl_pct != null && Number.isFinite(Number(overlay.pnl_pct))) {
     next.pnl_pct = Number(overlay.pnl_pct);
     next.display_pnl = `${Number(overlay.pnl_pct) >= 0 ? "+" : ""}${Number(overlay.pnl_pct).toFixed(2)}%`;

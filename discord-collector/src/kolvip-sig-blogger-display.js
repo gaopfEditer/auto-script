@@ -9,6 +9,7 @@ export {
   computeCumulativeReturnPct,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerEntryPx,
   formatBloggerYieldPct,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,

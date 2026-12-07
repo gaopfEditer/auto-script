@@ -257,7 +257,7 @@ function openRowStatus(r) {
                     </td>
                     <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-                    <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
+                    <td class="n">{{ sig.fmtOpenEntryPx(s) }}</td>
                     <td class="kv-muted">–</td>
                     <td class="n">
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtOpenRowExitPrice(s) : "–" }}
