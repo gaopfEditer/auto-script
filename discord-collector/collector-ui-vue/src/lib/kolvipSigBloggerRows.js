@@ -1,5 +1,5 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
-import { computeDefaultOpenNotionalMean, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
+import { buildOpenNotionalMeta, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
 
 /** @param {unknown} raw */
 function blankTime(raw) {
@@ -702,30 +702,16 @@ export function enrichBloggerDetailForDisplay(detail) {
     profile?.style && typeof profile.style === "object"
       ? /** @type {Record<string, unknown>} */ (profile.style)
       : null;
-  const fromRows = computeDefaultOpenNotionalMean(open, history);
-  const profileMean = Number(style?.avg_open_notional_u);
-  const profileSample = Number(style?.notional_sample_size);
-  const defaultMean =
-    Number.isFinite(profileMean) && profileMean > 0
-      ? Math.round(profileMean * 10) / 10
-      : fromRows.mean;
-  const defaultSample =
-    Number.isFinite(profileSample) && profileSample > 0
-      ? profileSample
-      : fromRows.sampleSize;
-  /** @type {Record<string, unknown>} */
-  const notionalMeta = {
-    default_open_notional_u: defaultMean,
-    total_open_notional_u: fromRows.total,
-    default_open_notional_sample: defaultSample,
-    window_open_notional_u: fromRows.mean,
-    window_open_notional_sample: fromRows.sampleSize,
-    profile_open_notional_u:
-      Number.isFinite(profileMean) && profileMean > 0 ? Math.round(profileMean * 10) / 10 : null,
-    prior_month_avg_open_notional_u: style?.prior_month_avg_open_notional_u ?? null,
-    prior_month_notional_sample_size: style?.prior_month_notional_sample_size ?? null,
-  };
-  out.open_notional_meta = notionalMeta;
+  const preset =
+    out.open_notional_meta && typeof out.open_notional_meta === "object"
+      ? /** @type {Record<string, unknown>} */ (out.open_notional_meta)
+      : null;
+  out.open_notional_meta = buildOpenNotionalMeta({
+    open,
+    history,
+    profile,
+    preset,
+  });
 
   return out;
 }

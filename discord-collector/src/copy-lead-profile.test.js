@@ -60,10 +60,9 @@ test("buildCopyLeadProfile marks window and coverage from card times", () => {
         created_at: "2026-11-01T08:00:00+08:00",
         signal: {
           direction: "long",
-          notional_usdt: "120000",
-          copy_settlement: { status: "settled", role: "round" },
+          copy_settlement: { status: "settled", net_u_5: 1.2 },
           copy_round_legs: {
-            open_notional_usdt: "120000",
+            open_notional_usdt: 120,
             open_time: "2026-11-01T08:00:00+08:00",
             close_time: "2026-11-01T20:00:00+08:00",
           },
@@ -73,10 +72,9 @@ test("buildCopyLeadProfile marks window and coverage from card times", () => {
         created_at: "2026-11-25T10:00:00+08:00",
         signal: {
           direction: "short",
-          notional_usdt: "80000",
-          copy_settlement: { status: "settled", role: "round" },
+          copy_settlement: { status: "settled", net_u_5: 0.8 },
           copy_round_legs: {
-            open_notional_usdt: "80000",
+            open_notional_usdt: 80,
             open_time: "2026-11-25T10:00:00+08:00",
             close_time: "2026-11-26T10:00:00+08:00",
           },

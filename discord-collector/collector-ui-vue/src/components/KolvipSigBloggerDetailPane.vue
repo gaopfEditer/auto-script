@@ -179,26 +179,33 @@ function fmtCapture(v) {
       <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
 
       <div
-        v-if="sig.openNotionalMeanSample"
+        v-if="sig.windowOpenNotionalTotalU != null"
+        class="kv-open-notional-window"
+        aria-label="当前窗口开单总规模"
+      >
+        <span>开单总规模</span>
+        <b class="n">{{ sig.fmtOpenNotionalAmount(sig.windowOpenNotionalTotalU) }}</b>
+        <small>（当前窗口可识别开仓价值合计，含未平）</small>
+      </div>
+
+      <div
+        v-else-if="sig.openNotionalMeanSample"
         class="kolvip-sig-notional-band"
         aria-label="开单规模汇总"
       >
         <div>
-          <b>{{ sig.fmtOpenNotionalU(sig.openNotionalTotalU) }}</b>
+          <b>{{ sig.fmtOpenNotionalAmount(sig.openNotionalTotalU) }}</b>
           <small>开单总规模</small>
         </div>
         <div>
-          <b>{{ sig.fmtOpenNotionalU(sig.openNotionalAvgU) }}</b>
-          <small>平均开仓价值（默认上月 30 天均值）</small>
+          <b>{{ sig.fmtOpenNotionalAmount(sig.openNotionalAvgU) }}</b>
+          <small>平均开仓价值（{{ sig.openNotionalMeanBasisLabel }}）</small>
         </div>
-        <p class="kolvip-sig-notional-band-note">
-          当前窗口可识别 {{ sig.openNotionalWindowSample ?? sig.openNotionalMeanSample }} 笔 · 开单总规模为本窗口合计 · 「倍数」= 单笔 ÷ 下方均值
-        </p>
       </div>
 
       <div class="kv-open-notional-mean" aria-label="开仓价值均值设定">
         <label class="kv-mean-label">
-          <span>开仓价值均值（U）</span>
+          <span>平均开仓价值（USDT）</span>
           <input
             v-model="meanInputDraft"
             class="kv-mean-inp"
@@ -206,7 +213,7 @@ function fmtCapture(v) {
             min="0"
             step="0.1"
             placeholder="–"
-            title="5x 跟单保证金 U 等；用于「倍数」列 = 单笔开仓价值 ÷ 均值"
+            title="开仓腿名义 USDT；倍数 = 单笔开仓价值 ÷ 均值"
             @change="commitOpenNotionalMean"
             @keydown.enter.prevent="commitOpenNotionalMean"
           />
@@ -220,13 +227,14 @@ function fmtCapture(v) {
           恢复推算
         </button>
         <p class="kv-mean-hint">
-          <template v-if="sig.openNotionalMeanSample">
-            默认均值 {{ sig.defaultOpenNotionalMean }}U（上月可识别 {{ sig.openNotionalMeanSample }} 笔）
+          <template v-if="sig.openNotionalMeanSample && sig.defaultOpenNotionalMean != null">
+            默认 {{ sig.openNotionalMeanBasisLabel }} {{ sig.openNotionalMeanSample }} 笔均值
+            {{ sig.defaultOpenNotionalMean }} USDT
           </template>
           <template v-else-if="sig.defaultOpenNotionalMean != null">
-            画像默认 {{ sig.defaultOpenNotionalMean }}U
+            画像默认 {{ sig.defaultOpenNotionalMean }} USDT
           </template>
-          <template v-else>本地无开单价值字段时可手动填入均值</template>
+          <template v-else>本地无开仓名义时可手动填入均值</template>
           · 倍数 = 单笔开仓价值 ÷ 均值（非 R、非 %）
         </p>
       </div>
@@ -267,6 +275,7 @@ function fmtCapture(v) {
                     <th>备注</th>
                     <th>结果</th>
                     <th>收益</th>
+                    <th>开仓价值</th>
                     <th>倍数</th>
                     <th>开单时间</th>
                     <th>开仓价</th>
@@ -293,6 +302,7 @@ function fmtCapture(v) {
                     >
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtRowYieldRealtime(s) : sig.fmtRowYield(s) }}
                     </td>
+                    <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                     <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                     <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
@@ -318,6 +328,7 @@ function fmtCapture(v) {
                   <th>备注</th>
                   <th>结果</th>
                   <th>收益</th>
+                  <th>开仓价值</th>
                   <th>倍数</th>
                   <th title="持仓内最有利波动 %">MFE</th>
                   <th title="持仓内最不利波动 %">MAE</th>
@@ -347,6 +358,7 @@ function fmtCapture(v) {
                   >
                     {{ sig.fmtRowYield(s) }}
                   </td>
+                  <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                   <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                   <td class="n" :class="s.mfe_pct > 0 ? 'up' : ''">{{ fmtPathPct(s.mfe_pct) }}</td>
                   <td class="n" :class="s.mae_pct < 0 ? 'dn' : ''">{{ fmtPathPct(s.mae_pct) }}</td>
@@ -559,6 +571,15 @@ function fmtCapture(v) {
 .kv-wl-note {
   color: #f0b232;
   margin-left: 0.15rem;
+}
+.kv-open-notional-window {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: #9aa0a6;
+}
+.kv-open-notional-window b {
+  margin: 0 0.35rem;
+  color: #e8eaed;
 }
 .kv-open-notional-mean {
   margin: 0 0 0.5rem;
