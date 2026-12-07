@@ -316,9 +316,9 @@ export function useKolvipSig() {
 
   function fmtRowYieldRealtime(row) {
     if (!isRealtimeLockedRow(row)) return fmtRowYield(row);
-    const p = Number(row?.pnl_pct);
-    if (!Number.isFinite(p)) return "–";
-    return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+    const y = rowDisplayYieldPct(row);
+    if (y == null || !Number.isFinite(y)) return "–";
+    return `${y > 0 ? "+" : ""}${Math.round(y * 100) / 100}%`;
   }
 
   async function loadRank() {
