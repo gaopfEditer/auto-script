@@ -78,6 +78,7 @@ import { createKolvipCdpService } from "./kolvip-cdp-service.js";
 import { createKolvipBackfillService } from "./kolvip-cdp-backfill.js";
 import { registerKolvipCdpRoutes } from "./kolvip-cdp-api.js";
 import { registerKolvipSigRoutes } from "./kolvip-sig-api.js";
+import { registerCopyAutotradeRoutes } from "./binance-copy-autotrade.js";
 import {
   isFreshShowMessageBlocked,
   isSigTradeDetailBlocked,
@@ -345,6 +346,7 @@ async function main() {
   registerTwitterCdpRoutes(app, twitterCdp);
   registerKolvipCdpRoutes(app, kolvipCdp, store, kolvipBackfill);
   registerKolvipSigRoutes(app, store);
+  registerCopyAutotradeRoutes(app, { bitgetOrder, weexOrder });
   if (config.kolvipSigSyncIntervalMs !== 0) {
     startKolvipSigPeriodicSync(config.kolvipSigSyncIntervalMs);
     void import("./kolvip-eval-rank.js").then((m) => m.ensureKolvipEvalRankFromSig());

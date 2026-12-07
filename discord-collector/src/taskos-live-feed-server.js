@@ -50,6 +50,7 @@ import {
   leadIdFromOperateCard,
 } from "./taskos-live-feed.js";
 import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
+import { shouldAutotradeCopyOperateCard } from "./binance-copy-autotrade.js";
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const COLLECTOR_ROOT = path.resolve(__dir, "..");
@@ -76,6 +77,27 @@ function feedPort() {
 function collectUiBase() {
   const port = String(process.env.COLLECTOR_UI_PORT ?? "3851").trim() || "3851";
   return `http://127.0.0.1:${port}`;
+}
+
+async function forwardCopyAutotradeToCollectUi(rawCards) {
+  const batch = (rawCards || []).filter(
+    (c) => c && typeof c === "object" && shouldAutotradeCopyOperateCard(c),
+  );
+  if (!batch.length) return;
+  const url = `${collectUiBase()}/api/internal/copy-autotrade`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cards: batch }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status} ${text.slice(0, 120)}`);
+    }
+  } catch (err) {
+    throw err;
+  }
 }
 
 function operateConsoleBase() {
@@ -598,12 +620,25 @@ export function createTaskosLiveFeedServer(opts = {}) {
                 : [];
           const mapped = mapIncomingPushCards(list);
           const pushed = publishNew(mapped, { mirror: false });
-          sendJson(res, 200, {
-            ok: true,
-            received: list.length,
-            mapped: mapped.length,
-            emitted: (pushed || []).length,
-          });
+          forwardCopyAutotradeToCollectUi(list)
+            .then(() => {
+              sendJson(res, 200, {
+                ok: true,
+                received: list.length,
+                mapped: mapped.length,
+                emitted: (pushed || []).length,
+              });
+            })
+            .catch((err) => {
+              log.warn?.(`copy autotrade forward: ${err && err.message ? err.message : err}`);
+              sendJson(res, 200, {
+                ok: true,
+                received: list.length,
+                mapped: mapped.length,
+                emitted: (pushed || []).length,
+                autotradeError: err && err.message ? err.message : String(err),
+              });
+            });
         })
         .catch((err) => {
           const code = err && err.message === "body_too_large" ? 413 : 500;

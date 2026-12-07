@@ -7,6 +7,8 @@ import {
   kolvipTop10BloggerNames,
   isTrialActive,
   trialWindowMs,
+  isLoopbackApiRequest,
+  resolveContentAccess,
 } from "./community-content-access.js";
 import { config } from "./config.js";
 
@@ -66,5 +68,42 @@ describe("community-content-access", () => {
     assert.equal(out.list.length, 2);
     assert.ok(out.list.some((r) => r.name === "熬鹰"));
     assert.ok(!out.list.some((r) => r.name === "某某"));
+  });
+
+  it("isLoopbackApiRequest recognizes 127.0.0.1 host", () => {
+    assert.equal(isLoopbackApiRequest({ headers: { host: "127.0.0.1:3851" } }), true);
+    assert.equal(isLoopbackApiRequest({ headers: { host: "localhost:3851" } }), true);
+    assert.equal(isLoopbackApiRequest({ headers: { host: "op.c.ezcoin.ink" } }), false);
+  });
+
+  it("loopback X-Member-Preview yields preview tier without token", async () => {
+    const prev = config.communityTrustMemberPreview;
+    config.communityTrustMemberPreview = false;
+    try {
+      const access = await resolveContentAccess(
+        {
+          headers: {
+            host: "127.0.0.1:3851",
+            "x-member-preview": "1",
+          },
+        },
+        null,
+      );
+      assert.equal(access.tier, "preview");
+      assert.equal(access.limited, false);
+      const remote = await resolveContentAccess(
+        {
+          headers: {
+            host: "op.c.ezcoin.ink",
+            "x-member-preview": "1",
+          },
+        },
+        null,
+      );
+      assert.equal(remote.tier, "limited");
+      assert.equal(remote.limited, true);
+    } finally {
+      config.communityTrustMemberPreview = prev;
+    }
   });
 });

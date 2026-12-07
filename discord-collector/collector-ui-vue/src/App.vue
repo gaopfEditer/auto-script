@@ -64,11 +64,8 @@ const navPages = computed(() => {
     ];
   }
   if (isLocal.value) {
-    const localPages = getNavPages("local");
-    if (communityMe.value?.role !== "admin") {
-      return localPages.filter((p) => p.name !== "community-admin");
-    }
-    return localPages;
+    // Local 模块本机免登：用户管理页始终进导航；写操作仍由 loopback 管理员旁路或真实登录鉴权
+    return getNavPages("local");
   }
   return [{ path: "/show/rank", name: "show-rank", label: "博主胜率" }, ...discordRest];
 });
@@ -87,7 +84,6 @@ const {
   setMember,
   openContact,
   messages,
-  communityMe,
 } = useMembership();
 const showMemberToggle = computed(() => !isContentStandalone.value && !isDeployUi());
 const showMemberLock = computed(() => {

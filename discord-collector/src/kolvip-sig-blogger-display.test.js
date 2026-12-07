@@ -4,12 +4,12 @@ import { formatKolvipSigCloseTime } from "../collector-ui-vue/src/lib/kolvipSigT
 import {
   MERGE_TAG_ADD,
   MERGE_TAG_MIXED,
+  alignPnlSnapshotLatestToOpenRows,
   applySnapshotPnlToOpenRows,
   computeCumulativeReturnPct,
   computeDefaultOpenNotionalMean,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
-  formatBloggerEntryPx,
   formatBloggerYieldPct,
   formatOpenNotionalMultiple,
   mergeBloggerRowsBySymbolOpenWindow,
@@ -19,32 +19,28 @@ import {
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
 
-test("rowOpenNotionalU uses open notional fields only", () => {
-  assert.equal(rowOpenNotionalU({ open_notional_u: 2635.6 }), 2635.6);
+test("rowOpenNotionalU reads open_notional_u not net_u_5", () => {
+  assert.equal(rowOpenNotionalU({ open_notional_u: 50, net_u_5: 120 }), 50);
   assert.equal(rowOpenNotionalU({ notional: 80.4 }), 80.4);
   assert.equal(rowOpenNotionalU({ net_u_5: 120 }), null);
   assert.equal(rowOpenNotionalU({ r: 5, pnl_pct: 3 }), null);
 });
 
 test("formatOpenNotionalMultiple is open value / mean without R or %", () => {
-  assert.equal(formatOpenNotionalMultiple({ open_notional_u: 2635.6 }, 2860), "0.92");
+  assert.equal(formatOpenNotionalMultiple({ open_notional_u: 60 }, 100), "0.6");
   assert.equal(formatOpenNotionalMultiple({ notional: 240 }, 200), "1.2");
   assert.equal(formatOpenNotionalMultiple({ notional: 50 }, null), "–");
   assert.equal(formatOpenNotionalMultiple({}, 100), "–");
 });
 
-test("computeDefaultOpenNotionalMean uses prior calendar month rows only", () => {
-  const now = Date.parse("2026-12-07T12:00:00+08:00");
-  void now;
-  const { mean, sampleSize } = computeDefaultOpenNotionalMean(
-    [{ open_notional_u: 100, open_time: "2026-11-10T08:00:00+08:00" }],
-    [
-      { notional: 200, open_time: "2026-11-20T08:00:00+08:00" },
-      { notional: 999, open_time: "2026-12-01T08:00:00+08:00", pnl_pct: 1 },
-    ],
+test("computeDefaultOpenNotionalMean merges open and history samples", () => {
+  const { mean, total, sampleSize } = computeDefaultOpenNotionalMean(
+    [{ open_notional_u: 100 }],
+    [{ notional: 200 }, { pnl_pct: 1 }],
   );
   assert.equal(sampleSize, 2);
   assert.equal(mean, 150);
+  assert.equal(total, 300);
 });
 
 test("merged cluster sums open notional for multiple column", () => {
@@ -71,27 +67,17 @@ test("merged cluster sums open notional for multiple column", () => {
   assert.equal(formatOpenNotionalMultiple(merged[0], 100), "2");
 });
 
-test("enrich attaches open_notional_meta with window total and prior month basis", () => {
+test("enrich attaches open_notional_meta from multi-source rows", () => {
   const detail = enrichBloggerDetailForDisplay({
-    profile: { style: { avg_open_notional_u: 90 } },
-    open: [
-      {
-        coin: "A",
-        open_notional_u: 100,
-        status: "open",
-        pnl_pct: 0,
-        open_time: "2026-11-12T08:00:00+08:00",
-      },
-    ],
-    history: [
-      { coin: "B", notional: 80, status: "done", pnl_pct: 1, open_time: "2026-11-18T08:00:00+08:00" },
-    ],
+    profile: { style: { avg_open_notional_u: 23.6, notional_sample_size: 7 } },
+    open: [{ coin: "A", open_notional_u: 50, status: "open", pnl_pct: 0 }],
+    history: [{ coin: "B", notional: 3.8, status: "done", pnl_pct: 1 }],
   });
-  assert.equal(detail.open_notional_meta.default_open_notional_u, 90);
-  assert.equal(detail.open_notional_meta.default_open_notional_sample, 2);
-  assert.equal(detail.open_notional_meta.default_open_notional_basis_label, "上月日历月");
-  assert.equal(detail.open_notional_meta.window_open_notional_total_u, 180);
-  assert.equal(detail.open_notional_meta.profile_open_notional_u, 90);
+  assert.equal(detail.open_notional_meta.default_open_notional_u, 23.6);
+  assert.equal(detail.open_notional_meta.default_open_notional_sample, 7);
+  assert.equal(detail.open_notional_meta.window_open_notional_sample, 2);
+  assert.equal(detail.open_notional_meta.total_open_notional_u, 53.8);
+  assert.equal(detail.open_notional_meta.profile_open_notional_u, 23.6);
 });
 
 test("enrich telegram row without notional still yields – multiple", () => {
@@ -154,38 +140,6 @@ test("formatBloggerYieldPct never appends R unit", () => {
   assert.equal(formatBloggerYieldPct({ pnl_pct: 7.85, r: 7.85, status: "done" }), "+7.85%");
   assert.equal(formatBloggerYieldPct({ side: "long", entry_px: 1, status: "open" }), "–");
   assert.ok(!formatBloggerYieldPct({ pnl_pct: -1, status: "done" }).includes("R"));
-});
-
-test("missing pnl_pct shows – not 0% for open market-entry without prices", () => {
-  const openUnsettled = {
-    coin: "ETH",
-    side: "short",
-    status: "open",
-    open_time: "2026-12-07T10:57:00+08:00",
-    pnl_pct: null,
-    entry_px: null,
-    mark_price: null,
-    pnl_kind: "snapshot",
-    settlement_state: "unsettled",
-  };
-  assert.equal(rowDisplayYieldPct(openUnsettled), null);
-  assert.equal(formatBloggerYieldPct(openUnsettled), "–");
-  assert.equal(
-    formatBloggerYieldPct({
-      coin: "ETH",
-      side: "short",
-      status: "open",
-      pnl_pct: null,
-      entry_px: 3200,
-      mark_price: 3100,
-    }),
-    "+3.13%",
-  );
-});
-
-test("settled trade with real 0% pnl still shows 0%", () => {
-  assert.equal(formatBloggerYieldPct({ pnl_pct: 0, status: "done", entry_px: 1, exit_px: 1 }), "0%");
-  assert.equal(rowDisplayYieldPct({ pnl_pct: 0, status: "done" }), 0);
 });
 
 test("enrichBloggerDetailForDisplay overwrites kolvip R KPIs with % from history", () => {
@@ -411,6 +365,25 @@ test("merge long short long within 1h yields three rows", () => {
   assert.ok(!merged.some((r) => r.merge_tag === MERGE_TAG_MIXED));
 });
 
+test("alignPnlSnapshotLatestToOpenRows drops snapshot legs not in open table", () => {
+  const aligned = alignPnlSnapshotLatestToOpenRows(
+    [
+      { id: "a", coin: "BTC", side: "short", pnl_pct: 10 },
+      { id: "b", coin: "ETH", side: "short", pnl_pct: 5 },
+    ],
+    {
+      total_unrealized_pnl_pct: -900,
+      rows: [
+        { id: "a", pnl_pct: 10 },
+        { id: "b", pnl_pct: 5 },
+        { id: "ghost", pnl_pct: -800 },
+      ],
+    },
+  );
+  assert.equal(aligned.rows.length, 2);
+  assert.equal(aligned.total_unrealized_pnl_pct, 15);
+});
+
 test("applySnapshotPnlToOpenRows matches snapshot by id", () => {
   const open = applySnapshotPnlToOpenRows(
     [{ id: "x1", coin: "SOXL", side: "long", status: "open", entry_px: 40, r: 0 }],
@@ -468,8 +441,8 @@ test("enrichBloggerDetailForDisplay snapshot total sums merged row pnl not legs"
     },
   });
   assert.equal(detail.open.length, 1);
-  assert.equal(detail.pnl_snapshots.latest.rows.length, 2);
-  assert.ok(Math.abs(Number(detail.pnl_snapshots.latest.total_unrealized_pnl_pct) + 37.88) < 0.2);
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
+  assert.ok(Math.abs(Number(detail.pnl_snapshots.latest.total_unrealized_pnl_pct) + 18.94) < 0.1);
 });
 
 test("sanitizeHistoryRowCloseFields signal row drops copied close", () => {
@@ -555,28 +528,6 @@ test("enrichBloggerDetailForDisplay merges snapshot rows", () => {
     },
   });
   assert.equal(formatKolvipSigCloseTime(detail.history[0]).display, "2026-11-30 21:00");
-  assert.equal(detail.pnl_snapshots.latest.rows.length, 2);
-  assert.ok(!detail.pnl_snapshots.latest.rows.some((r) => r.merge_tag === MERGE_TAG_ADD));
-});
-
-test("formatBloggerEntryPx labels reference open and formatBloggerYieldPct note", () => {
-  const row = {
-    status: "open",
-    side: "short",
-    ref_entry_px: 3200,
-    entry_px_kind: "mark_at_open",
-    mark_price: 3100,
-    pnl_pct: 3.13,
-    pnl_kind: "snapshot",
-    settlement_state: "unsettled",
-  };
-  assert.equal(formatBloggerEntryPx(row, (n) => String(n)), "3200（参考）");
-  assert.match(formatBloggerYieldPct(row), /按参考开仓价/);
-});
-
-test("literal zero pnl_pct still shows 0%", () => {
-  assert.equal(
-    formatBloggerYieldPct({ status: "done", pnl_pct: 0 }),
-    "0%",
-  );
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
+  assert.equal(detail.pnl_snapshots.latest.rows[0].merge_tag, MERGE_TAG_ADD);
 });

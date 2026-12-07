@@ -437,7 +437,7 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
 
   app.get("/api/community/admin/me", async (req, res) => {
     try {
-      res.json({ ok: true, ...(await admin.adminMe(tokenOf(req))) });
+      res.json({ ok: true, ...(await admin.adminMe(tokenOf(req), req)) });
     } catch (e) {
       handleErr(res, e);
     }
@@ -447,7 +447,7 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
     try {
       const q = String(req.query.q ?? "");
       const limit = Number(req.query.limit) || 30;
-      res.json({ ok: true, ...(await admin.searchMembers(tokenOf(req), q, limit)) });
+      res.json({ ok: true, ...(await admin.searchMembers(tokenOf(req), q, limit, req)) });
     } catch (e) {
       handleErr(res, e);
     }
@@ -502,7 +502,7 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
     try {
       const limit = Number(req.query.limit) || 50;
       const offset = Number(req.query.offset) || 0;
-      res.json({ ok: true, ...(await admin.listAudit(tokenOf(req), limit, offset)) });
+      res.json({ ok: true, ...(await admin.listAudit(tokenOf(req), limit, offset, req)) });
     } catch (e) {
       handleErr(res, e);
     }
@@ -511,7 +511,7 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
   app.get("/api/community/admin/behavior", async (req, res) => {
     try {
       const hours = Number(req.query.hours) || 24;
-      res.json({ ok: true, ...(await admin.listBehavior(tokenOf(req), { hours })) });
+      res.json({ ok: true, ...(await admin.listBehavior(tokenOf(req), { hours }, req)) });
     } catch (e) {
       handleErr(res, e);
     }

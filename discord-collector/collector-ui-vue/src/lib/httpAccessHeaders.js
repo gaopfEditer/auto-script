@@ -4,14 +4,15 @@ export const GUEST_TRIAL_LS_KEY = "discord-collector.guestTrialStart.v1";
 const MEMBER_STATE_KEY = "discord-collector.membership.v1";
 
 function localMemberPreviewOn() {
-  if (typeof localStorage === "undefined") return false;
+  if (typeof localStorage === "undefined") return true;
   try {
     const raw = localStorage.getItem(MEMBER_STATE_KEY);
-    if (!raw) return false;
+    // 无本地状态时默认会员预览；服务端仅在 loopback 或 COMMUNITY_TRUST_MEMBER_PREVIEW 时信任该头
+    if (!raw) return true;
     const st = JSON.parse(raw);
     return st && st.isMember !== false;
   } catch {
-    return false;
+    return true;
   }
 }
 

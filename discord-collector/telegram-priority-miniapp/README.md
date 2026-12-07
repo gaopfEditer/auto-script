@@ -57,7 +57,7 @@ live-feed 若仅 HTTP 内网，手机需能访问映射后的 **同一主机** �
 | 点击来源 → 消息/卡片列表 | 列表屏 |
 | 点击行 → 详情 | 详情屏 |
 | 齿轮 → 连接设置 | `SettingsButton` + 设置屏（中转、live-feed、密钥、应用内提醒） |
-| 新卡系统通知 | Telegram 触觉 + 可选 `showAlert`（非桌面系统通知） |
+| 新卡系统通知 | 仅 Telegram 触觉（关闭 `showAlert` / `alert` 弹出框） |
 | WS 实时 `priority_card` | 同协议 `ws/priority?token=` |
 | 刷新保留 last-good 列表 | `priority-miniapp-feed.js` |
 

@@ -20,7 +20,7 @@ const DEFAULT_PLAN = "quarterly";
 
 /** @typedef {{ id: string, role: "user" | "agent", text: string, ts: number, planId?: string }} MemberMessage */
 
-const isMember = ref(false);
+const isMember = ref(true);
 const serverAccessTier = ref("limited");
 const serverTrialEndsAt = ref(/** @type {number | null} */ (null));
 const planId = ref(DEFAULT_PLAN);
@@ -46,8 +46,10 @@ function hydrate() {
     const pid = String(state.planId || "");
     planId.value = MEMBER_PLANS.some((p) => p.id === pid) ? pid : DEFAULT_PLAN;
   } else {
-    isMember.value = false;
+    // 本地默认会员（与顶栏开关、注释一致）；首次写入便于 API 带上 X-Member-Preview
+    isMember.value = true;
     planId.value = DEFAULT_PLAN;
+    persistState();
   }
   const list = safeParse(localStorage.getItem(MEMBER_MESSAGES_KEY), []);
   messages.value = Array.isArray(list)

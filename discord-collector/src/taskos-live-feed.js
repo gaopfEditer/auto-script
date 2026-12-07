@@ -12,6 +12,7 @@ import {
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
+import { isShortDirection } from "./card-direction.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -143,7 +144,11 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
     if (lead?.enabled === false) continue;
     const lid = String(lead.id || "").trim();
     if (!lid) continue;
-    upsert(lid, String(lead.name || "").trim() || lid, { enabled: true });
+    upsert(lid, String(lead.name || "").trim() || lid, {
+      enabled: true,
+      favorite: lead.favorite === true || lead.favorite === 1 || lead.favorite === "true",
+      autotrade: lead.autotrade === true || lead.autotrade === 1 || lead.autotrade === "true",
+    });
   }
   for (const [leadId, summary] of Object.entries(ctx.byLead || {})) {
     const lid = String(leadId || "").trim();
@@ -182,13 +187,20 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
   }
   return [...map.values()]
     .map(attachCopyLeadCatalogAliases)
-    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh"));
+    .sort((a, b) => {
+      const af = a.favorite ? 1 : 0;
+      const bf = b.favorite ? 1 : 0;
+      if (bf !== af) return bf - af;
+      return String(a.name || "").localeCompare(String(b.name || ""), "zh");
+    });
 }
 
 /** task-os #98 读 total_r / settled；与 round_count / actual_r 同源 */
 export function attachCopyLeadCatalogAliases(row) {
   if (!row || typeof row !== "object") return row;
   const next = { ...row };
+  if (next.favorite) next.favorite = true;
+  if (next.autotrade) next.autotrade = true;
   if (next.round_count != null && Number.isFinite(Number(next.round_count))) {
     next.settled = Number(next.round_count);
   }
@@ -220,6 +232,8 @@ export function copyLeadRowsToFeedSources(leadRows) {
       entry.total_r = Number(row.actual_r);
     }
     if (row.enabled === false) entry.enabled = false;
+    if (row.favorite) entry.favorite = true;
+    if (row.autotrade) entry.autotrade = true;
     return entry;
   }).filter((s) => s.leadId);
 }
@@ -880,6 +894,58 @@ function sigRefContentId(card) {
   return firstText(st.content_id, st.open_content_id, st.close_content_id, sig.content_id);
 }
 
+/** @param {...unknown} vals */
+function pickCopyNum(...vals) {
+  for (const v of vals) {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+/** @param {...unknown} vals */
+function pickCopyText(...vals) {
+  for (const v of vals) {
+    const s = String(v ?? "").trim();
+    if (s) return s;
+  }
+  return "";
+}
+
+/** @param {number} n */
+function formatCopyPnlPct(n) {
+  if (!Number.isFinite(n)) return "";
+  return `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`;
+}
+
+/** @param {string} direction @param {number|null} openPx @param {number|null} closePx */
+function copyLegPnlPct(direction, openPx, closePx) {
+  if (!Number.isFinite(openPx) || !Number.isFinite(closePx) || openPx <= 0) return null;
+  const short = isShortDirection(direction) || /空|short/i.test(String(direction));
+  const pct = short ? ((openPx - closePx) / openPx) * 100 : ((closePx - openPx) / openPx) * 100;
+  return Number.isFinite(pct) ? pct : null;
+}
+
+/** @param {string} t */
+function clipCopyTimeLabel(t) {
+  const s = String(t ?? "").trim();
+  if (!s) return "";
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat("zh-CN", {
+        timeZone: DISPLAY_TIME_ZONE,
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(d);
+    }
+  }
+  return s.length > 16 ? s.slice(0, 16) : s;
+}
+
 /** @param {Record<string, unknown>} card operate /api/signals/cards 行 */
 export function mapOperateCopyTradeCard(card) {
   if (!card || typeof card !== "object") return null;
@@ -899,6 +965,7 @@ export function mapOperateCopyTradeCard(card) {
   const tweetId = firstText(card.tweet_id, card.id, card.content_id);
   const contentId = firstText(card.content_id, sigRefContentId(card), tweetId);
   const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
+  const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
   const settlement = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
   const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
   if (settlement.status === "settled" && settlement.role === "open") return null;
@@ -907,26 +974,83 @@ export function mapOperateCopyTradeCard(card) {
   const direction = copyDirectionLabel(sig);
   const entry = firstText(sig.entry, Array.isArray(sig.entries) ? sig.entries[0] : "");
   let baseText = firstText(sig.summary, card.text, card.display_blurb, card.raw_text) || "带单操作";
-  const isCloseAction = /平/.test(rawAction);
+  const isCloseAction = /平/.test(rawAction) || settlement.role === "close";
   const isRound = settlement.role === "round" || (settlement.status === "settled" && legs.open_time);
   const isSettled = settlement.status === "settled" || settlement.pnl_pct != null || legs.pnl_pct != null;
   const isOpenPending = settlement.status === "open";
-  let yieldPct = null;
-  const pnlRaw = settlement.pnl_pct != null ? settlement.pnl_pct : legs.pnl_pct;
-  if (pnlRaw != null && pnlRaw !== "" && Number.isFinite(Number(pnlRaw))) {
-    yieldPct = Number(pnlRaw);
+  const openPx = pickCopyNum(
+    legs.open_entry_px,
+    legs.entry_px,
+    settlement.entry_px,
+    rt.open_entry_px,
+    path.entry,
+  );
+  const closePx = pickCopyNum(
+    legs.close_exit_px,
+    legs.exit_px,
+    settlement.exit_px,
+    rt.exit_px,
+    rt.close_exit_px,
+    path.exit,
+    isCloseAction ? entry : null,
+  );
+  const openTimeLabel = clipCopyTimeLabel(
+    pickCopyText(legs.open_time, legs.open_time_label, settlement.open_time, rt.open_time, rt.open_time_label),
+  );
+  const closeTimeLabel = clipCopyTimeLabel(
+    pickCopyText(
+      legs.close_time,
+      legs.close_time_label,
+      settlement.close_time,
+      settlement.settled_at,
+      rt.close_time,
+      rt.close_time_label,
+      card.display_time,
+      card.time_label,
+    ),
+  );
+  let yieldPct = pickCopyNum(settlement.pnl_pct, rt.actual_pnl_pct, legs.pnl_pct);
+  if (yieldPct == null && openPx != null && closePx != null) {
+    yieldPct = copyLegPnlPct(direction, openPx, closePx);
   }
+  const pnlStr = yieldPct != null ? formatCopyPnlPct(yieldPct) : "";
+  let copySummary = "";
   let headline = "";
-  if (isSettled && yieldPct != null) {
-    const pnlStr = `${yieldPct >= 0 ? "+" : ""}${yieldPct.toFixed(2)}%`;
-    headline = `【${isRound ? "回合结算" : isCloseAction ? "平仓结算" : "已结算"}】${symbol || "—"} 盈亏 ${pnlStr}`;
-    if (legs.open_entry_px != null && legs.close_exit_px != null) {
-      headline += ` · ${legs.open_entry_px}→${legs.close_exit_px}`;
+  if (isSettled) {
+    headline = `【${isRound ? "回合结算" : isCloseAction ? "平仓结算" : "已结算"}】${symbol || "—"}`;
+    if (pnlStr) headline += ` 盈亏 ${pnlStr}`;
+    const legLine = [
+      openTimeLabel ? `开 ${openTimeLabel}` : "",
+      openPx != null ? `@${openPx}` : "",
+      "→",
+      closeTimeLabel ? `平 ${closeTimeLabel}` : "",
+      closePx != null ? `@${closePx}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    if (legLine.replace(/→/g, "").trim()) {
+      headline += ` · ${legLine}`;
+    } else if (openPx != null && closePx != null) {
+      headline += ` · ${openPx}→${closePx}`;
     }
+    copySummary = [pnlStr && `盈亏 ${pnlStr}`, legLine.replace(/\s+/g, " ").trim()]
+      .filter(Boolean)
+      .join(" · ");
   } else if (isCloseAction) {
     headline = `【平仓】${symbol || "—"} ${direction || ""}`.trim();
+    if (pnlStr) headline += ` · 盈亏 ${pnlStr}`;
+    if (openPx != null) headline += ` · 均价 ${openPx}`;
+    if (closePx != null) headline += ` → 平 ${closePx}`;
+    copySummary = [
+      pnlStr && `盈亏 ${pnlStr}`,
+      openPx != null && `均价 ${openPx}`,
+      closePx != null && `平仓价 ${closePx}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   } else if (isOpenPending || /开/.test(rawAction)) {
     headline = `【开仓】${symbol || "—"} ${direction || ""}`.trim();
+    if (entry) headline += ` · 入场 ${entry}`;
   }
   const text = headline ? `${headline}\n${clip(baseText, 220)}` : clip(baseText, 240);
   const payload = {
@@ -939,6 +1063,11 @@ export function mapOperateCopyTradeCard(card) {
     entry,
     yield_pct: yieldPct != null ? yieldPct : undefined,
   };
+  if (openPx != null) payload.avg_entry_px = openPx;
+  if (closePx != null) payload.close_px = closePx;
+  if (copySummary) payload.copy_summary = copySummary;
+  if (openTimeLabel) payload.open_time_label = openTimeLabel;
+  if (closeTimeLabel) payload.close_time_label = closeTimeLabel;
   const actualRRaw = settlement.actual_r ?? path.actual_r ?? legs.actual_r;
   const actualR = actualRRaw != null && Number.isFinite(Number(actualRRaw)) ? Number(actualRRaw) : null;
   if (actualR != null) payload.actual_r = actualR;
@@ -955,6 +1084,11 @@ export function mapOperateCopyTradeCard(card) {
     isClose: isCloseAction || event === "copy_close" || isSettled,
     yield_pct: yieldPct != null ? yieldPct : undefined,
     actual_r: actualR != null ? actualR : undefined,
+    copySummary: copySummary || undefined,
+    avgEntryPx: openPx != null ? openPx : undefined,
+    closePx: closePx != null ? closePx : undefined,
+    openTimeLabel: openTimeLabel || undefined,
+    closeTimeLabel: closeTimeLabel || undefined,
   };
   const roundCloseId = firstText(
     settlement.close_content_id,
@@ -979,7 +1113,35 @@ export function mapOperateCopyTradeCard(card) {
   } else {
     itemId = `copy:${sourceId}:${contentId || tweetId || at}`;
   }
-  return priorityCard(itemId, sourceId, at, payload, meta);
+  const item = priorityCard(itemId, sourceId, at, payload, meta);
+  if (!item) return null;
+  const fav =
+    card.favorite === true ||
+    card.favorite === 1 ||
+    card.favorite === "true" ||
+    (card.channel &&
+      typeof card.channel === "object" &&
+      (card.channel.favorite === true || card.channel.favorite === 1));
+  const auto =
+    card.autotrade === true ||
+    card.autotrade === 1 ||
+    card.autotrade === "true" ||
+    (card.channel &&
+      typeof card.channel === "object" &&
+      (card.channel.autotrade === true || card.channel.autotrade === 1));
+  if (fav) {
+    item.favorite = true;
+    if (item.card && typeof item.card === "object") item.card.favorite = true;
+    item.meta = {
+      ...item.meta,
+      favorite: true,
+      lead: { ...(item.meta?.lead && typeof item.meta.lead === "object" ? item.meta.lead : {}), favorite: true },
+    };
+  }
+  if (auto) {
+    item.meta = { ...item.meta, autotrade: true };
+  }
+  return item;
 }
 
 export function mapCollectUiMessage(row) {

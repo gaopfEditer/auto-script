@@ -10,17 +10,15 @@ import {
 import {
   formatKolvipSigCloseTime,
   formatKolvipSigOpenTime,
+  formatKolvipSigTimeMs,
+  parseKolvipSigTimeMs,
 } from "../lib/kolvipSigTimeFmt.js";
 import {
   enrichBloggerDetailForDisplay,
-  formatBloggerEntryPx,
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
-import {
-  formatOpenNotionalDisplay,
-  formatOpenNotionalMultiple,
-} from "../lib/kolvipSigOpenNotional.js";
+import { formatOpenNotionalMultiple } from "../lib/kolvipSigOpenNotional.js";
 import {
   applyRealtimeSettlementToOpenRows,
   bloggerRealtimeSettleStorageKey,
@@ -105,6 +103,12 @@ export function useKolvipSig() {
   /** @type {import('vue').Ref<'7'|'30'|'180'|'all'>} */
   const range = ref("30");
   const loading = ref(false);
+  /** 已成功展示的榜单窗口（与 range 不一致时表示切换中或响应未到） */
+  const rankLoadedRange = ref(/** @type {string|null} */ (null));
+  const bloggerLoading = ref(false);
+  const bloggerLoadedKey = ref("");
+  let rankFetchGen = 0;
+  let bloggerFetchGen = 0;
   const syncing = ref(false);
   const error = ref("");
   const meta = ref(/** @type {Record<string, unknown>|null} */ (null));
@@ -150,6 +154,22 @@ export function useKolvipSig() {
     return list.filter((x) => !x.ranked).slice(0, 30);
   });
 
+  const rankSwitching = computed(
+    () => loading.value || (rankLoadedRange.value != null && rankLoadedRange.value !== range.value),
+  );
+
+  const bloggerSwitching = computed(() => {
+    if (bloggerLoading.value) return true;
+    if (!selectedName.value) return false;
+    const key = bloggerRequestKey(
+      selectedName.value,
+      range.value,
+      selectedSigSource.value,
+      sourcesQuery(),
+    );
+    return Boolean(bloggerLoadedKey.value) && bloggerLoadedKey.value !== key;
+  });
+
   const stat = computed(() => blogger.value?.stat || null);
   const history = computed(() => (Array.isArray(blogger.value?.history) ? blogger.value.history : []));
   const openList = computed(() => (Array.isArray(blogger.value?.open) ? blogger.value.open : []));
@@ -169,22 +189,25 @@ export function useKolvipSig() {
   );
   const defaultOpenNotionalMean = computed(() => {
     const meta = openNotionalMeta.value;
-    const fromRows = Number(meta?.default_open_notional_u);
-    if (Number.isFinite(fromRows) && fromRows > 0) return fromRows;
     const fromProfile = Number(meta?.profile_open_notional_u);
+    const merged = Number(meta?.default_open_notional_u);
+    if (Number.isFinite(merged) && merged > 0) return merged;
     if (Number.isFinite(fromProfile) && fromProfile > 0) return fromProfile;
+    const fromWindow = Number(meta?.window_open_notional_u);
+    if (Number.isFinite(fromWindow) && fromWindow > 0) return fromWindow;
     return null;
   });
   const openNotionalMeanSample = computed(
     () => Number(openNotionalMeta.value?.default_open_notional_sample) || 0,
   );
-  const openNotionalMeanBasisLabel = computed(() =>
-    String(openNotionalMeta.value?.default_open_notional_basis_label || "上月日历月").trim(),
+  const openNotionalWindowSample = computed(
+    () => Number(openNotionalMeta.value?.window_open_notional_sample) || 0,
   );
-  const windowOpenNotionalTotalU = computed(() => {
-    const n = Number(openNotionalMeta.value?.window_open_notional_total_u);
+  const openNotionalTotalU = computed(() => {
+    const n = Number(openNotionalMeta.value?.total_open_notional_u);
     return Number.isFinite(n) && n > 0 ? n : null;
   });
+  const openNotionalAvgU = computed(() => defaultOpenNotionalMean.value);
   const openNotionalMeanKey = computed(() =>
     bloggerOpenNotionalKey(selectedName.value, selectedSigSource.value),
   );
@@ -221,11 +244,6 @@ export function useKolvipSig() {
   /** @param {Record<string, unknown>} row */
   function fmtOpenNotionalMultiple(row) {
     return formatOpenNotionalMultiple(row, effectiveOpenNotionalMean.value);
-  }
-
-  /** @param {Record<string, unknown>} row */
-  function fmtOpenNotionalU(row) {
-    return formatOpenNotionalDisplay(row);
   }
 
   const realtimeSettleStorageKey = computed(() =>
@@ -332,19 +350,74 @@ export function useKolvipSig() {
 
   function fmtRowYieldRealtime(row) {
     if (!isRealtimeLockedRow(row)) return fmtRowYield(row);
-    const y = rowDisplayYieldPct(row);
-    if (y == null || !Number.isFinite(y)) return "–";
-    return `${y > 0 ? "+" : ""}${Math.round(y * 100) / 100}%`;
+    const p = Number(row?.pnl_pct);
+    if (!Number.isFinite(p)) return "–";
+    return `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
+  }
+
+  function bloggerRequestKey(name, r, sigSource, sources) {
+    return `${name}\0${r}\0${sigSource}\0${sources}`;
+  }
+
+  /** @param {unknown[]} list @param {string} reqRange */
+  function isCopyRankRow(row) {
+    if (!row || typeof row !== "object") return false;
+    const r = /** @type {Record<string, unknown>} */ (row);
+    return (
+      r.sigSource === "binance_copy" ||
+      r.sourceTag === "实时带单" ||
+      r.sourceTag === "币安带单"
+    );
+  }
+
+  /** 榜单行补 total_pnl_pct（与右侧累计收益一致）；不依赖 rank 磁盘字段 */
+  async function hydrateCopyRankYields(list, reqRange) {
+    if (!sourceFlags.value.copy || !Array.isArray(list)) return list;
+    const need = list.filter(
+      (row) =>
+        isCopyRankRow(row) &&
+        (row.total_pnl_pct == null || !Number.isFinite(Number(row.total_pnl_pct))),
+    );
+    if (!need.length) return list;
+    /** @type {Map<string, number>} */
+    const byName = new Map();
+    await Promise.all(
+      need.map(async (row) => {
+        const name = String(row?.name ?? "").trim();
+        if (!name) return;
+        try {
+          const j = await fetchKolvipSigBlogger(name, reqRange, "copy", "binance_copy");
+          const cum = j?.stat?.total_pnl_pct;
+          if (cum != null && Number.isFinite(Number(cum))) byName.set(name, Number(cum));
+        } catch {
+          /* 非会员仅熬鹰等会 403 */
+        }
+      }),
+    );
+    if (!byName.size) return list;
+    return list.map((row) => {
+      const name = String(row?.name ?? "").trim();
+      const cum = byName.get(name);
+      return cum != null ? { ...row, total_pnl_pct: cum } : row;
+    });
   }
 
   async function loadRank() {
+    const gen = ++rankFetchGen;
+    const reqRange = range.value;
+    const reqSources = sourcesQuery();
     loading.value = true;
     error.value = "";
     try {
-      const j = await fetchKolvipSigRank(range.value, sourcesQuery());
+      const j = await fetchKolvipSigRank(reqRange, reqSources);
+      if (gen !== rankFetchGen) return;
       if (!j?.ok) throw new Error(j?.error || "加载失败");
-      rank.value = j;
-      const list = Array.isArray(j.list) ? j.list : [];
+      if (String(j.range ?? reqRange) !== String(reqRange)) return;
+      let list = Array.isArray(j.list) ? j.list : [];
+      list = await hydrateCopyRankYields(list, reqRange);
+      if (gen !== rankFetchGen) return;
+      rank.value = { ...j, list };
+      rankLoadedRange.value = reqRange;
       const ranked = list.filter((x) => x.ranked);
       const resolved = resolveBloggerName(selectedName.value, list);
       const pick = ranked[0] || list[0] || {};
@@ -357,31 +430,75 @@ export function useKolvipSig() {
         selectedSigSource.value = String(hit?.sigSource || "");
       }
     } catch (e) {
+      if (gen !== rankFetchGen) return;
       error.value = e instanceof Error ? e.message : String(e);
       rank.value = null;
+      rankLoadedRange.value = null;
     } finally {
-      loading.value = false;
+      if (gen === rankFetchGen) loading.value = false;
     }
   }
 
   async function loadBlogger() {
-    if (!selectedName.value) {
-      blogger.value = null;
+    const gen = ++bloggerFetchGen;
+    const reqName = selectedName.value;
+    const reqRange = range.value;
+    const reqSigSource = selectedSigSource.value;
+    const reqSources = sourcesQuery();
+    const reqKey = bloggerRequestKey(reqName, reqRange, reqSigSource, reqSources);
+    if (!reqName) {
+      if (gen === bloggerFetchGen) {
+        blogger.value = null;
+        bloggerLoadedKey.value = "";
+        bloggerLoading.value = false;
+      }
       return;
     }
+    bloggerLoading.value = true;
     try {
-      const j = await fetchKolvipSigBlogger(
-        selectedName.value,
-        range.value,
-        sourcesQuery(),
-        selectedSigSource.value,
-      );
+      const j = await fetchKolvipSigBlogger(reqName, reqRange, reqSources, reqSigSource);
+      if (gen !== bloggerFetchGen) return;
       if (!j?.ok) throw new Error(j?.error || "加载博主失败");
+      if (
+        reqName !== selectedName.value ||
+        String(reqRange) !== String(range.value) ||
+        reqSigSource !== selectedSigSource.value ||
+        reqSources !== sourcesQuery()
+      ) {
+        return;
+      }
       blogger.value = enrichBloggerDetailForDisplay(j);
+      bloggerLoadedKey.value = reqKey;
       applyStoredRealtimeSettlement();
     } catch {
+      if (gen !== bloggerFetchGen) return;
       blogger.value = null;
+      bloggerLoadedKey.value = "";
+    } finally {
+      if (gen === bloggerFetchGen) bloggerLoading.value = false;
     }
+  }
+
+  /** 榜单窗口切换：先榜单再明细，避免明细仍停留在上一窗口 */
+  async function loadRankAndDetail() {
+    await loadRank();
+    await loadBlogger();
+  }
+
+  /**
+   * @param {'7'|'30'|'180'|'all'} key
+   */
+  async function setRange(key) {
+    range.value = key;
+    await loadRankAndDetail();
+  }
+
+  function fmtOpenNotionalU(n) {
+    const v = Number(n);
+    if (!Number.isFinite(v) || v <= 0) return "–";
+    if (v >= 1_000_000) return `${(Math.round((v / 1_000_000) * 100) / 100).toLocaleString("en-US")}M`;
+    if (v >= 10_000) return `${Math.round(v).toLocaleString("en-US")} U`;
+    return `${Math.round(v * 10) / 10} U`;
   }
 
   async function loadMeta() {
@@ -399,8 +516,7 @@ export function useKolvipSig() {
       const j = await syncKolvipSigLocal({ sources: { ...sourceFlags.value } });
       if (j?.ok === false) throw new Error(j.error || "同步失败");
       await loadMeta();
-      await loadRank();
-      await loadBlogger();
+      await loadRankAndDetail();
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
     } finally {
@@ -434,25 +550,29 @@ export function useKolvipSig() {
       sourceFlags.value = { ...sourceFlags.value, [key]: true };
     }
     persistSourceFlags();
-    await loadRank();
+    await loadRankAndDetail();
     if (nextOn && key === "telegram") {
       try {
         await syncKolvipSigLocal({ sources: { kolvip: false, copy: false, telegram: true } });
         await loadMeta();
-        await loadRank();
-        await loadBlogger();
+        await loadRankAndDetail();
       } catch {
         /* GET 侧会自动现算；同步失败时保留已加载结果 */
       }
     }
   }
 
-  /** 榜单行累计收益：优先已是 % 的字段，否则按 R 字段数值格式化为 %（不再追加 R 单位） */
+  /** 榜单行末尾 %：与明细 KPI「累计收益」同口径（total_pnl_pct），勿把累计 R 当 % */
   function fmtRankYield(row) {
-    const pl = String(row?.pl ?? "").trim();
-    if (pl && pl !== "–" && /%/.test(pl)) return pl;
     const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
     if (explicit != null && Number.isFinite(Number(explicit))) return fmtPct(explicit);
+    const pl = String(row?.pl ?? "").trim();
+    if (pl && pl !== "–" && /%/.test(pl)) return pl;
+    const isCopy =
+      row?.sigSource === "binance_copy" ||
+      row?.sourceTag === "实时带单" ||
+      row?.sourceTag === "币安带单";
+    if (isCopy) return "–";
     const r = Number(row?.r);
     if (Number.isFinite(r)) return fmtPct(r);
     return "–";
@@ -472,10 +592,6 @@ export function useKolvipSig() {
   /** 价格振幅 %（统一口径，不用 R） */
   function fmtRowYield(row) {
     return formatBloggerYieldPct(row);
-  }
-
-  function fmtOpenEntryPx(row) {
-    return formatBloggerEntryPx(row, fmtPrice);
   }
 
   function rowYieldUp(row) {
@@ -568,9 +684,23 @@ export function useKolvipSig() {
     return formatKolvipSigOpenTime(row).title;
   }
 
-  watch([range, selectedName, selectedSigSource], () => {
+  /** 快照时间（ISO），不与行内 id/时间字段混用 */
+  function fmtSnapshotAt(raw) {
+    const ms = parseKolvipSigTimeMs(raw);
+    if (!Number.isFinite(ms)) return "–";
+    return formatKolvipSigTimeMs(ms, { withSeconds: false });
+  }
+
+  function fmtSnapshotAtTitle(raw) {
+    const ms = parseKolvipSigTimeMs(raw);
+    if (!Number.isFinite(ms)) return "";
+    const s = String(raw ?? "").trim();
+    return s && /[Tt]/.test(s) ? s : new Date(ms).toISOString();
+  }
+
+  watch([selectedName, selectedSigSource], () => {
     reloadRealtimeSettlementMeta();
-    void loadBlogger();
+    if (rankLoadedRange.value === range.value) void loadBlogger();
   });
 
   async function init() {
@@ -583,6 +713,10 @@ export function useKolvipSig() {
   return reactive({
     range,
     loading,
+    rankLoadedRange,
+    rankSwitching,
+    bloggerLoading,
+    bloggerSwitching,
     syncing,
     error,
     meta,
@@ -603,14 +737,15 @@ export function useKolvipSig() {
     openNotionalMeta,
     defaultOpenNotionalMean,
     openNotionalMeanSample,
-    openNotionalMeanBasisLabel,
-    windowOpenNotionalTotalU,
+    openNotionalWindowSample,
+    openNotionalTotalU,
+    openNotionalAvgU,
     effectiveOpenNotionalMean,
     openNotionalMeanIsOverride,
+    fmtOpenNotionalU,
     setOpenNotionalMean,
     resetOpenNotionalMean,
     fmtOpenNotionalMultiple,
-    fmtOpenNotionalU,
     openFloatingSummary,
     openExitColumnLabel,
     realtimeSettling,
@@ -623,6 +758,8 @@ export function useKolvipSig() {
     fmtRowYieldRealtime,
     isRealtimeLockedRow,
     loadRank,
+    loadRankAndDetail,
+    setRange,
     loadBlogger,
     loadMeta,
     onSync,
@@ -632,7 +769,6 @@ export function useKolvipSig() {
     fmtR,
     fmtPct,
     fmtRowYield,
-    fmtOpenEntryPx,
     rowYieldUp,
     rowYieldDn,
     sideLabel,
@@ -640,6 +776,8 @@ export function useKolvipSig() {
     rowSideUp,
     fmtOpenTime,
     fmtOpenTimeTitle,
+    fmtSnapshotAt,
+    fmtSnapshotAtTitle,
     fmtCloseTime,
     fmtCloseTimeTitle,
     fmtPrice,

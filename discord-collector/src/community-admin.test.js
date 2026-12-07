@@ -75,4 +75,32 @@ describe("community-admin-service", () => {
       return true;
     });
   });
+
+  it("loopback 无 token 可用 COMMUNITY_ADMIN_EMAILS 隐式管理员", async () => {
+    const { config } = await import("./config.js");
+    const prev = [...(config.communityAdminEmails || [])];
+    config.communityAdminEmails = ["admin-a@test.local"];
+    try {
+      const req = { headers: { host: "127.0.0.1:3851" } };
+      const me = await admin.adminMe("", req);
+      assert.equal(me.me.handle, "admin_a");
+      assert.equal(me.me.role, "admin");
+      const found = await admin.searchMembers("", "user_u", 5, req);
+      assert.ok(found.members.some((m) => m.handle === "user_u"));
+      await assert.rejects(() => admin.adminMe(""), (err) => {
+        assert.equal(/** @type {Error & { code?: string }} */ (err).code, "UNAUTHORIZED");
+        return true;
+      });
+      await assert.rejects(
+        () => admin.adminMe("", { headers: { host: "op.c.ezcoin.ink" } }),
+        (err) => {
+          assert.equal(/** @type {Error & { code?: string }} */ (err).code, "UNAUTHORIZED");
+          return true;
+        },
+      );
+    } finally {
+      config.communityAdminEmails = prev;
+    }
+  });
+
 });

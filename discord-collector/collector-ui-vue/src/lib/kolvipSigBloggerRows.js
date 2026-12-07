@@ -1,16 +1,9 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
-import { buildOpenNotionalMeta, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
+import { computeDefaultOpenNotionalMean, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
 
 /** @param {unknown} raw */
 function blankTime(raw) {
   return raw == null || String(raw).trim() === "";
-}
-
-/** @param {unknown} raw stored pnl_pct — null/empty is missing; literal 0 is valid */
-function finiteStoredPct(raw) {
-  if (raw == null || raw === "") return null;
-  const p = Number(raw);
-  return Number.isFinite(p) ? p : null;
 }
 
 /**
@@ -123,19 +116,8 @@ export function rowOpenTimeMs(row, refMs = NaN) {
 /**
  * @param {Record<string, unknown>} row
  */
-/** @param {Record<string, unknown>} row */
-function rowEntryPxForYield(row) {
-  const fill = Number(row.entry_px ?? row.entry_price);
-  if (Number.isFinite(fill) && fill > 0) return fill;
-  const ref = Number(row.ref_entry_px);
-  if (Number.isFinite(ref) && ref > 0 && String(row.entry_px_kind ?? "") === "mark_at_open") {
-    return ref;
-  }
-  return NaN;
-}
-
 export function priceMovePnlPct(row) {
-  const entry = rowEntryPxForYield(row);
+  const entry = Number(row.entry_px ?? row.entry_price);
   const exit = Number(row.exit_px ?? row.mark_price ?? row.exit_price);
   if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) return null;
   const kind = rowSideKind(row.side);
@@ -152,7 +134,7 @@ export function reconcileBloggerRowYield(row) {
   if (!row || typeof row !== "object") return row;
   const next = { ...row };
   const r = Number(next.r);
-  const pnl = finiteStoredPct(next.pnl_pct);
+  const pnl = Number(next.pnl_pct);
   const fromPx = priceMovePnlPct(next);
   const status = String(next.status ?? "");
   const isOpen = status === "open" || next.settlement_state === "unsettled" || next.pnl_kind === "snapshot";
@@ -160,8 +142,8 @@ export function reconcileBloggerRowYield(row) {
   if (fromPx != null) {
     const rMissing = !Number.isFinite(r);
     const rZeroed = Number.isFinite(r) && Math.abs(r) < 0.0001 && Math.abs(fromPx) > 0.02;
-    const pnlMissing = pnl == null;
-    const pnlZeroed = pnl != null && Math.abs(pnl) < 0.0001 && Math.abs(fromPx) > 0.02;
+    const pnlMissing = !Number.isFinite(pnl);
+    const pnlZeroed = Number.isFinite(pnl) && Math.abs(pnl) < 0.0001 && Math.abs(fromPx) > 0.02;
     if (pnlMissing || pnlZeroed) next.pnl_pct = fromPx;
     if (!isOpen && (rMissing || rZeroed) && (pnlMissing || pnlZeroed)) {
       next.r = fromPx;
@@ -170,8 +152,8 @@ export function reconcileBloggerRowYield(row) {
   }
 
   const r2 = Number(next.r);
-  const pnl2 = finiteStoredPct(next.pnl_pct);
-  if (isOpen && pnl2 != null && Math.abs(pnl2) > 0.0001) {
+  const pnl2 = Number(next.pnl_pct);
+  if (isOpen && Number.isFinite(pnl2) && Math.abs(pnl2) > 0.0001) {
     if (!Number.isFinite(r2) || Math.abs(r2) < 0.0001) {
       next.r = null;
     }
@@ -183,6 +165,48 @@ export function reconcileBloggerRowYield(row) {
  * @param {Array<Record<string, unknown>>} open
  * @param {Array<Record<string, unknown>>|undefined} snapRows
  */
+/**
+ * 明细未平表与快照行对齐：合计只统计当前展示中的未平（及 merge_ids），避免全库陈旧 open 拉低合计。
+ * @param {Array<Record<string, unknown>>} openRows
+ * @param {Record<string, unknown>|null|undefined} latest
+ */
+export function alignPnlSnapshotLatestToOpenRows(openRows, latest) {
+  if (!latest || typeof latest !== "object") return latest;
+  const list = Array.isArray(openRows) ? openRows : [];
+  /** @type {Set<string>} */
+  const allowed = new Set();
+  for (const r of list) {
+    const id = String(r?.id ?? "").trim();
+    if (id) allowed.add(id);
+    if (Array.isArray(r?.merge_ids)) {
+      for (const mid of r.merge_ids) {
+        const m = String(mid ?? "").trim();
+        if (m) allowed.add(m);
+      }
+    }
+  }
+  const snapRows = Array.isArray(latest.rows) ? latest.rows : [];
+  const filtered =
+    list.length && allowed.size
+      ? snapRows.filter((s) => allowed.has(String(s?.id ?? "").trim()))
+      : snapRows;
+  let sum = 0;
+  let n = 0;
+  for (const s of filtered) {
+    const p = Number(s?.pnl_pct);
+    if (Number.isFinite(p)) {
+      sum += p;
+      n += 1;
+    }
+  }
+  return {
+    ...latest,
+    rows: filtered,
+    open_count: list.length || filtered.length,
+    total_unrealized_pnl_pct: n ? Math.round(sum * 100) / 100 : null,
+  };
+}
+
 export function applySnapshotPnlToOpenRows(open, snapRows) {
   const list = Array.isArray(open) ? open.map((r) => ({ ...r })) : [];
   const snaps = Array.isArray(snapRows) ? snapRows : [];
@@ -249,8 +273,8 @@ function weightedAverage(parts) {
  */
 function impliedMarkFromPnl(row) {
   const entry = Number(row.entry_px ?? row.entry_price);
-  const pnl = finiteStoredPct(row.pnl_pct);
-  if (!Number.isFinite(entry) || entry <= 0 || pnl == null) return null;
+  const pnl = Number(row.pnl_pct);
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(pnl)) return null;
   const kind = rowSideKind(row.side);
   if (kind === "long") return entry * (1 + pnl / 100);
   if (kind === "short") return entry * (1 - pnl / 100);
@@ -324,8 +348,8 @@ function recomputeMergedClusterYield(sorted) {
   const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
   if (entryPx == null || exitPx == null) {
     const pnls = sorted
-      .map((r) => finiteStoredPct(reconcileBloggerRowYield(r).pnl_pct))
-      .filter((p) => p != null);
+      .map((r) => Number(reconcileBloggerRowYield(r).pnl_pct))
+      .filter((p) => Number.isFinite(p));
     if (!pnls.length) return { pnl_pct: null, r: null, entry_px: entryPx };
     const avg = pnls.reduce((s, v) => s + v, 0) / pnls.length;
     return {
@@ -489,8 +513,8 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
 export function rowDisplayYieldPct(row) {
   if (!row || typeof row !== "object") return null;
   const rec = reconcileBloggerRowYield(row);
-  const p = finiteStoredPct(rec.pnl_pct);
-  if (p != null) return Math.round(p * 100) / 100;
+  const p = Number(rec.pnl_pct);
+  if (Number.isFinite(p)) return Math.round(p * 100) / 100;
   const fromPx = priceMovePnlPct(rec);
   if (fromPx != null) return fromPx;
   return null;
@@ -505,46 +529,15 @@ export function formatBloggerYieldPct(row, opts = {}) {
   if (p == null || !Number.isFinite(p)) return "–";
   const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
   const showSnapshotNote = opts.snapshotNote !== false;
-  const refNote =
-    String(row?.entry_px_kind ?? "") === "mark_at_open" &&
-    (row?.ref_entry_px != null || row?.entry_px == null)
-      ? "（按参考开仓价）"
-      : "";
-  if (!showSnapshotNote) return `${base}${refNote}`;
+  if (!showSnapshotNote) return base;
   const openLike =
     String(row?.status ?? "") === "open" ||
     row?.pnl_kind === "snapshot" ||
     row?.settlement_state === "unsettled";
   if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
-    return `${base}（当时结算盈亏·未平）${refNote}`;
+    return `${base}（当时结算盈亏·未平）`;
   }
-  return `${base}${refNote}`;
-}
-
-/**
- * @param {Record<string, unknown>|null|undefined} row
- * @param {(n: number|null|undefined) => string} [fmtPrice]
- */
-export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) {
-  if (!row || typeof row !== "object") return "–";
-  const fill = row.entry_px ?? row.entry_price;
-  if (fill != null && fill !== "" && Number.isFinite(Number(fill)) && Number(fill) > 0) {
-    return fmtPrice(Number(fill));
-  }
-  const ref = row.ref_entry_px;
-  if (
-    String(row.entry_px_kind ?? "") === "mark_at_open" &&
-    ref != null &&
-    Number.isFinite(Number(ref)) &&
-    Number(ref) > 0
-  ) {
-    return `${fmtPrice(Number(ref))}（参考）`;
-  }
-  const mark = row.mark_price;
-  if (mark != null && Number.isFinite(Number(mark)) && Number(mark) > 0) {
-    return fmtPrice(Number(mark));
-  }
-  return "–";
+  return base;
 }
 
 /**
@@ -608,6 +601,17 @@ export function computeMaxLoseStreak(history) {
 /**
  * @param {Record<string, unknown>} detail
  */
+/**
+ * 与明细 KPI「累计收益」同口径：历史行 price-move % 简单相加（不经 enrich 时无合并/去重）。
+ * @param {Record<string, unknown>|null|undefined} detail
+ */
+export function bloggerCumulativeReturnPct(detail) {
+  if (!detail || typeof detail !== "object") return null;
+  const enriched = enrichBloggerDetailForDisplay(detail);
+  const cum = enriched?.stat?.total_pnl_pct;
+  return cum != null && Number.isFinite(Number(cum)) ? Number(cum) : null;
+}
+
 export function enrichBloggerDetailForDisplay(detail) {
   if (!detail || typeof detail !== "object") return detail;
   const out = { ...detail };
@@ -617,14 +621,12 @@ export function enrichBloggerDetailForDisplay(detail) {
     out.pnl_snapshots && typeof out.pnl_snapshots === "object"
       ? /** @type {Record<string, unknown>} */ (out.pnl_snapshots)
       : null;
-  const snapRows =
+  let latestSnap =
     snaps?.latest && typeof snaps.latest === "object"
-      ? /** @type {Array<Record<string, unknown>>} */ (
-          Array.isArray(snaps.latest.rows) ? snaps.latest.rows : []
-        )
-      : [];
+      ? /** @type {Record<string, unknown>} */ ({ ...snaps.latest })
+      : null;
 
-  let open = applySnapshotPnlToOpenRows(openRaw, snapRows);
+  let open = openRaw.map((r) => reconcileBloggerRowYield({ ...r }));
   let history = historyRaw.map((r) =>
     sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
   );
@@ -632,25 +634,31 @@ export function enrichBloggerDetailForDisplay(detail) {
   open = mergeBloggerRowsBySymbolOpenWindow(open);
   history = mergeBloggerRowsBySymbolOpenWindow(history);
 
+  if (latestSnap) {
+    latestSnap = alignPnlSnapshotLatestToOpenRows(open, latestSnap);
+    let snapRows = Array.isArray(latestSnap.rows)
+      ? latestSnap.rows.map((r) => reconcileBloggerRowYield({ ...r }))
+      : [];
+    snapRows = mergeBloggerRowsBySymbolOpenWindow(snapRows);
+    let total = 0;
+    for (const r of snapRows) {
+      const p = Number(r.pnl_pct);
+      if (Number.isFinite(p)) total += p;
+    }
+    latestSnap = {
+      ...latestSnap,
+      rows: snapRows,
+      total_unrealized_pnl_pct: snapRows.length ? Math.round(total * 100) / 100 : null,
+      open_count: open.length,
+    };
+    open = applySnapshotPnlToOpenRows(open, snapRows);
+  }
+
   out.open = open;
   out.history = history;
 
-  if (snaps?.latest && typeof snaps.latest === "object") {
-    const latest = { ...snaps.latest };
-    const snapRowsOut = (
-      Array.isArray(latest.rows) ? latest.rows : []
-    ).map((r) =>
-      sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
-    );
-    let total = 0;
-    for (const r of snapRowsOut) {
-      const p = finiteStoredPct(r.pnl_pct);
-      if (p != null) total += p;
-    }
-    latest.rows = snapRowsOut;
-    latest.total_unrealized_pnl_pct = Math.round(total * 100) / 100;
-    latest.open_count = snapRowsOut.length;
-    out.pnl_snapshots = { ...snaps, latest };
+  if (latestSnap) {
+    out.pnl_snapshots = { ...snaps, latest: latestSnap };
   }
 
   if (out.stat && typeof out.stat === "object") {
@@ -694,16 +702,30 @@ export function enrichBloggerDetailForDisplay(detail) {
     profile?.style && typeof profile.style === "object"
       ? /** @type {Record<string, unknown>} */ (profile.style)
       : null;
-  const preset =
-    out.open_notional_meta && typeof out.open_notional_meta === "object"
-      ? /** @type {Record<string, unknown>} */ (out.open_notional_meta)
-      : null;
-  out.open_notional_meta = buildOpenNotionalMeta({
-    open,
-    history,
-    profile,
-    preset,
-  });
+  const fromRows = computeDefaultOpenNotionalMean(open, history);
+  const profileMean = Number(style?.avg_open_notional_u);
+  const profileSample = Number(style?.notional_sample_size);
+  const defaultMean =
+    Number.isFinite(profileMean) && profileMean > 0
+      ? Math.round(profileMean * 10) / 10
+      : fromRows.mean;
+  const defaultSample =
+    Number.isFinite(profileSample) && profileSample > 0
+      ? profileSample
+      : fromRows.sampleSize;
+  /** @type {Record<string, unknown>} */
+  const notionalMeta = {
+    default_open_notional_u: defaultMean,
+    total_open_notional_u: fromRows.total,
+    default_open_notional_sample: defaultSample,
+    window_open_notional_u: fromRows.mean,
+    window_open_notional_sample: fromRows.sampleSize,
+    profile_open_notional_u:
+      Number.isFinite(profileMean) && profileMean > 0 ? Math.round(profileMean * 10) / 10 : null,
+    prior_month_avg_open_notional_u: style?.prior_month_avg_open_notional_u ?? null,
+    prior_month_notional_sample_size: style?.prior_month_notional_sample_size ?? null,
+  };
+  out.open_notional_meta = notionalMeta;
 
   return out;
 }

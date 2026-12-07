@@ -4,9 +4,11 @@ import {
   arrangeSourcesForFooterTab,
   buildSourceCountIndex,
   describeItem,
+  displayFeedItems,
   filterItemsByRange,
   foldList,
   footerRows,
+  formatCopyTradingAddOnMarker,
   footerTabLabel,
   footerTabUnseenCounts,
   formatLatestCardHint,
@@ -66,11 +68,18 @@ export function renderRangeBar(container, rangeKey, onPick) {
   });
 }
 
-export function renderSourceList(container, { tabId, sources, items, seenMap, configured, onOpenSource }) {
+export function renderSourceList(
+  container,
+  { tabId, sources, items, seenMap, configured, rangeKey, onOpenSource },
+) {
   container.replaceChildren();
-  const tabSources = arrangeSourcesForFooterTab(tabId, sources, items);
-  const countIndex = buildSourceCountIndex(items, seenMap);
-  const rows = footerRows(tabSources, items, seenMap, configured, null, countIndex);
+  const now = new Date();
+  const pool = items || [];
+  const visible = filterItemsByRange(pool, rangeKey, now);
+  // 与 Task OS 气泡一致：来源行用全量队列发现频道，消息/新卡/气泡仅用当前时段
+  const tabSources = arrangeSourcesForFooterTab(tabId, sources, pool);
+  const countIndex = buildSourceCountIndex(visible, seenMap);
+  const rows = footerRows(tabSources, visible, seenMap, configured, null, countIndex, rangeKey, now, sources);
   if (!rows.length) {
     container.appendChild(el("p", "empty-hint", "暂无来源"));
     return;
@@ -85,7 +94,7 @@ export function renderSourceList(container, { tabId, sources, items, seenMap, co
     else meta.textContent = `${row.messages} 条 · 新卡 ${row.newCards}`;
     head.appendChild(meta);
     card.appendChild(head);
-    const latest = latestItemForSource(items, row.id);
+    const latest = latestItemForSource(visible, row.id);
     const hint = formatLatestCardHint(latest);
     if (hint) card.appendChild(el("p", "source-hint", hint));
   if (row.newCards > 0) card.classList.add("has-new");
@@ -96,13 +105,10 @@ export function renderSourceList(container, { tabId, sources, items, seenMap, co
 
 export function renderMessageList(container, { sourceId, sourceName, items, rangeKey, seenMap, onOpen, onMarkRead }) {
   container.replaceChildren();
-  const visible = filterItemsByRange(
-    (items || []).filter(
-      (it) => it && itemBelongsToFeedSource(it, sourceId) && !isCdpFeedFragment(it),
-    ),
-    rangeKey,
-    new Date(),
-  );
+  const now = new Date();
+  const ranged = filterItemsByRange(items || [], rangeKey, now);
+  const packed = displayFeedItems(ranged, sourceId);
+  const visible = packed.items;
   const fold = foldList(visible, 200, true);
   if (!fold.items.length) {
     container.appendChild(
@@ -121,7 +127,9 @@ export function renderMessageList(container, { sourceId, sourceName, items, rang
     if (view.symbol) parts.push(view.symbol);
     if (view.direction) parts.push(view.direction);
     if (view.channel) parts.push(view.channel);
-    title.textContent = parts.length ? parts.join(" · ") : view.text || view.sourceName || item.id;
+    const addon = formatCopyTradingAddOnMarker(packed.mergeById?.[item.id]);
+    title.textContent =
+      (parts.length ? parts.join(" · ") : view.text || view.sourceName || item.id) + (addon || "");
     row.appendChild(title);
     const sub = el("div", "msg-sub");
     const time = view.time ? formatTime(view.time) : "";
@@ -188,7 +196,7 @@ export function renderSettingsForm(container, settings, onSave) {
   autoInput.name = "autoscript";
   autoInput.type = "url";
   autoInput.inputMode = "url";
-  autoInput.placeholder = "http://45.207.196.71:39137";
+  autoInput.placeholder = "https://op.c.ezcoin.ink";
   autoInput.value = settings.autoscriptFeedBase || "";
   autoLbl.appendChild(autoInput);
   form.appendChild(autoLbl);
@@ -225,8 +233,9 @@ export function tabTitle(tabId) {
   return footerTabLabel(parseFooterTabKey(tabId));
 }
 
-export function unseenByTab(items, seenMap) {
-  return footerTabUnseenCounts(items, seenMap);
+export function unseenByTab(items, seenMap, rangeKey = "today") {
+  const visible = filterItemsByRange(items || [], rangeKey, new Date());
+  return footerTabUnseenCounts(visible, seenMap);
 }
 
 export function nextSeen(seenMap, sourceId, itemId) {

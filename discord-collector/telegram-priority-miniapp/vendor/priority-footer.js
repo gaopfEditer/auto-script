@@ -2,7 +2,7 @@
  * Desktop footer for the msg-relay-service priority queue.
  * Protocol (do not invent another):
  *   GET {base}/queue/priority/sources
- *   GET {base}/queue/priority?source=&limit=  (default 50, max 200, oldest → newest)
+ *   GET {base}/queue/priority?source=&limit=  (default 200, max 3000; today 200, 30d 3000; newest page)
  *   WS  {base as ws}/ws/priority?token=       (no replay; live priority_card frames)
  * Auth: Authorization: Bearer / X-Relay-Secret, WS token query param.
  */
@@ -26,6 +26,7 @@ export var PRIORITY_FOOTER_TABS = Object.freeze([
 
 export var DEFAULT_FOOTER_TAB = 'main';
 export var BINANCE_COPY_ROOT_SOURCE_ID = 'binance_copy_trading';
+export var BINANCE_COPY_ROOT_DISPLAY_NAME = '全部';
 
 export var KOLVIP_STRATEGY_SOURCES = Object.freeze([
   Object.freeze({ id: 'strategy_dabiaoke', name: '大镖客会员策略' }),
@@ -50,17 +51,35 @@ export var OI_WEB_BASE_CANDIDATES = Object.freeze([
 export var OI_REPORT_POLL_MS = 15000;
 
 export var DISPLAY_TIME_ZONE = 'Asia/Hong_Kong';
-export var DEFAULT_AUTOSCRIPT_FEED_BASE_URL = 'http://127.0.0.1:3852';
-/** Local first; the existing Mac FRP path is used when this machine has no :3852. */
+export var DEFAULT_AUTOSCRIPT_FEED_BASE_URL = 'https://op.c.ezcoin.ink';
+/** Mini App public default first; localhost secondary for local collect:ui only. */
 export var AUTOSCRIPT_FEED_BASE_CANDIDATES = Object.freeze([
   DEFAULT_AUTOSCRIPT_FEED_BASE_URL,
-  'http://45.207.196.71:39137'
+  'http://127.0.0.1:3852'
 ]);
 export var AUTOSCRIPT_FEED_POLL_MS = 10000;
 export var AUTOSCRIPT_FEED_WS_RECONNECT_MS = 2500;
-export var AUTOSCRIPT_FEED_FRP_FALLBACK = 'http://45.207.196.71:39137';
+export var AUTOSCRIPT_FEED_FRP_FALLBACK = 'https://op.c.ezcoin.ink';
 /** 同一来源系统通知最短间隔，避免活跃频道连弹 */
 export var PRIORITY_NOTIFY_SOURCE_GAP_MS = 25000;
+/** live-feed priority_card 合并 footer 重绘的最短间隔，避免 WebSocket 突发占满 WebContent */
+export var PRIORITY_LIVE_RENDER_COALESCE_MS = 300;
+
+/**
+ * 纯函数：决定 live 渲染是否应立即执行、等待已有定时器，或新建定时器。
+ * @returns {{ action: 'flush' | 'wait' | 'scheduled', delayMs?: number }}
+ */
+export function planPriorityLiveRender(options) {
+  var now = options && options.now != null ? Number(options.now) : 0;
+  var lastFlushAt = options && options.lastFlushAt != null ? Number(options.lastFlushAt) : 0;
+  var timerActive = !!(options && options.timerActive);
+  var intervalMs = options && options.intervalMs > 0
+    ? Number(options.intervalMs)
+    : PRIORITY_LIVE_RENDER_COALESCE_MS;
+  if (timerActive) return { action: 'wait' };
+  if (now - lastFlushAt >= intervalMs) return { action: 'flush' };
+  return { action: 'scheduled', delayMs: intervalMs - (now - lastFlushAt) };
+}
 
 export var AUTOSCRIPT_CARD_SOURCE = Object.freeze({ id: 'autoscript_cards', name: '信号卡片' });
 export var AUTOSCRIPT_ORDER_SOURCE = Object.freeze({ id: 'autoscript_orders', name: '自动挂单/下单' });
@@ -93,12 +112,21 @@ export var TELEGRAM_FEED_SOURCES = Object.freeze([
 ]);
 
 export var QUEUE_LIMIT = 200;
+export var QUEUE_LIMIT_MAX = 3000;
+export var QUEUE_LIMIT_BY_RANGE = Object.freeze({
+  today: 200,
+  '24h': 2000,
+  week: 2500,
+  '30d': 3000,
+  all: 3000
+});
 export var SEEN_CAP = 800;
 export var DEFAULT_ITEM_RANGE = 'today';
 export var ITEM_RANGE_OPTIONS = Object.freeze([
   Object.freeze({ id: 'today', name: '今天' }),
   Object.freeze({ id: '24h', name: '近24h' }),
-  Object.freeze({ id: 'week', name: '近一周' })
+  Object.freeze({ id: 'week', name: '近一周' }),
+  Object.freeze({ id: '30d', name: '近30天' })
 ]);
 export var LIST_FOLD_LIMIT = 4;
 export var TEXT_FOLD_LINES = 4;
@@ -378,9 +406,17 @@ export function queueUrl(base, source, limit) {
   if (source) u.searchParams.set('source', source);
   var n = Number(limit);
   if (!isFinite(n) || n <= 0) n = QUEUE_LIMIT;
-  if (n > QUEUE_LIMIT) n = QUEUE_LIMIT;
+  if (n > QUEUE_LIMIT_MAX) n = QUEUE_LIMIT_MAX;
   u.searchParams.set('limit', String(Math.floor(n)));
   return u.toString();
+}
+
+/** Larger windows need a higher per-source fetch cap; today stays small. */
+export function queueLimitForRange(rangeKey) {
+  var key = parseRangeKey(rangeKey);
+  var n = QUEUE_LIMIT_BY_RANGE[key];
+  if (!n || n < 1) return QUEUE_LIMIT;
+  return n > QUEUE_LIMIT_MAX ? QUEUE_LIMIT_MAX : n;
 }
 
 export function oiReportQueueUrl(base) {
@@ -533,6 +569,17 @@ export function isLocalPrioritySourceId(id) {
   return id === OI_REPORT_SOURCE_ID || isExtendedAutoscriptFeedSourceId(id);
 }
 
+/**
+ * msg-relay /queue/priority/sources does not list copy_lead_* (or other live-feed)
+ * ids. Filtering a relay snapshot to that catalog must not drop already-visible
+ * local / autoscript / copy-trade rows.
+ */
+export function itemSurvivesRelayKnownSources(item, knownSources) {
+  if (!item || !item.source) return false;
+  if (knownSources && knownSources[item.source]) return true;
+  return isLocalPrioritySourceId(item.source);
+}
+
 /** Windows 等无本机 :3852 的机器先连 Mac FRP，避免反复先撞 localhost。 */
 export function preferRemoteAutoscriptFeed(userAgent) {
   var ua = String(
@@ -585,6 +632,92 @@ export function mergeRelayQueueWithLocalItems(nextItems, localNow, autoscriptCon
   return mergeItems(mergeItems(relayOnly, relayExtended), localNonExtended);
 }
 
+/**
+ * Merge auto-script live-feed rows into relay queue items without wiping the last good rows
+ * on transient empty / partial poll failures.
+ *
+ * @param {object[]} existingItems
+ * @param {object[]} incomingItems
+ * @param {{ confirmedEmpty?: boolean, replaceSourceIds?: string[] }} [options]
+ */
+export function mergeAutoscriptFeedSnapshot(existingItems, incomingItems, options) {
+  var existing = existingItems || [];
+  var incoming = incomingItems || [];
+  var opts = options || {};
+  var replaceIds = Array.isArray(opts.replaceSourceIds) ? opts.replaceSourceIds : null;
+
+  if (replaceIds && replaceIds.length) {
+    var merged = existing.slice();
+    replaceIds.forEach(function (sid) {
+      if (!sid) return;
+      merged = replaceSourceItems(merged, sid, incoming.filter(function (item) {
+        return itemBelongsToFeedSource(item, sid);
+      }));
+    });
+    return dedupeCopyTradingItems(merged);
+  }
+
+  if (!incoming.length) {
+    if (opts.confirmedEmpty) {
+      return existing.filter(function (item) {
+        return item && !isExtendedAutoscriptFeedSourceId(item.source);
+      });
+    }
+    return existing.slice();
+  }
+
+  var merged = existing.filter(function (item) {
+    return item && !isExtendedAutoscriptFeedSourceId(item.source);
+  });
+  var sourceIds = Object.create(null);
+  incoming.forEach(function (item) {
+    if (item && item.source) sourceIds[item.source] = true;
+  });
+  Object.keys(sourceIds).forEach(function (sid) {
+    merged = replaceSourceItems(merged, sid, incoming.filter(function (item) {
+      return itemBelongsToFeedSource(item, sid);
+    }));
+  });
+  return dedupeCopyTradingItems(merged);
+}
+
+/**
+ * Options for periodic autoscript polls: only replace sources that returned data,
+ * and clear extended rows only when every catalog source answered empty.
+ *
+ * @param {Array<{sourceId?:string,ok?:boolean}>} groups
+ * @param {object[]} nextItems
+ * @param {number} catalogLength
+ */
+export function buildAutoscriptFeedPollMergeOptions(groups, nextItems, catalogLength) {
+  var replaceSourceIds = [];
+  var seen = Object.create(null);
+  var okCount = 0;
+  (groups || []).forEach(function (g) {
+    if (!g || !g.sourceId) return;
+    if (!g.ok) return;
+    okCount += 1;
+    if (seen[g.sourceId]) return;
+    // ok-empty can be a transient live-feed hole (restart or in-flight copy
+    // refresh). Only replace a source when this poll actually returned rows.
+    if (!g.items || !g.items.length) return;
+    seen[g.sourceId] = true;
+    replaceSourceIds.push(g.sourceId);
+  });
+  (nextItems || []).forEach(function (item) {
+    var sid = item && item.source;
+    if (!sid || !isExtendedAutoscriptFeedSourceId(sid) || seen[sid]) return;
+    seen[sid] = true;
+    replaceSourceIds.push(sid);
+  });
+  var len = Number(catalogLength) || 0;
+  var next = nextItems || [];
+  return {
+    replaceSourceIds: replaceSourceIds,
+    confirmedEmpty: !next.length && len > 0 && okCount === len,
+  };
+}
+
 export function parseFooterTabKey(raw) {
   var key = String(raw || '').trim();
   for (var i = 0; i < PRIORITY_FOOTER_TABS.length; i++) {
@@ -603,7 +736,7 @@ export function footerTabLabel(tabId) {
 function knownCatalogSourceName(sourceId) {
   var id = String(sourceId || '').trim();
   if (!id) return '';
-  if (id === BINANCE_COPY_ROOT_SOURCE_ID) return '币安带单';
+  if (id === BINANCE_COPY_ROOT_SOURCE_ID) return BINANCE_COPY_ROOT_DISPLAY_NAME;
   if (id === OI_REPORT_SOURCE.id) return OI_REPORT_SOURCE.name;
   var lists = [TELEGRAM_FEED_SOURCES, KOLVIP_STRATEGY_SOURCES, KOLVIP_AUTOTRADE_SOURCES, AUTOSCRIPT_FEED_SOURCES];
   for (var li = 0; li < lists.length; li++) {
@@ -651,10 +784,70 @@ export function latestItemForSource(items, sourceId) {
 function feedSourceRowName(source, items, hintItem) {
   var id = source && source.id ? String(source.id) : '';
   if (!id) return '';
+  if (id === BINANCE_COPY_ROOT_SOURCE_ID) return BINANCE_COPY_ROOT_DISPLAY_NAME;
   var catalogName = source && source.name ? String(source.name).trim() : '';
-  if (catalogName && catalogName !== id && id.indexOf('copy_lead_') !== 0) return catalogName;
+  if (catalogName && catalogName !== id && !/^copy_lead_/i.test(catalogName)) return catalogName;
+  if (id.indexOf('copy_lead_') === 0 && catalogName && catalogName !== id) return catalogName;
   var hint = hintItem || latestItemForSource(items, id);
   return resolveFeedSourceDisplayName(id, hint);
+}
+
+function truthyFavoriteFlag(value) {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+
+function favoriteFromRecord(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+  if (truthyFavoriteFlag(obj.favorite)) return true;
+  if (truthyFavoriteFlag(obj.isFavorite) || truthyFavoriteFlag(obj.is_favorite)) return true;
+  if (truthyFavoriteFlag(obj.pinned)) return true;
+  return false;
+}
+
+/** live-feed / catalog：带单员是否置顶收藏（缺省 false） */
+export function copyLeadFavoriteFromItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (favoriteFromRecord(item)) return true;
+  if (favoriteFromRecord(metaOf(item))) return true;
+  if (favoriteFromRecord(cardOf(item))) return true;
+  var meta = metaOf(item);
+  var card = cardOf(item);
+  if (favoriteFromRecord(meta.lead)) return true;
+  if (favoriteFromRecord(meta.channel)) return true;
+  var channel = card.channel;
+  if (channel && typeof channel === 'object' && !Array.isArray(channel)) {
+    if (favoriteFromRecord(channel)) return true;
+    if (favoriteFromRecord(channel.lead)) return true;
+  }
+  return false;
+}
+
+export function isCopyLeadSourceId(sourceId) {
+  return String(sourceId || '').indexOf('copy_lead_') === 0;
+}
+
+/** @param {Array<{id?:string,favorite?:boolean}>|null} catalogSources
+ *  @param {Array<{source?:string}>|null} items */
+export function buildCopyLeadFavoriteIndex(catalogSources, items) {
+  var fav = Object.create(null);
+  (catalogSources || []).forEach(function (src) {
+    if (!src || !src.id || !isCopyLeadSourceId(src.id)) return;
+    if (favoriteFromRecord(src)) fav[src.id] = true;
+  });
+  (items || []).forEach(function (item) {
+    if (!item || !item.source || !isCopyLeadSourceId(item.source)) return;
+    if (copyLeadFavoriteFromItem(item)) fav[String(item.source)] = true;
+  });
+  return fav;
+}
+
+export var COPY_LEAD_FAVORITE_MARK = '🌟 ';
+
+export function withCopyLeadFavoriteStar(displayName, sourceId, favoriteIndex) {
+  var base = String(displayName == null ? '' : displayName);
+  if (!isCopyLeadSourceId(sourceId) || !favoriteIndex || !favoriteIndex[sourceId]) return base;
+  if (base.indexOf(COPY_LEAD_FAVORITE_MARK) === 0) return base;
+  return COPY_LEAD_FAVORITE_MARK + base;
 }
 
 /**
@@ -686,7 +879,7 @@ export function arrangeSourcesForFooterTab(tabId, sources, items) {
     add({ id: item.source, name: item.source }, item);
   });
   if (tab === 'copy' && !seen[BINANCE_COPY_ROOT_SOURCE_ID]) {
-    add({ id: BINANCE_COPY_ROOT_SOURCE_ID, name: '币安带单' });
+    add({ id: BINANCE_COPY_ROOT_SOURCE_ID, name: BINANCE_COPY_ROOT_DISPLAY_NAME });
   }
   if (tab === 'telegram') {
     TELEGRAM_FEED_SOURCES.forEach(function (src) {
@@ -698,7 +891,16 @@ export function arrangeSourcesForFooterTab(tabId, sources, items) {
       if (!seen[src.id]) add(src);
     });
   }
+  var favoriteIndex = tab === 'copy' ? buildCopyLeadFavoriteIndex(list, items) : null;
   out.sort(function (a, b) {
+    if (tab === 'copy') {
+      if (a.id === BINANCE_COPY_ROOT_SOURCE_ID) return -1;
+      if (b.id === BINANCE_COPY_ROOT_SOURCE_ID) return 1;
+      var af = favoriteIndex && favoriteIndex[a.id];
+      var bf = favoriteIndex && favoriteIndex[b.id];
+      if (af && !bf) return -1;
+      if (!af && bf) return 1;
+    }
     return String(a.name).localeCompare(String(b.name), 'zh-Hans-CN');
   });
   return out;
@@ -714,13 +916,45 @@ export function localPriorityAlwaysOn() {
   return map;
 }
 
+function mergeCatalogSourceFields(prev, next) {
+  if (!next) return prev;
+  if (!prev) return next;
+  var name = next.name && next.name !== next.id ? next.name : prev.name;
+  var row = {
+    id: prev.id,
+    name: name || prev.id
+  };
+  if (next.stats || prev.stats) row.stats = next.stats || prev.stats;
+  var keys = ['win_rate', 'winRate', 'total_r', 'totalR', 'settled', 'wins', 'favorite'];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (next[k] != null) row[k] = next[k];
+    else if (prev[k] != null) row[k] = prev[k];
+  }
+  return row;
+}
+
 export function mergeFeedCatalogSources(listed) {
   var have = Object.create(null);
   var out = [];
   (listed || []).forEach(function (src) {
-    if (!src || !src.id || have[src.id]) return;
-    have[src.id] = true;
-    out.push({ id: src.id, name: src.name || src.id });
+    if (!src || !src.id) return;
+    var row = {
+      id: src.id,
+      name: src.name || src.id
+    };
+    if (src.stats) row.stats = src.stats;
+    var keys = ['win_rate', 'winRate', 'total_r', 'totalR', 'settled', 'wins', 'ranges', 'rangeStats', 'favorite'];
+    for (var ki = 0; ki < keys.length; ki++) {
+      if (src[keys[ki]] != null) row[keys[ki]] = src[keys[ki]];
+    }
+    if (have[src.id]) {
+      var idx = have[src.id];
+      out[idx] = mergeCatalogSourceFields(out[idx], row);
+      return;
+    }
+    have[src.id] = out.length;
+    out.push(row);
   });
   TELEGRAM_FEED_SOURCES.concat(KOLVIP_STRATEGY_SOURCES).forEach(function (src) {
     if (!src || !src.id || have[src.id]) return;
@@ -728,7 +962,7 @@ export function mergeFeedCatalogSources(listed) {
     out.push({ id: src.id, name: src.name || src.id });
   });
   if (!have[BINANCE_COPY_ROOT_SOURCE_ID]) {
-    out.push({ id: BINANCE_COPY_ROOT_SOURCE_ID, name: '币安带单' });
+    out.push({ id: BINANCE_COPY_ROOT_SOURCE_ID, name: BINANCE_COPY_ROOT_DISPLAY_NAME });
   }
   return out;
 }
@@ -1197,28 +1431,64 @@ export function describeItem(item, sourceName) {
   };
 }
 
+var dateTimeFormatCache = Object.create(null);
+
+function dateTimeFormatCacheKey(locale, zone, optionTag) {
+  return locale + '\x1e' + zone + '\x1e' + optionTag;
+}
+
+function cachedDateTimeFormat(locale, zone, options, optionTag) {
+  var key = dateTimeFormatCacheKey(locale, zone, optionTag);
+  var hit = dateTimeFormatCache[key];
+  if (hit) return hit;
+  var fmt = new Intl.DateTimeFormat(locale, options);
+  dateTimeFormatCache[key] = fmt;
+  return fmt;
+}
+
+/** @param {string} iso
+ *  @param {string} [timeZone] */
 export function formatTime(iso, timeZone) {
   var d = new Date(iso);
   if (isNaN(d.getTime())) return String(iso || '');
   var zone = timeZone || DISPLAY_TIME_ZONE;
-  var parts = new Intl.DateTimeFormat('en-GB', {
+  var parts = cachedDateTimeFormat('en-GB', zone, {
     timeZone: zone,
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23'
-  }).formatToParts(d);
-  var map = Object.create(null);
-  parts.forEach(function (part) { map[part.type] = part.value; });
-  return map.month + '-' + map.day + ' ' + map.hour + ':' + map.minute;
+  }, 'mdHm-h23').formatToParts(d);
+  var month = '';
+  var day = '';
+  var hour = '';
+  var minute = '';
+  for (var i = 0; i < parts.length; i++) {
+    var part = parts[i];
+    if (part.type === 'month') month = part.value;
+    else if (part.type === 'day') day = part.value;
+    else if (part.type === 'hour') hour = part.value;
+    else if (part.type === 'minute') minute = part.value;
+  }
+  return month + '-' + day + ' ' + hour + ':' + minute;
+}
+
+/** Test hook: count of cached Intl.DateTimeFormat instances. */
+export function dateTimeFormatCacheSize() {
+  return Object.keys(dateTimeFormatCache).length;
+}
+
+/** Test hook: drop cached formatters. */
+export function clearDateTimeFormatCache() {
+  dateTimeFormatCache = Object.create(null);
 }
 
 /** Unset or unknown values use today from 00:00 Asia/Hong_Kong. */
 export function parseRangeKey(raw) {
   var s = String(raw == null ? '' : raw).trim().toLowerCase();
   if (s === 'all') return 'week';
-  if (s === 'today' || s === '24h' || s === 'week') return s;
+  if (s === 'today' || s === '24h' || s === 'week' || s === '30d') return s;
   return DEFAULT_ITEM_RANGE;
 }
 
@@ -1234,12 +1504,12 @@ export function rangeOptionLabel(rangeKey) {
 export function startOfHongKongDay(now) {
   var d = now instanceof Date ? now : new Date(now || Date.now());
   if (isNaN(d.getTime())) d = new Date();
-  var day = new Intl.DateTimeFormat('en-CA', {
+  var day = cachedDateTimeFormat('en-CA', DISPLAY_TIME_ZONE, {
     timeZone: DISPLAY_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
-  }).format(d);
+  }, 'ymd').format(d);
   return new Date(day + 'T00:00:00+08:00').getTime();
 }
 
@@ -1250,6 +1520,7 @@ export function rangeStartMs(rangeKey, now) {
   if (key === 'all') return 0;
   if (key === '24h') return at - 24 * 60 * 60 * 1000;
   if (key === 'week') return at - 7 * 24 * 60 * 60 * 1000;
+  if (key === '30d') return at - 30 * 24 * 60 * 60 * 1000;
   return startOfHongKongDay(at);
 }
 
@@ -1384,6 +1655,636 @@ export function filterItemsByRange(items, rangeKey, now) {
   return (items || []).filter(function (item) { return itemInRange(item, key, now); });
 }
 
+var SETTLED_TRADE_STATUS = Object.freeze({
+  closed: true,
+  settled: true,
+  win: true,
+  loss: true,
+  won: true,
+  lost: true,
+  breakeven: true,
+  be: true,
+  tp: true,
+  sl: true,
+  take_profit: true,
+  stop_loss: true,
+  stopped: true,
+  closed_win: true,
+  closed_loss: true,
+  takeprofit: true,
+  stoploss: true
+});
+
+var OPEN_TRADE_STATUS = Object.freeze({
+  pending: true,
+  open: true,
+  new: true,
+  active: true,
+  tpsl_set: true,
+  placing: true,
+  submitted: true,
+  partial: true,
+  filled: true,
+  failed: true,
+  cancelled: true,
+  canceled: true,
+  skip: true,
+  skipped: true,
+  unfilled: true
+});
+
+var R_MULTIPLE_KEYS = ['rMultiple', 'r_multiple', 'r_mult', 'actual_r', 'actualR', 'expectancyR', 'rr', 'r'];
+var CATALOG_WIN_RATE_KEYS = ['win_rate', 'winRate', 'win_pct', 'winPct', 'winrate'];
+var CATALOG_TOTAL_R_KEYS = ['total_r', 'totalR', 'total_r_mult', 'r_total', 'expectancy_r', 'expectancyR'];
+var CATALOG_SETTLED_KEYS = ['settled', 'settled_count', 'trade_count', 'trades', 'samples', 'count'];
+var CATALOG_WINS_KEYS = ['wins', 'win_count', 'win_trades'];
+var CATALOG_RANGE_ALIASES = Object.freeze({
+  today: ['today', 'day', '1d'],
+  '24h': ['24h', '24hours'],
+  week: ['week', '7d', '7days'],
+  '30d': ['30d', '30days', 'days', 'rank', 'rank_days', 'default', 'recent'],
+  all: ['all', 'lifetime', 'total']
+});
+var REALIZED_PNL_USD_KEYS = ['realizedPnl', 'realized_pnl', 'pnlUsd', 'pnl_usd', 'profitUsd'];
+var REALIZED_PNL_PCT_KEYS = ['pnlPct', 'pnl_pct', 'yield_pct', 'yield', '收益率'];
+var INITIAL_RISK_USD_KEYS = ['initialRisk', 'initial_risk', 'riskUsd', 'risk_usd', 'stopRisk'];
+var INITIAL_RISK_PCT_KEYS = ['riskPct', 'risk_pct', 'stopPct', 'stop_pct'];
+var REALIZED_PNL_ANY_KEYS = REALIZED_PNL_USD_KEYS.concat(REALIZED_PNL_PCT_KEYS, ['pnl', 'profit']);
+var PRICE_FIELD_KEYS = ['entryPrice', 'entry', 'stopPrice', 'stop', 'stopLoss'];
+var OUTCOME_KEYS = ['outcome', 'result', 'tradeResult', 'trade_result'];
+
+/** Parse a numeric trade field; strips % and common separators. */
+export function parseTradeNumber(raw) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw === 'number' && isFinite(raw)) return raw;
+  var s = String(raw).trim().replace(/,/g, '');
+  if (!s) return null;
+  s = s.replace(/%$/, '');
+  var num = Number(s);
+  if (isFinite(num)) return num;
+  var m = s.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null;
+  num = Number(m[0]);
+  return isFinite(num) ? num : null;
+}
+
+function pickTradeNumber(obj, keys) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (var i = 0; i < keys.length; i++) {
+    var v = parseTradeNumber(obj[keys[i]]);
+    if (v != null) return v;
+  }
+  return null;
+}
+
+function tradeStatusToken(item) {
+  var view = describeItem(item, '');
+  return String(view.status || metaOf(item).status || '').trim().toLowerCase();
+}
+
+function tradeOutcomeToken(item) {
+  var meta = metaOf(item);
+  var card = cardOf(item);
+  var raw = '';
+  var i;
+  for (i = 0; i < OUTCOME_KEYS.length; i++) {
+    if (meta[OUTCOME_KEYS[i]] != null && meta[OUTCOME_KEYS[i]] !== '') {
+      raw = meta[OUTCOME_KEYS[i]];
+      break;
+    }
+    if (card[OUTCOME_KEYS[i]] != null && card[OUTCOME_KEYS[i]] !== '') {
+      raw = card[OUTCOME_KEYS[i]];
+      break;
+    }
+  }
+  var s = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!s) return '';
+  if (s === 'win' || s === 'won' || s === 'profit' || s === '盈利' || s === '胜') return 'win';
+  if (s === 'loss' || s === 'lost' || s === 'lose' || s === '亏损' || s === '负') return 'loss';
+  if (s === 'breakeven' || s === 'be' || s === '平') return 'breakeven';
+  return '';
+}
+
+function finiteRealizedPnl(item) {
+  var pnl = pickTradeNumber(metaOf(item), REALIZED_PNL_ANY_KEYS);
+  if (pnl != null) return pnl;
+  return pickTradeNumber(cardOf(item), REALIZED_PNL_ANY_KEYS);
+}
+
+function finiteScalarPriceField(obj, key) {
+  if (!obj || obj[key] == null || obj[key] === '') return null;
+  var s = String(obj[key]).trim();
+  if (!s || [...s].length > 24) return null;
+  if (/止盈|止损|理由|仓位|信心度|倍数|点位/.test(s)) return null;
+  if (!/^-?\d+(?:\.\d+)?%?$/.test(s.replace(/,/g, ''))) return null;
+  var n = parseTradeNumber(s);
+  return n != null && n > 0 ? n : null;
+}
+
+function tradeEntryStopPrices(item) {
+  var meta = metaOf(item);
+  var card = cardOf(item);
+  var entry = finiteScalarPriceField(meta, 'entryPrice')
+    || finiteScalarPriceField(meta, 'entry')
+    || finiteScalarPriceField(card, 'entryPrice')
+    || finiteScalarPriceField(card, 'entry');
+  var stop = finiteScalarPriceField(meta, 'stopPrice')
+    || finiteScalarPriceField(meta, 'stop')
+    || finiteScalarPriceField(meta, 'stopLoss')
+    || finiteScalarPriceField(card, 'stopPrice')
+    || finiteScalarPriceField(card, 'stop')
+    || finiteScalarPriceField(card, 'stopLoss');
+  return { entry: entry, stop: stop };
+}
+
+function finiteRealizedPnlUsd(item) {
+  var pnl = pickTradeNumber(metaOf(item), REALIZED_PNL_USD_KEYS);
+  if (pnl != null) return pnl;
+  return pickTradeNumber(cardOf(item), REALIZED_PNL_USD_KEYS);
+}
+
+function finiteRealizedPnlPct(item) {
+  var pnl = pickTradeNumber(metaOf(item), REALIZED_PNL_PCT_KEYS);
+  if (pnl != null) return pnl;
+  return pickTradeNumber(cardOf(item), REALIZED_PNL_PCT_KEYS);
+}
+
+function finiteInitialRiskUsd(item) {
+  var risk = pickTradeNumber(metaOf(item), INITIAL_RISK_USD_KEYS);
+  if (risk != null && risk > 0) return risk;
+  risk = pickTradeNumber(cardOf(item), INITIAL_RISK_USD_KEYS);
+  if (risk != null && risk > 0) return risk;
+  var prices = tradeEntryStopPrices(item);
+  var meta = metaOf(item);
+  var card = cardOf(item);
+  var qty = parseTradeNumber(meta.qty || meta.size || meta.quantity || card.qty || card.size);
+  if (prices.entry != null && prices.stop != null && qty != null && qty > 0) {
+    return Math.abs(prices.entry - prices.stop) * qty;
+  }
+  return null;
+}
+
+/** Percent risk: riskPct fields, or |entry − stop| / entry as percent points (×100). */
+function finiteInitialRiskPct(item) {
+  var risk = pickTradeNumber(metaOf(item), INITIAL_RISK_PCT_KEYS);
+  if (risk != null && risk > 0) return risk;
+  risk = pickTradeNumber(cardOf(item), INITIAL_RISK_PCT_KEYS);
+  if (risk != null && risk > 0) return risk;
+  var prices = tradeEntryStopPrices(item);
+  if (prices.entry != null && prices.stop != null) {
+    return Math.abs(prices.entry - prices.stop) / Math.abs(prices.entry) * 100;
+  }
+  return null;
+}
+
+/**
+ * Per-trade R multiple: payload rMultiple / r_* first; else realized PnL ÷ initial risk when both exist.
+ * USD and percent channels are kept separate — never divide percent PnL by USD risk or vice versa.
+ */
+export function tradeRMultipleValue(item) {
+  var meta = metaOf(item);
+  var card = cardOf(item);
+  var i;
+  for (i = 0; i < R_MULTIPLE_KEYS.length; i++) {
+    var key = R_MULTIPLE_KEYS[i];
+    var direct = parseTradeNumber(meta[key] != null ? meta[key] : card[key]);
+    if (direct != null) return direct;
+  }
+  var pnlUsd = finiteRealizedPnlUsd(item);
+  var riskUsd = finiteInitialRiskUsd(item);
+  if (pnlUsd != null) {
+    if (riskUsd != null && riskUsd > 0) return pnlUsd / riskUsd;
+    return null;
+  }
+  var pnlPct = finiteRealizedPnlPct(item);
+  var riskPct = finiteInitialRiskPct(item);
+  if (pnlPct != null && riskPct != null && riskPct > 0) return pnlPct / riskPct;
+  return null;
+}
+
+/** Count only settled/evaluated trades; skip pending open signals and unfilled orders. */
+export function isSettledEvaluatedTrade(item) {
+  if (!item || !isTradeCard(item) || isCdpFeedFragment(item)) return false;
+  var meta = metaOf(item);
+  var status = tradeStatusToken(item);
+  if (meta.settled === true || meta.evaluated === true) return true;
+  if (meta.event === 'copy_settled') return true;
+  if (OPEN_TRADE_STATUS[status]) return false;
+  if (SETTLED_TRADE_STATUS[status]) return true;
+  var outcome = tradeOutcomeToken(item);
+  if (outcome) return true;
+  var view = describeItem(item, '');
+  if (view.isClose) {
+    if (finiteRealizedPnl(item) != null || tradeRMultipleValue(item) != null || outcome) return true;
+    if (meta.event === 'copy_settled') return true;
+    return false;
+  }
+  if (tradeRMultipleValue(item) != null && SETTLED_TRADE_STATUS[status]) return true;
+  return false;
+}
+
+export function isSettledTradeWin(item) {
+  if (!isSettledEvaluatedTrade(item)) return false;
+  var outcome = tradeOutcomeToken(item);
+  if (outcome === 'win') return true;
+  if (outcome === 'loss' || outcome === 'breakeven') return false;
+  var pnl = finiteRealizedPnl(item);
+  if (pnl != null) return pnl > 0;
+  var r = tradeRMultipleValue(item);
+  if (r != null) return r > 0;
+  return false;
+}
+
+function copyTradingDedupeKey(item) {
+  if (!item) return '';
+  var meta = metaOf(item);
+  if (meta.via !== 'copy_trading' && String(item.source || '').indexOf('copy_lead_') !== 0) return '';
+  var card = cardOf(item);
+  var i;
+  var roundKeys = ['copyRoundId', 'copy_round_id', 'roundId', 'round_id', 'tradeId', 'trade_id', 'dedupeKey', 'dedupe_key'];
+  for (i = 0; i < roundKeys.length; i++) {
+    var round = String(meta[roundKeys[i]] != null ? meta[roundKeys[i]] : '').trim();
+    if (round) return String(item.source || '') + ':round:' + round;
+  }
+  var cardId = String(meta.cardId != null && meta.cardId !== '' ? meta.cardId : (card.cardId || '')).trim();
+  if (cardId) return String(item.source || '') + ':card:' + cardId;
+  var sym = String(card.symbol || card.pair || '').trim().toUpperCase();
+  var dir = String(card.direction || card.side || '').trim().toUpperCase();
+  if (sym && dir) {
+    return String(item.source || '') + ':sig:' + sym + ':' + dir + ':' + String(meta.event || meta.isClose || '');
+  }
+  return '';
+}
+
+function copyTradingItemRank(item) {
+  var meta = metaOf(item);
+  var settled = isSettledEvaluatedTrade(item) ? 4 : 0;
+  var close = meta.isClose || meta.event === 'copy_settled' || meta.event === 'copy_close' ? 2 : 0;
+  var ts = itemTimestampMs(item);
+  if (!isFinite(ts)) ts = 0;
+  return settled + close + ts / 1e15;
+}
+
+/** Display-only: merge same-lead copy legs within this window in the bubble list. */
+export var COPY_TRADING_DISPLAY_MERGE_WINDOW_MS = 60 * 60 * 1000;
+
+export function isCopyTradingQueueItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  var meta = metaOf(item);
+  if (meta.via === 'copy_trading') return true;
+  return String(item.source || '').indexOf('copy_lead_') === 0;
+}
+
+function normalizeCopyTradingSideToken(item) {
+  var view = describeItem(item, '');
+  var dir = compactHintDirection(view.direction) || String(view.direction || '').trim();
+  var d = dir.toLowerCase();
+  if (/^(做多|多单|long|buy)$/.test(d) || d === '多') return 'long';
+  if (/^(做空|空单|short|sell)$/.test(d) || d === '空') return 'short';
+  var card = cardOf(item);
+  var raw = String(card.side != null ? card.side : card.direction || '').trim().toLowerCase();
+  if (/long|buy|做多|多/.test(raw)) return 'long';
+  if (/short|sell|做空|空/.test(raw)) return 'short';
+  return raw || 'unknown';
+}
+
+function copyTradingActionBucket(item) {
+  var meta = metaOf(item);
+  if (meta.event === 'copy_settled') return 'settled';
+  if (meta.isClose || meta.event === 'copy_close') return 'close';
+  return 'open';
+}
+
+export function copyTradingDisplayMergeKey(item) {
+  var view = describeItem(item, '');
+  var sym = compactHintSymbol(view.symbol) || String(cardOf(item).symbol || '').trim();
+  sym = sym ? sym.toUpperCase() : '';
+  return String(item.source || '').trim() + '|'
+    + sym + '|'
+    + normalizeCopyTradingSideToken(item) + '|'
+    + copyTradingActionBucket(item);
+}
+
+/**
+ * Greedy time-chain clustering per merge key (earliest leg stays visible; later legs folded).
+ * Mixed-lead feeds may interleave rows in time order; clustering never crosses keys.
+ */
+export function mergeNearbyCopyTradingForDisplay(items, options) {
+  var windowMs = options && options.windowMs != null
+    ? Number(options.windowMs)
+    : COPY_TRADING_DISPLAY_MERGE_WINDOW_MS;
+  if (!isFinite(windowMs) || windowMs <= 0) windowMs = COPY_TRADING_DISPLAY_MERGE_WINDOW_MS;
+  var list = (items || []).slice();
+  var mergeById = Object.create(null);
+  if (list.length < 2) return { items: list, mergeById: mergeById };
+
+  var copyRows = [];
+  for (var i = 0; i < list.length; i++) {
+    var item = list[i];
+    if (!isCopyTradingQueueItem(item)) continue;
+    var ts = itemTimestampMs(item);
+    if (!isFinite(ts)) continue;
+    copyRows.push({ item: item, ts: ts, key: copyTradingDisplayMergeKey(item) });
+  }
+  if (copyRows.length < 2) return { items: list, mergeById: mergeById };
+
+  var byKey = Object.create(null);
+  for (var j = 0; j < copyRows.length; j++) {
+    var row = copyRows[j];
+    if (!byKey[row.key]) byKey[row.key] = [];
+    byKey[row.key].push(row);
+  }
+
+  var clusters = [];
+  Object.keys(byKey).forEach(function (key) {
+    var rows = byKey[key].slice().sort(function (a, b) {
+      if (a.ts === b.ts) return 0;
+      return a.ts < b.ts ? -1 : 1;
+    });
+    var keyClusters = [];
+    for (var k = 0; k < rows.length; k++) {
+      var leg = rows[k];
+      var cluster = keyClusters.length ? keyClusters[keyClusters.length - 1] : null;
+      if (cluster && leg.ts - cluster.lastTs <= windowMs) {
+        cluster.legs.push(leg);
+        cluster.lastTs = leg.ts;
+      } else {
+        keyClusters.push({ key: key, lastTs: leg.ts, legs: [leg] });
+      }
+    }
+    clusters = clusters.concat(keyClusters);
+  });
+
+  var hideIds = Object.create(null);
+  clusters.forEach(function (cluster) {
+    if (!cluster.legs || cluster.legs.length < 2) return;
+    var legs = cluster.legs;
+    var head = legs[0].item;
+    var latest = legs[legs.length - 1];
+    mergeById[head.id] = {
+      extraLegs: legs.length - 1,
+      latestAtMs: latest.ts,
+      legIds: legs.map(function (leg) { return leg.item.id; })
+    };
+    for (var k = 1; k < legs.length; k++) hideIds[legs[k].item.id] = true;
+  });
+
+  if (!Object.keys(hideIds).length) return { items: list, mergeById: mergeById };
+  var out = list.filter(function (it) { return it && !hideIds[it.id]; });
+  return { items: out, mergeById: mergeById };
+}
+
+/** Simplified Chinese add-on marker, e.g. （+1）12-01 21:39 */
+export function formatCopyTradingAddOnMarker(mergeMeta) {
+  if (!mergeMeta || mergeMeta.extraLegs < 1 || !isFinite(mergeMeta.latestAtMs)) return '';
+  var time = formatTime(new Date(mergeMeta.latestAtMs).toISOString());
+  return '（+' + mergeMeta.extraLegs + '）' + time;
+}
+
+/** Defensive collapse when live-feed emits both open and settled rows for the same copy round. */
+export function dedupeCopyTradingItems(items) {
+  var list = items || [];
+  var winners = Object.create(null);
+  var keyed = Object.create(null);
+  list.forEach(function (item) {
+    if (!item) return;
+    var key = copyTradingDedupeKey(item);
+    if (!key) return;
+    var prev = winners[key];
+    if (!prev || copyTradingItemRank(item) >= copyTradingItemRank(prev)) winners[key] = item;
+    keyed[key] = true;
+  });
+  if (!Object.keys(winners).length) return list.slice();
+  var used = Object.create(null);
+  var out = [];
+  list.forEach(function (item) {
+    if (!item) return;
+    var key = copyTradingDedupeKey(item);
+    if (!key) {
+      out.push(item);
+      return;
+    }
+    if (used[key]) return;
+    used[key] = true;
+    out.push(winners[key] || item);
+  });
+  return out;
+}
+
+/** Newest first, so the opened list and footer counts share one order. */
+function sortFeedItemsNewestFirst(items) {
+  return (items || []).slice().sort(function (a, b) {
+    var ta = itemTimestampMs(a);
+    var tb = itemTimestampMs(b);
+    if (!isFinite(ta) && !isFinite(tb)) return 0;
+    if (!isFinite(ta)) return 1;
+    if (!isFinite(tb)) return -1;
+    return tb - ta;
+  });
+}
+
+/**
+ * Rows shown after opening a source: drop CDP fragments, defensive dedupe,
+ * then merge nearby copy legs (same lead + symbol + side + open/close, 1h).
+ * 消息 / 新卡 must count this list, not raw queue legs.
+ */
+export function displayFeedItems(items, sourceId) {
+  var filtered = (items || []).filter(function (item) {
+    if (!item) return false;
+    if (isCdpFeedFragment(item)) return false;
+    return !sourceId || itemBelongsToFeedSource(item, sourceId);
+  });
+  var sorted = sortFeedItemsNewestFirst(dedupeCopyTradingItems(filtered));
+  var packed = mergeNearbyCopyTradingForDisplay(sorted);
+  var itemById = Object.create(null);
+  sorted.forEach(function (item) {
+    if (item && item.id) itemById[item.id] = item;
+  });
+  packed.itemById = itemById;
+  return packed;
+}
+
+function displayRowIsNewCard(item, mergeById, itemById, seenMap) {
+  if (!item || !item.id) return false;
+  var ids = mergeById && mergeById[item.id] && Array.isArray(mergeById[item.id].legIds)
+    ? mergeById[item.id].legIds
+    : [item.id];
+  for (var i = 0; i < ids.length; i++) {
+    var leg = (itemById && itemById[ids[i]]) || (ids[i] === item.id ? item : null);
+    if (!leg || !leg.id || !isTradeCard(leg)) continue;
+    var seen = seenSet(seenMap, leg.source || item.source);
+    if (!seen[leg.id]) return true;
+  }
+  return false;
+}
+
+export function sourceSettledTradeStats(items, sourceId, rangeKey, now) {
+  var pool = sourceId === BINANCE_COPY_ROOT_SOURCE_ID || String(sourceId).indexOf('copy_lead_') === 0
+    ? dedupeCopyTradingItems(items)
+    : (items || []);
+  var settled = 0;
+  var wins = 0;
+  var totalR = 0;
+  var hasR = false;
+  pool.forEach(function (item) {
+    if (!item || !itemBelongsToFeedSource(item, sourceId)) return;
+    if (rangeKey && !itemInRange(item, rangeKey, now)) return;
+    if (!isSettledEvaluatedTrade(item)) return;
+    settled += 1;
+    if (isSettledTradeWin(item)) wins += 1;
+    var r = tradeRMultipleValue(item);
+    if (r != null && isFinite(r)) {
+      totalR += r;
+      hasR = true;
+    }
+  });
+  return { settled: settled, wins: wins, totalR: hasR ? totalR : null };
+}
+
+function pickCatalogNumber(obj, keys) {
+  if (!obj || typeof obj !== 'object') return null;
+  for (var i = 0; i < keys.length; i++) {
+    var v = parseTradeNumber(obj[keys[i]]);
+    if (v != null) return v;
+  }
+  return null;
+}
+
+function normalizeCatalogWinRatePct(raw) {
+  var v = parseTradeNumber(raw);
+  if (v == null) return null;
+  if (v > 0 && v <= 1) return v * 100;
+  return v;
+}
+
+function catalogStatsFromRecord(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  var winRatePct = null;
+  for (var wi = 0; wi < CATALOG_WIN_RATE_KEYS.length; wi++) {
+    if (!Object.prototype.hasOwnProperty.call(obj, CATALOG_WIN_RATE_KEYS[wi])) continue;
+    winRatePct = normalizeCatalogWinRatePct(obj[CATALOG_WIN_RATE_KEYS[wi]]);
+    if (winRatePct != null) break;
+  }
+  var totalR = pickCatalogNumber(obj, CATALOG_TOTAL_R_KEYS);
+  var settled = pickCatalogNumber(obj, CATALOG_SETTLED_KEYS);
+  var wins = pickCatalogNumber(obj, CATALOG_WINS_KEYS);
+  if (winRatePct == null && totalR == null && settled == null && wins == null) return null;
+  return {
+    winRatePct: winRatePct,
+    totalR: totalR,
+    settled: settled != null && settled > 0 ? Math.round(settled) : 0,
+    wins: wins != null && wins >= 0 ? Math.round(wins) : 0
+  };
+}
+
+function catalogRangeCandidates(rangeKey) {
+  var key = parseRangeKey(rangeKey);
+  var out = [key];
+  var aliases = CATALOG_RANGE_ALIASES[key];
+  if (aliases) out = out.concat(aliases);
+  return out;
+}
+
+function pickNestedCatalogStats(source, rangeKey) {
+  if (!source || typeof source !== 'object') return null;
+  var buckets = [source.stats, source.ranges, source.rangeStats];
+  var keys = catalogRangeCandidates(rangeKey);
+  var i;
+  var bi;
+  for (bi = 0; bi < buckets.length; bi++) {
+    var bucket = buckets[bi];
+    if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) continue;
+    for (i = 0; i < keys.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(bucket, keys[i])) continue;
+      var nested = catalogStatsFromRecord(bucket[keys[i]]);
+      if (nested) return nested;
+    }
+    var flat = catalogStatsFromRecord(bucket);
+    if (flat) return flat;
+  }
+  return catalogStatsFromRecord(source);
+}
+
+export function parseFeedSourceCatalogStats(source, rangeKey) {
+  return pickNestedCatalogStats(source, rangeKey);
+}
+
+function mergeCatalogAndQueueStats(catalog, computed) {
+  var settled = computed && computed.settled > 0 ? computed.settled : 0;
+  var wins = computed && computed.wins > 0 ? computed.wins : 0;
+  var totalR = computed && computed.totalR != null ? computed.totalR : null;
+  var winRatePct = null;
+  if (catalog) {
+    if (catalog.winRatePct != null && isFinite(catalog.winRatePct)) winRatePct = catalog.winRatePct;
+    if (catalog.settled > 0) {
+      settled = catalog.settled;
+      wins = catalog.wins > 0
+        ? catalog.wins
+        : (winRatePct != null ? Math.round(winRatePct * catalog.settled / 100) : wins);
+    }
+    if (catalog.totalR != null && isFinite(catalog.totalR)) totalR = catalog.totalR;
+  }
+  var out = { settled: settled, wins: wins, totalR: totalR };
+  if (winRatePct != null) out.winRatePct = winRatePct;
+  return out;
+}
+
+export function resolveSourceDisplayStats(items, sourceId, rangeKey, now, catalogSource, allSources) {
+  var computed = sourceSettledTradeStats(items, sourceId, rangeKey, now);
+  var catalog = catalogSource ? pickNestedCatalogStats(catalogSource, rangeKey) : null;
+  var id = String(sourceId || '').trim();
+  if (!catalog && id === BINANCE_COPY_ROOT_SOURCE_ID) {
+    var agg = { settled: 0, wins: 0, totalR: null, winRatePct: null };
+    var hasPct = false;
+    var rSum = 0;
+    var hasR = false;
+    (allSources || []).forEach(function (src) {
+      if (!src || !src.id || src.id === BINANCE_COPY_ROOT_SOURCE_ID) return;
+      if (String(src.id).indexOf('copy_lead_') !== 0) return;
+      var row = pickNestedCatalogStats(src, rangeKey);
+      if (!row) return;
+      if (row.settled > 0) {
+        agg.settled += row.settled;
+        agg.wins += row.wins > 0 ? row.wins : Math.round((row.winRatePct || 0) * row.settled / 100);
+      } else if (row.winRatePct != null) {
+        hasPct = true;
+      }
+      if (row.totalR != null && isFinite(row.totalR)) {
+        rSum += row.totalR;
+        hasR = true;
+      }
+    });
+    if (agg.settled > 0) {
+      agg.winRatePct = Math.round(agg.wins * 100 / agg.settled);
+      catalog = agg;
+    } else if (hasPct || hasR) {
+      catalog = { settled: 0, wins: 0, totalR: hasR ? rSum : null, winRatePct: null };
+    }
+  }
+  if (!catalog || (catalog.settled < 1 && catalog.winRatePct == null && catalog.totalR == null)) {
+    return computed;
+  }
+  return mergeCatalogAndQueueStats(catalog, computed);
+}
+
+export function formatSourceStatsSuffix(stats) {
+  if (!stats) return '';
+  var pct = null;
+  if (stats.winRatePct != null && isFinite(stats.winRatePct)) pct = Math.round(stats.winRatePct);
+  else if (stats.settled >= 1) pct = Math.round(stats.wins * 100 / stats.settled);
+  if (pct == null) return '';
+  if (stats.totalR != null && isFinite(stats.totalR)) {
+    return '（' + pct + '%|' + stats.totalR.toFixed(1) + 'R）';
+  }
+  return '（' + pct + '%）';
+}
+
+export function formatSourceNameWithStats(baseName, stats) {
+  var base = String(baseName == null ? '' : baseName);
+  var suffix = formatSourceStatsSuffix(stats);
+  return suffix ? base + suffix : base;
+}
+
 export function foldList(items, limit, expanded) {
   var list = items || [];
   var cap = Number(limit);
@@ -1404,12 +2305,13 @@ export function footerTabUnseenCount(tabId, items, seenMap) {
 /** 单次遍历各页签未读新卡数，避免切换 tab 时重复扫描条目 */
 export function footerTabUnseenCounts(items, seenMap) {
   var out = { main: 0, copy: 0, telegram: 0, strategy: 0 };
-  (items || []).forEach(function (item) {
-    if (!item || !isTradeCard(item) || !item.id) return;
+  var packed = displayFeedItems(items, null);
+  packed.items.forEach(function (item) {
+    if (!item) return;
+    if (!displayRowIsNewCard(item, packed.mergeById, packed.itemById, seenMap)) return;
     var tab = prioritySourceTab(item.source);
     if (!out.hasOwnProperty(tab)) return;
-    var seen = seenSet(seenMap, item.source);
-    if (!seen[item.id]) out[tab] += 1;
+    out[tab] += 1;
   });
   return out;
 }
@@ -1417,22 +2319,19 @@ export function footerTabUnseenCounts(items, seenMap) {
 /** 单次遍历各来源消息/新卡计数，供 footer 多行复用 */
 export function buildSourceCountIndex(items, seenMap) {
   var index = Object.create(null);
-  function tally(sourceId, item) {
+  function tally(sourceId, isNew) {
     if (!sourceId) return;
     if (!index[sourceId]) index[sourceId] = { messages: 0, newCards: 0 };
     index[sourceId].messages += 1;
-    if (isTradeCard(item) && item.id) {
-      var seen = seenSet(seenMap, item.source);
-      if (!seen[item.id]) index[sourceId].newCards += 1;
-    }
+    if (isNew) index[sourceId].newCards += 1;
   }
-  (items || []).forEach(function (item) {
-    if (!item || isCdpFeedFragment(item)) return;
-    var sid = item.source;
-    if (!sid) return;
-    tally(sid, item);
-    if (sid === BINANCE_COPY_ROOT_SOURCE_ID || String(sid).indexOf('copy_lead_') === 0) {
-      tally(BINANCE_COPY_ROOT_SOURCE_ID, item);
+  var packed = displayFeedItems(items, null);
+  packed.items.forEach(function (item) {
+    if (!item || !item.source) return;
+    var isNew = displayRowIsNewCard(item, packed.mergeById, packed.itemById, seenMap);
+    tally(item.source, isNew);
+    if (item.source === BINANCE_COPY_ROOT_SOURCE_ID || String(item.source).indexOf('copy_lead_') === 0) {
+      tally(BINANCE_COPY_ROOT_SOURCE_ID, isNew);
     }
   });
   return index;
@@ -1445,18 +2344,7 @@ export function sourceCountsFromIndex(index, sourceId) {
 }
 
 export function sourceCounts(items, sourceId, seenMap) {
-  var messages = 0;
-  var fresh = 0;
-  (items || []).forEach(function (item) {
-    if (!item || !itemBelongsToFeedSource(item, sourceId)) return;
-    if (isCdpFeedFragment(item)) return;
-    messages += 1;
-    if (isTradeCard(item) && item.id) {
-      var seen = seenSet(seenMap, item.source);
-      if (!seen[item.id]) fresh += 1;
-    }
-  });
-  return { messages: messages, newCards: fresh };
+  return sourceCountsFromIndex(buildSourceCountIndex(items, seenMap), sourceId);
 }
 
 export function seenSet(map, sourceId) {
@@ -1575,7 +2463,7 @@ export function parseQueueItems(body) {
       createdAt: frame && frame.createdAt
     });
   });
-  return out;
+  return dedupeCopyTradingItems(out);
 }
 
 export function parseSources(body) {
@@ -1588,16 +2476,34 @@ export function parseSources(body) {
     if (!id || seen[id]) return;
     seen[id] = true;
     var name = typeof source.name === 'string' && source.name.trim() ? source.name.trim() : id;
-    out.push({ id: id, name: name });
+    var row = { id: id, name: name };
+  if (source.stats && typeof source.stats === 'object') row.stats = source.stats;
+    if (source.ranges && typeof source.ranges === 'object') row.ranges = source.ranges;
+    if (source.rangeStats && typeof source.rangeStats === 'object') row.rangeStats = source.rangeStats;
+    var passthrough = ['win_rate', 'winRate', 'total_r', 'totalR', 'settled', 'wins', 'favorite'];
+    for (var pi = 0; pi < passthrough.length; pi++) {
+      var pk = passthrough[pi];
+      if (source[pk] != null) row[pk] = source[pk];
+    }
+    out.push(row);
   });
   return out;
 }
 
-export function footerRows(sources, items, seenMap, configured, alwaysOn, countIndex) {
+export function footerRows(sources, items, seenMap, configured, alwaysOn, countIndex, rangeKey, now, catalogSources) {
   var list = sources && sources.length ? sources : DEFAULT_SOURCES;
+  var catalogList = catalogSources && catalogSources.length ? catalogSources : list;
+  var favoriteIndex = buildCopyLeadFavoriteIndex(catalogList, items);
+  function catalogFor(id) {
+    for (var i = 0; i < catalogList.length; i++) {
+      if (catalogList[i] && catalogList[i].id === id) return catalogList[i];
+    }
+    return null;
+  }
   return list.map(function (source) {
     var id = source && source.id ? source.id : 'pangmao';
-    var name = feedSourceRowName(source || { id: id }, items, null);
+    var catalog = catalogFor(id) || source;
+    var name = feedSourceRowName(catalog || { id: id }, items, null);
     if (!name) name = id;
     var on = !!configured || !!(alwaysOn && alwaysOn[id]);
     if (!on) {
@@ -1606,9 +2512,11 @@ export function footerRows(sources, items, seenMap, configured, alwaysOn, countI
     var counts = countIndex
       ? sourceCountsFromIndex(countIndex, id)
       : sourceCounts(items, id, seenMap);
+    var stats = resolveSourceDisplayStats(items, id, rangeKey, now, catalog, catalogList);
+    var labeled = formatSourceNameWithStats(name, stats);
     return {
       id: id,
-      name: name,
+      name: withCopyLeadFavoriteStar(labeled, id, favoriteIndex),
       messages: counts.messages,
       newCards: counts.newCards,
       unconfigured: false
@@ -1645,8 +2553,14 @@ var api = {
   footerTabLabel: footerTabLabel,
   arrangeSourcesForFooterTab: arrangeSourcesForFooterTab,
   resolveFeedSourceDisplayName: resolveFeedSourceDisplayName,
+  copyLeadFavoriteFromItem: copyLeadFavoriteFromItem,
+  buildCopyLeadFavoriteIndex: buildCopyLeadFavoriteIndex,
+  withCopyLeadFavoriteStar: withCopyLeadFavoriteStar,
+  COPY_LEAD_FAVORITE_MARK: COPY_LEAD_FAVORITE_MARK,
+  isCopyLeadSourceId: isCopyLeadSourceId,
   latestItemForSource: latestItemForSource,
   isLocalPrioritySourceId: isLocalPrioritySourceId,
+  itemSurvivesRelayKnownSources: itemSurvivesRelayKnownSources,
   localPriorityAlwaysOn: localPriorityAlwaysOn,
   AUTOSCRIPT_CARD_SOURCE: AUTOSCRIPT_CARD_SOURCE,
   AUTOSCRIPT_ORDER_SOURCE: AUTOSCRIPT_ORDER_SOURCE,
@@ -1658,6 +2572,8 @@ var api = {
   preferRemoteAutoscriptFeed: preferRemoteAutoscriptFeed,
   buildAutoscriptFeedBaseCandidates: buildAutoscriptFeedBaseCandidates,
   mergeRelayQueueWithLocalItems: mergeRelayQueueWithLocalItems,
+  mergeAutoscriptFeedSnapshot: mergeAutoscriptFeedSnapshot,
+  buildAutoscriptFeedPollMergeOptions: buildAutoscriptFeedPollMergeOptions,
   autoscriptFeedSourcesUrl: autoscriptFeedSourcesUrl,
   autoscriptFeedQueueUrl: autoscriptFeedQueueUrl,
   autoscriptFeedWebSocketUrl: autoscriptFeedWebSocketUrl,
@@ -1672,10 +2588,29 @@ var api = {
   rangeStartMs: rangeStartMs,
   itemInRange: itemInRange,
   filterItemsByRange: filterItemsByRange,
+  parseTradeNumber: parseTradeNumber,
+  tradeRMultipleValue: tradeRMultipleValue,
+  isSettledEvaluatedTrade: isSettledEvaluatedTrade,
+  isSettledTradeWin: isSettledTradeWin,
+  sourceSettledTradeStats: sourceSettledTradeStats,
+  parseFeedSourceCatalogStats: parseFeedSourceCatalogStats,
+  resolveSourceDisplayStats: resolveSourceDisplayStats,
+  dedupeCopyTradingItems: dedupeCopyTradingItems,
+  COPY_TRADING_DISPLAY_MERGE_WINDOW_MS: COPY_TRADING_DISPLAY_MERGE_WINDOW_MS,
+  isCopyTradingQueueItem: isCopyTradingQueueItem,
+  copyTradingDisplayMergeKey: copyTradingDisplayMergeKey,
+  mergeNearbyCopyTradingForDisplay: mergeNearbyCopyTradingForDisplay,
+  formatCopyTradingAddOnMarker: formatCopyTradingAddOnMarker,
+  formatSourceStatsSuffix: formatSourceStatsSuffix,
+  formatSourceNameWithStats: formatSourceNameWithStats,
   foldList: foldList,
   normalizeBaseUrl: normalizeBaseUrl,
   sourcesUrl: sourcesUrl,
   queueUrl: queueUrl,
+  queueLimitForRange: queueLimitForRange,
+  QUEUE_LIMIT: QUEUE_LIMIT,
+  QUEUE_LIMIT_MAX: QUEUE_LIMIT_MAX,
+  QUEUE_LIMIT_BY_RANGE: QUEUE_LIMIT_BY_RANGE,
   toWebSocketUrl: toWebSocketUrl,
   isTradeCard: isTradeCard,
   isSignalCard: isSignalCard,
@@ -1700,6 +2635,7 @@ var api = {
   formatTime: formatTime,
   sourceCounts: sourceCounts,
   buildSourceCountIndex: buildSourceCountIndex,
+  displayFeedItems: displayFeedItems,
   sourceCountsFromIndex: sourceCountsFromIndex,
   footerTabUnseenCounts: footerTabUnseenCounts,
   footerRows: footerRows,
@@ -1747,6 +2683,7 @@ function mountFooter(footer) {
   var highlighted = Object.create(null);
   var listExpanded = Object.create(null);
   var textExpanded = Object.create(null);
+  var listScrollPreserve = 0;
 
   function displayConfigured() {
     return state.networkConfigured || state.holdSnapshot;
@@ -2011,6 +2948,44 @@ function mountFooter(footer) {
     return id || '';
   }
 
+  function catalogSourceById(sourceId) {
+    var want = String(sourceId || '').trim();
+    if (!want) return null;
+    var pool = feedRegistry.length ? feedRegistry : state.sources;
+    for (var i = 0; i < pool.length; i++) {
+      if (pool[i] && pool[i].id === want) return pool[i];
+    }
+    return null;
+  }
+
+  function sourceDisplayLabel(sourceId) {
+    var id = String(sourceId || '').trim();
+    if (!id) return '';
+    var catalog = catalogSourceById(id);
+    var base = feedSourceRowName(catalog || { id: id, name: sourceName(id) }, visibleItems(), null);
+    if (!base) base = id;
+    var stats = resolveSourceDisplayStats(
+      visibleItems(),
+      id,
+      currentRange(),
+      new Date(),
+      catalog,
+      feedRegistry.length ? feedRegistry : state.sources
+    );
+    var labeled = formatSourceNameWithStats(base, stats);
+    var pool = feedRegistry.length ? feedRegistry : state.sources;
+    return withCopyLeadFavoriteStar(labeled, id, buildCopyLeadFavoriteIndex(pool, visibleItems()));
+  }
+
+  function itemListSourceLabel(item) {
+    if (!item) return '';
+    var id = String(item.source || '').trim();
+    var base = resolveFeedSourceDisplayName(id, item) || sourceName(id) || id;
+    if (!isCopyLeadSourceId(id)) return base;
+    var pool = feedRegistry.length ? feedRegistry : state.sources;
+    return withCopyLeadFavoriteStar(base, id, buildCopyLeadFavoriteIndex(pool, state.items));
+  }
+
   function ensureSource(id, hintItem) {
     if (!id) return;
     var label = resolveFeedSourceDisplayName(id, hintItem);
@@ -2087,13 +3062,18 @@ function mountFooter(footer) {
     var seen = seenForRender();
     var visible = visibleItems();
     var countIndex = renderPass && renderPass.countIndex ? renderPass.countIndex : null;
+    var tabSources = footerTabSources();
+    var catalog = feedRegistry.length ? feedRegistry : state.sources;
     var rows = footerRows(
-      footerTabSources(),
+      tabSources,
       visible,
       seen,
       displayConfigured(),
       localPriorityAlwaysOn(),
       countIndex,
+      currentRange(),
+      new Date(),
+      catalog
     );
     var key = currentRange() + '|' + rows.map(function (row) {
       return [row.id, row.name, row.messages, row.newCards, row.unconfigured ? 1 : 0].join('\t');
@@ -2167,17 +3147,12 @@ function mountFooter(footer) {
     writeDebugState();
   }
 
+  var listMergeById = Object.create(null);
+
   function itemsForList() {
-    return visibleItems().filter(function (item) {
-      if (!item) return false;
-      if (isCdpFeedFragment(item)) return false;
-      return !listSource || itemBelongsToFeedSource(item, listSource);
-    }).slice().sort(function (a, b) {
-      var ta = a.createdAt || '';
-      var tb = b.createdAt || '';
-      if (ta === tb) return 0;
-      return ta < tb ? 1 : -1;
-    });
+    var packed = displayFeedItems(visibleItems(), listSource || null);
+    listMergeById = packed.mergeById;
+    return packed.items;
   }
 
   function renderList() {
@@ -2188,11 +3163,12 @@ function mountFooter(footer) {
       title.classList.toggle('priority-source-name', titleIsSource);
       if (panelMode === 'settings') title.textContent = '优先队列设置';
       else if (!listSource) title.textContent = '全部来源';
-      else title.textContent = sourceName(listSource);
+      else title.textContent = sourceDisplayLabel(listSource);
     }
     if (!list) return;
     list.hidden = panelMode !== 'list';
     if (panelMode !== 'list') return;
+    if (list && !list.hidden) listScrollPreserve = list.scrollTop || 0;
     list.textContent = '';
     var items = itemsForList();
     if (!items.length) {
@@ -2218,10 +3194,11 @@ function mountFooter(footer) {
       list.appendChild(empty);
       return;
     }
+    var restoreScroll = listScrollPreserve;
     var foldKey = listSource || '*';
     var folded = foldList(items, LIST_FOLD_LIMIT, !!listExpanded[foldKey]);
     folded.items.forEach(function (item) {
-      var view = describeItem(item, sourceName(item.source));
+      var view = describeItem(item, itemListSourceLabel(item));
       var article = document.createElement('article');
       article.className = 'priority-item' + (highlighted[item.id] ? ' is-new' : '');
 
@@ -2258,6 +3235,14 @@ function mountFooter(footer) {
         badge.className = 'priority-badge';
         badge.textContent = '新';
         meta.appendChild(badge);
+      }
+      var copyMerge = listMergeById[item.id];
+      if (copyMerge && copyMerge.extraLegs > 0) {
+        var addon = document.createElement('span');
+        addon.className = 'priority-copy-addon';
+        addon.title = '短时加仓 ' + copyMerge.extraLegs + ' 笔';
+        addon.textContent = formatCopyTradingAddOnMarker(copyMerge);
+        meta.appendChild(addon);
       }
       article.appendChild(meta);
 
@@ -2399,6 +3384,11 @@ function mountFooter(footer) {
       list.appendChild(more);
     }
     prepareTextFolds(list);
+    if (restoreScroll > 0 && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () {
+        if (list) list.scrollTop = restoreScroll;
+      });
+    }
   }
 
   function prepareTextFolds(list) {
@@ -2532,6 +3522,7 @@ function mountFooter(footer) {
         writeRangeKey(opt.id);
         if (panelMode) render();
         else renderAfterRangeChange();
+        syncAutoscriptFeed();
       });
       btn.addEventListener('dblclick', function (event) {
         event.preventDefault();
@@ -2605,7 +3596,49 @@ function mountFooter(footer) {
     el.setAttribute('aria-readonly', 'true');
   }
 
+  var liveRenderLastFlush = 0;
+  var liveRenderTimer = null;
+  var liveRenderPending = false;
+
+  function cancelCoalescedRender() {
+    if (liveRenderTimer) {
+      clearTimeout(liveRenderTimer);
+      liveRenderTimer = null;
+    }
+    liveRenderPending = false;
+  }
+
+  function scheduleCoalescedRender() {
+    liveRenderPending = true;
+    var plan = planPriorityLiveRender({
+      now: Date.now(),
+      lastFlushAt: liveRenderLastFlush,
+      timerActive: !!liveRenderTimer,
+      intervalMs: PRIORITY_LIVE_RENDER_COALESCE_MS
+    });
+    if (plan.action === 'wait') return;
+    if (plan.action === 'flush') {
+      if (liveRenderTimer) {
+        clearTimeout(liveRenderTimer);
+        liveRenderTimer = null;
+      }
+      liveRenderLastFlush = Date.now();
+      liveRenderPending = false;
+      render();
+      return;
+    }
+    liveRenderTimer = setTimeout(function () {
+      liveRenderTimer = null;
+      if (!liveRenderPending) return;
+      liveRenderLastFlush = Date.now();
+      liveRenderPending = false;
+      render();
+    }, plan.delayMs || PRIORITY_LIVE_RENDER_COALESCE_MS);
+  }
+
   function render() {
+    cancelCoalescedRender();
+    liveRenderLastFlush = Date.now();
     beginRenderPass();
     try {
       renderFooter();
@@ -2798,7 +3831,7 @@ function mountFooter(footer) {
         saveSeen(markSeen(loadSeen(), frame.source, [frame.id]));
       }
     }
-    render();
+    scheduleCoalescedRender();
   }
 
   function syncOnce(token) {
@@ -2813,7 +3846,7 @@ function mountFooter(footer) {
       var sources = parseSources(body);
       nextSources = sources.length ? sources : DEFAULT_SOURCES.slice();
       return Promise.all(nextSources.map(function (source) {
-        return fetchJson(queueUrl(cfg.base, source.id, QUEUE_LIMIT), cfg.secret).then(function (payload) {
+        return fetchJson(queueUrl(cfg.base, source.id, queueLimitForRange(currentRange())), cfg.secret).then(function (payload) {
           if (token !== session) return;
           var items = parseQueueItems(payload).filter(function (item) {
             return item.source === source.id;
@@ -2840,7 +3873,9 @@ function mountFooter(footer) {
         return item && isLocalPrioritySourceId(item.source);
       });
       nextItems = mergeRelayQueueWithLocalItems(nextItems, localNow, !!state.autoscriptConfigured);
-      state.items = nextItems.filter(function (item) { return item && knownSources[item.source]; });
+      state.items = nextItems.filter(function (item) {
+        return itemSurvivesRelayKnownSources(item, knownSources);
+      });
       var snapshotIds = itemIdSet(snapshotItems);
       // HTTP history is not a live arrival.
       publishNotices('snapshot', snapshotItems, previousIds);
@@ -3066,32 +4101,33 @@ function mountFooter(footer) {
     });
   }
 
-  function applyAutoscriptItems(nextItems, origin) {
+  function applyAutoscriptItems(nextItems, origin, mergeOptions) {
     var previous = itemIdSet(state.items.filter(function (item) {
       return item && isExtendedAutoscriptFeedSourceId(item.source);
     }));
-    var sourceIds = Object.create(null);
-    (nextItems || []).forEach(function (item) {
-      if (item && item.source) sourceIds[item.source] = true;
+    var incoming = nextItems || [];
+    var opts = mergeOptions || {};
+    var partial = !!(opts.replaceSourceIds && opts.replaceSourceIds.length);
+    var hadExtended = state.items.some(function (item) {
+      return item && isExtendedAutoscriptFeedSourceId(item.source);
     });
-    var merged = state.items.filter(function (item) {
-      return item && !isExtendedAutoscriptFeedSourceId(item.source);
-    });
-    Object.keys(sourceIds).forEach(function (sid) {
-      merged = replaceSourceItems(merged, sid, (nextItems || []).filter(function (item) {
-        return itemBelongsToFeedSource(item, sid);
-      }));
-    });
-    (nextItems || []).forEach(function (item) {
+    if (!incoming.length && !opts.confirmedEmpty && !partial && hadExtended) {
+      render();
+      return;
+    }
+    var merged = mergeAutoscriptFeedSnapshot(state.items, incoming, opts);
+    incoming.forEach(function (item) {
       if (item && item.source) ensureSource(item.source, item);
     });
-    state.autoscriptConfigured = true;
+    if (opts.confirmedEmpty || incoming.length || partial) {
+      state.autoscriptConfigured = true;
+    }
     state.sources = arrangePrioritySources(state.sources);
     state.items = merged;
-    var arrived = nextItems.filter(function (item) { return item && item.id && !previous[item.id]; });
+    var arrived = incoming.filter(function (item) { return item && item.id && !previous[item.id]; });
     if (feedReady) publishNotices(origin || 'live', arrived, previous);
     else {
-      publishNotices('snapshot', nextItems, previous);
+      publishNotices('snapshot', incoming, previous);
       feedReady = true;
     }
     render();
@@ -3122,31 +4158,53 @@ function mountFooter(footer) {
         for (var si = 0; si < state.sources.length; si++) {
           if (state.sources[si].id === source.id) {
             found = true;
+            state.sources[si] = mergeCatalogSourceFields(state.sources[si], source);
             if (name && state.sources[si].name !== name) state.sources[si].name = name;
             break;
           }
         }
-        if (!found) state.sources = state.sources.concat([{ id: source.id, name: name }]);
+        if (!found) state.sources = state.sources.concat([mergeCatalogSourceFields(null, source)]);
       });
       return Promise.all(catalog.map(function (source) {
-        return fetchAutoscriptFeed(autoscriptFeedQueueUrl(base, source.id, QUEUE_LIMIT), secret).then(function (payload) {
-          return parseQueueItems(payload).filter(function (item) {
-            return itemBelongsToFeedSource(item, source.id);
-          });
-        }, function () { return []; });
+        return fetchAutoscriptFeed(autoscriptFeedQueueUrl(base, source.id, queueLimitForRange(currentRange())), secret).then(function (payload) {
+          return {
+            sourceId: source.id,
+            ok: true,
+            items: parseQueueItems(payload).filter(function (item) {
+              return itemBelongsToFeedSource(item, source.id);
+            })
+          };
+        }, function () {
+          return { sourceId: source.id, ok: false, items: [] };
+        });
       })).then(function (groups) {
         var next = [];
-        groups.forEach(function (g) { next = next.concat(g); });
-        return fetchAutoscriptFeed(autoscriptFeedQueueUrl(base, '', QUEUE_LIMIT), secret).then(function (payload) {
+        groups.forEach(function (g) {
+          if (!g || !g.ok) return;
+          next = next.concat(g.items || []);
+        });
+        return fetchAutoscriptFeed(autoscriptFeedQueueUrl(base, '', queueLimitForRange(currentRange())), secret).then(function (payload) {
           var bulk = parseQueueItems(payload).filter(function (item) {
             return item && isExtendedAutoscriptFeedSourceId(item.source);
           });
           next = mergeItems(next, bulk);
           selectedAutoscriptBase = base;
-          applyAutoscriptItems(next, 'snapshot');
+          applyAutoscriptItems(
+            next,
+            'snapshot',
+            buildAutoscriptFeedPollMergeOptions(groups, next, catalog.length)
+          );
         }, function () {
           selectedAutoscriptBase = base;
-          applyAutoscriptItems(next, 'snapshot');
+          if (!next.length) {
+            render();
+            return;
+          }
+          applyAutoscriptItems(
+            next,
+            'snapshot',
+            buildAutoscriptFeedPollMergeOptions(groups, next, catalog.length)
+          );
         });
       });
     });
@@ -3199,7 +4257,7 @@ function mountFooter(footer) {
       if (data.source) ensureSource(data.source);
       state.autoscriptConfigured = true;
       publishNotices('live', arrived, known);
-      render();
+      scheduleCoalescedRender();
     };
     ws.onclose = function () {
       if (feedSocket === ws) feedSocket = null;
@@ -3415,5 +4473,4 @@ function mountFooter(footer) {
   startOiPoll();
   startAutoscriptFeed();
 }
-
 // Auto-boot disabled in auto-script Telegram Mini App (see telegram-priority-miniapp/).

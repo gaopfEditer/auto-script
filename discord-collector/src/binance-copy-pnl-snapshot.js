@@ -11,10 +11,12 @@ import { createLogger } from "./logger.js";
 import {
   enrichCopyCardsOpenSnapshots,
   isCopySettlementOpen,
+  resolveCopyOpenMarkInputs,
 } from "./binance-copy-open-snapshot.js";
 import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
 import { BINANCE_COPY_SIG_DATA_DIR } from "./binance-copy-sig-store.js";
-import { copyCardRowId } from "./binance-copy-sig-range.js";
+import { copyCardRowId, copyCardTradeAnchorMs } from "./binance-copy-sig-range.js";
+import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
 import { cardToHistoryRow } from "./binance-copy-sig-sync.js";
 
 const log = createLogger("binance-copy-pnl-snapshot");
@@ -24,6 +26,35 @@ const INDEX_PATH = path.join(COPY_PNL_SNAPSHOT_DIR, "index.json");
 
 async function ensureDir() {
   await fs.mkdir(COPY_PNL_SNAPSHOT_DIR, { recursive: true });
+}
+
+/**
+ * 快照只保留每个带单员·币种·方向最新一笔未平，避免历史未标记平仓的卡片累加成百上千条。
+ * @param {unknown[]} openCards
+ */
+export function dedupeCopyOpenCardsForSnapshot(openCards) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const byKey = new Map();
+  for (const card of openCards || []) {
+    if (!card || typeof card !== "object") continue;
+    const c = /** @type {Record<string, unknown>} */ (card);
+    const name = String(c.author || "").trim() || "–";
+    const sym = resolveCopyTradeSymbol(c).symbol.trim().toUpperCase() || "–";
+    const row = cardToHistoryRow(c);
+    const side = String(row.side ?? "").trim() || "–";
+    const key = `${name}|${sym}|${side}`;
+    const ms = copyCardTradeAnchorMs(c);
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, c);
+      continue;
+    }
+    const prevMs = copyCardTradeAnchorMs(prev);
+    if (Number.isFinite(ms) && (!Number.isFinite(prevMs) || ms >= prevMs)) {
+      byKey.set(key, c);
+    }
+  }
+  return [...byKey.values()];
 }
 
 /**
@@ -38,21 +69,18 @@ export function buildCopyPnlSnapshotPayload(openCards, overlays, snapshotAtMs = 
   for (const card of openCards || []) {
     if (!isCopySettlementOpen(card)) continue;
     const name = String(card?.author || "").trim() || "–";
-    const overlay = overlays[copyCardRowId(card)] ?? null;
-    const row = cardToHistoryRow(card, overlay);
+    const row = cardToHistoryRow(card, overlays[copyCardRowId(card)] ?? null);
+    const inputs = resolveCopyOpenMarkInputs(card);
     /** @type {Record<string, unknown>} */
     const snapRow = {
       id: row.id,
       coin: row.coin,
       symbol: row.symbol,
       side: row.side,
-      entry_px: row.entry_px ?? null,
-      ref_entry_px: row.ref_entry_px ?? null,
-      entry_px_kind: row.entry_px_kind ?? null,
-      mark_price: overlay?.mark_price ?? row.mark_price ?? null,
-      pnl_pct: row.pnl_pct ?? overlay?.pnl_pct ?? null,
+      entry_px: row.entry_px ?? inputs?.entry ?? null,
+      mark_price: overlays[row.id]?.mark_price ?? row.mark_price ?? null,
+      pnl_pct: row.pnl_pct ?? overlays[row.id]?.pnl_pct ?? null,
       open_time: row.open_time,
-      snapshot_error: overlay?.snapshot_error ?? null,
     };
     let bucket = byLead.get(name);
     if (!bucket) {
@@ -177,7 +205,7 @@ export async function runCopyPnlSnapshotTick() {
   } catch (e) {
     log.warn(`快照拉取 Operate 失败，仅本地库: ${/** @type {Error} */ (e).message}`);
   }
-  const openCards = cards.filter((c) => isCopySettlementOpen(c));
+  const openCards = dedupeCopyOpenCardsForSnapshot(cards.filter((c) => isCopySettlementOpen(c)));
   const snap = await enrichCopyCardsOpenSnapshots(openCards, {});
   const payload = buildCopyPnlSnapshotPayload(openCards, snap.overlays);
   const saved = await persistCopyPnlSnapshot(payload);

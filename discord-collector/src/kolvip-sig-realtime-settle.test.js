@@ -92,7 +92,7 @@ describe("kolvip sig realtime settle", () => {
       [{ pnl_pct: 2, pnl_kind: "snapshot", settlement_state: "unsettled" }],
       { snapshotTotal: 5, snapshotAt: "2026-12-01T08:00:00Z" },
     );
-    assert.equal(live.total, 5);
+    assert.equal(live.total, 2);
     assert.ok(live.snapshotAt);
   });
 

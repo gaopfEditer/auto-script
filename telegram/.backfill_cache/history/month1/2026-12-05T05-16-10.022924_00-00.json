@@ -1,0 +1,200 @@
+{
+  "ok": true,
+  "replayMode": "trade_card_pusher",
+  "incrementalMode": false,
+  "forceFetch": true,
+  "forceReplay": true,
+  "incrementalTotals": {
+    "messagesFetchedNew": 0,
+    "messagesSkippedExisting": 7106,
+    "messagesReplayed": 7106,
+    "fetchGaps": 2
+  },
+  "period": "month1",
+  "periodDays": 30,
+  "fromMs": 1793855672817,
+  "toMs": 1796447672817,
+  "generatedAt": "2026-12-05T05:16:10.022924+00:00",
+  "configFile": "/Users/maotouying/frontend/code/1.operations/auto-script/telegram/backfill_groups.json",
+  "selectedChatIds": [
+    "-1004301813730",
+    "-1004387143955"
+  ],
+  "groupCount": 2,
+  "groups": [
+    {
+      "chatId": "-1004301813730",
+      "name": "老恶魔-实盘24小时监控",
+      "avatar": "",
+      "ok": true,
+      "messageCount": 41,
+      "tradeLikeCount": 11,
+      "cardEmitCount": 3,
+      "parsedSignalCount": 3,
+      "symbols": {
+        "JOIN": 1,
+        "SNDK": 1,
+        "ETH": 1
+      },
+      "samples": [
+        {
+          "phase": "full",
+          "symbol": "JOIN",
+          "direction": "空",
+          "at": "2026-11-18T02:32:20+00:00",
+          "preview": "✅欧易okx，永久8折邀请码 UU9876 新号注册链接：https://www.mitxcqvwnhj.com/join/UU9876 🔴欧易查询自己有没有20%返现步骤：app首页左上角进去个人中心，往下拉，找到 我的奖励 - 拉到最下面看 我的权益，没有显示返现比例20%，则是没有返利，可以补绑永久8折 欧易老…"
+        },
+        {
+          "phase": "initial",
+          "symbol": "SNDK",
+          "direction": "多",
+          "at": "2026-11-18T06:41:57+00:00",
+          "preview": "闪迪王当前全部持仓 【持仓数量】 1 SNDKUSDT 永续 · 做多 · 全仓 【持仓量】 183.71 SNDK · 【持仓均价】 816.64 USDT 【标记价格】 821.90 USDT 【浮动收益】 +966.07 USDT（12.88%） 【设置杠杆】 20x · 【强平价格】 暂无数据 【账户保证金】…"
+        },
+        {
+          "phase": "initial",
+          "symbol": "ETH",
+          "direction": "空",
+          "at": "2026-11-29T02:31:26+00:00",
+          "preview": "老恶魔欧易实盘 2026-11-28 22更新 老恶魔当前全部持仓 【持仓数量】：2 1. 币种：ETHUSDT 永续 【方向】：做空 🟥 【持仓量】：10000 ETH 【已平量】：0 ETH 【开仓均价】：1714.50 USDT 【标记价格】：1644.74 USDT 【仓位价值】：1644.74 万 USDT…"
+        }
+      ],
+      "cards": [
+        {
+          "digest": "8c117324f0b3c2957b31",
+          "msgId": 3,
+          "phase": "full",
+          "symbol": "JOIN",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-18T02:32:20+00:00",
+          "at": "2026-11-18T02:32:20+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "s:",
+            "www.mitxcqvwnhj.com",
+            "join",
+            "UU9876"
+          ],
+          "preview": "✅欧易okx，永久8折邀请码 UU9876 新号注册链接：https://www.mitxcqvwnhj.com/join/UU9876 🔴欧易查询自己有没有20%返现步骤：app首页左上角进去个人中心，往下拉，找到 我的奖励 - 拉到最下面看 我的权益，没有显示返现比例20%，则是没有返利，可以补绑永久8折 欧易老…",
+          "cardPayload": {
+            "symbol": "JOIN",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "s:",
+              "www.mitxcqvwnhj.com",
+              "join",
+              "UU9876"
+            ],
+            "signalAt": "2026-11-18T02:32:20Z",
+            "body": "✅欧易okx，永久8折邀请码 UU9876\n新号注册链接：https://www.mitxcqvwnhj.com/join/UU9876\n🔴欧易查询自己有没有20%返现步骤：app首页左上角进去个人中心，往下拉，找到 我的奖励 - 拉到最下面看 我的权益，没有显示返现比例20%，则是没有返利，可以补绑永久8折\n欧易老号换绑补绑永久8折，登陆后填邀请码UU9876 理由社区，链接  https://oyidl.co/ul/J6l2R5\n补绑碰到问题，助力人，量化，大交易量用户可以随时咨询我 @btcbajie\n✅币安，永久8折手续费邀请码 UU9876\n新号注册链接：https://binance.com/zh-CN/join?ref=UU9876\n🔴币安自查有没有8折，打开App首页搜索【邀请奖励】+点击顶部邀请返劵后再选择【超级返佣】+下面选择【用户/我的】+查看「我的返佣」，显示注册味使用邀请码，则支持补绑。未显示返现比例20%，则代表没有返现。\n补绑3种情况根据自己情况3选1:\n补绑1️⃣：30天内新注册没填过邀请码未使用过：https://www.binance.com/zh-\n补绑1️⃣：30天内新注册没填过邀请码未使用过：https://www.binance.com/zh-CN/activity/referral/bind-ref\n补绑2️⃣注册3个月内用下面这个链接 邀请码 UU9876  https://www.bsmkweb.cc/activity/referral/bind-ref\n补绑3️⃣注册超过3个月用下面这个链接补绑 https://www.binance.com/zh-CN/join?ref=UU9876\n🔴无广告打扰，全部订阅🔴\n✅熬鹰 1年赚1亿 点我订阅观战\n✅Peney Nan 币安短线高频年赚1亿 点我订阅观战\n✅鎏渊 近几个月赚1",
+            "channelId": "-1004301813730",
+            "sourceRef": "tg:-1004301813730:3"
+          }
+        },
+        {
+          "digest": "95cd2d4adad33c94e0ac",
+          "msgId": 4,
+          "phase": "initial",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-18T06:41:57+00:00",
+          "at": "2026-11-18T06:41:57+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "闪迪王当前全部持仓 【持仓数量】 1 SNDKUSDT 永续 · 做多 · 全仓 【持仓量】 183.71 SNDK · 【持仓均价】 816.64 USDT 【标记价格】 821.90 USDT 【浮动收益】 +966.07 USDT（12.88%） 【设置杠杆】 20x · 【强平价格】 暂无数据 【账户保证金】…",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-11-18T06:41:57Z",
+            "body": "SNDKUSDT 永续 · 做多 · 全仓",
+            "channelId": "-1004301813730",
+            "sourceRef": "tg:-1004301813730:4"
+          }
+        },
+        {
+          "digest": "79b33d09f747643852cd",
+          "msgId": 16,
+          "phase": "initial",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-29T02:31:26+00:00",
+          "at": "2026-11-29T02:31:26+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "老恶魔欧易实盘 2026-11-28 22更新 老恶魔当前全部持仓 【持仓数量】：2 1. 币种：ETHUSDT 永续 【方向】：做空 🟥 【持仓量】：10000 ETH 【已平量】：0 ETH 【开仓均价】：1714.50 USDT 【标记价格】：1644.74 USDT 【仓位价值】：1644.74 万 USDT…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-11-29T02:31:26Z",
+            "body": "1. 币种：ETHUSDT 永续\n【方向】：做空 🟥\n2. 币种：BTCUSDT 永续",
+            "channelId": "-1004301813730",
+            "sourceRef": "tg:-1004301813730:16"
+          }
+        }
+      ],
+      "incremental": {
+        "fetchGaps": 1,
+        "messagesFetchedNew": 0,
+        "messagesSkippedExisting": 41,
+        "messagesReplayed": 41,
+        "messagesInWindow": 41
+      },
+      "dedupDropped": 0,
+      "error": null
+    },
+    {
+      "chatId": "-1004387143955",
+      "name": "Peney Nan Ventures Ltd",
+      "avatar": "",
+      "ok": true,
+      "messageCount": 7065,
+      "tradeLikeCount": 2042,
+      "cardEmitCount": 0,
+      "parsedSignalCount": 0,
+      "symbols": {},
+      "samples": [],
+      "cards": [],
+      "incremental": {
+        "fetchGaps": 1,
+        "messagesFetchedNew": 0,
+        "messagesSkippedExisting": 7065,
+        "messagesReplayed": 7065,
+        "messagesInWindow": 7065
+      },
+      "dedupDropped": 0,
+      "error": null
+    }
+  ],
+  "ranking": [
+    {
+      "chatId": "-1004301813730",
+      "name": "老恶魔-实盘24小时监控",
+      "cardEmitCount": 3,
+      "parsedSignalCount": 3,
+      "tradeLikeCount": 11,
+      "messageCount": 41
+    },
+    {
+      "chatId": "-1004387143955",
+      "name": "Peney Nan Ventures Ltd",
+      "cardEmitCount": 0,
+      "parsedSignalCount": 0,
+      "tradeLikeCount": 2042,
+      "messageCount": 7065
+    }
+  ]
+}

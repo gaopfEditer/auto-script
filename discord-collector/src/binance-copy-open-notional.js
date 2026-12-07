@@ -1,85 +1,68 @@
 /**
- * 币安带单 / 博主明细：开仓腿名义 USDT（1:1 展示为 U/USDT，不缩放）。
+ * 币安带单「总价值 USDT」→ 面板开仓价值 U（千 USDT，便于读 49,993 → 50 U）。
  */
+import { parseTradeTimeMs } from "./copy-lead-profile.js";
 import { shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
-import { parseKolvipSigTimeMs } from "../collector-ui-vue/src/lib/kolvipSigTimeFmt.js";
+
+const NOTIONAL_USDT_RE =
+  /(?:总价值为|开单价值[：:])\s*([\d.,]+)\s*USDT/i;
 
 /**
- * @param {unknown} usdt
- * @returns {number|null}
+ * @param {unknown} raw
  */
-export function roundOpenNotionalU(usdt) {
+export function parseNotionalUsdtNumber(raw) {
+  if (raw == null || raw === "") return null;
+  const s = String(raw).replace(/,/g, "").trim();
+  const n = Number(s);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
+}
+
+/**
+ * @param {number} usdt
+ */
+export function notionalUsdtToOpenNotionalU(usdt) {
   const n = Number(usdt);
   if (!Number.isFinite(n) || n <= 0) return null;
+  // 币安文案为 USDT 名义价值；面板 U = 千 USDT（49,993→50，750→0.8）
+  if (n >= 100) return Math.round((n / 1000) * 10) / 10;
   return Math.round(n * 10) / 10;
 }
 
 /**
- * @param {unknown} raw
- * @returns {number|null} 原始 USDT，未四舍五入
- */
-function positiveUsdt(raw) {
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-/**
  * @param {unknown} text
- * @returns {number|null}
  */
-export function openNotionalUsdtFromText(text) {
-  const s = String(text ?? "");
-  if (!s.includes("总价值")) return null;
-  const m = s.match(/总价值为\s*([\d,]+(?:\.\d+)?)\s*(?:USDT|U|美元)?/iu);
-  if (!m) return null;
-  const n = Number(String(m[1]).replace(/,/g, ""));
-  return positiveUsdt(n);
-}
-
-/**
- * @param {Record<string, unknown>} sig
- * @param {Record<string, unknown>} legs
- * @param {Record<string, unknown>} st
- * @param {boolean} settlementOpen
- * @returns {number|null}
- */
-function openLegNotionalCandidates(sig, legs, st, settlementOpen) {
-  /** @type {unknown[]} */
-  const out = [
-    legs.open_notional_usdt,
-    legs.notional_usdt,
-    legs.open_notional,
-    legs.open_notional_u,
-    sig.open_notional_usdt,
-    sig.notional_usdt,
-    sig.open_notional_u,
-  ];
-  if (settlementOpen) {
-    out.push(st.open_notional_usdt, st.notional_usdt, st.open_notional_u);
+export function parseOpenNotionalUFromText(text) {
+  const t = String(text || "");
+  const openVal = /开单价值[：:]\s*([\d.,]+)\s*USDT/i.exec(t);
+  if (openVal) {
+    const usdt = parseNotionalUsdtNumber(openVal[1]);
+    return usdt != null ? notionalUsdtToOpenNotionalU(usdt) : null;
   }
-  const fillPx = positiveUsdt(
-    legs.fill_avg_px ??
-      legs.open_fill_avg_px ??
-      sig.fill_avg_px ??
-      legs.open_entry_px ??
-      sig.entry,
-  );
-  const fillQty = positiveUsdt(
-    legs.fill_executed_qty ?? legs.open_fill_qty ?? sig.fill_executed_qty ?? legs.executed_qty,
-  );
-  if (fillPx != null && fillQty != null) out.push(fillPx * fillQty);
-  return out;
+  if (/平多|平空|买入平|卖出平/.test(t)) {
+    return null;
+  }
+  const m = NOTIONAL_USDT_RE.exec(t);
+  if (!m) return null;
+  const usdt = parseNotionalUsdtNumber(m[1]);
+  return usdt != null ? notionalUsdtToOpenNotionalU(usdt) : null;
 }
 
 /**
- * 开仓腿名义 USDT（不用平仓 notional、不用 net_u_5）。
- * @param {unknown} card
- * @returns {number|null}
+ * @param {Record<string, unknown>} card
  */
-export function openNotionalUsdtFromCard(card) {
+function sigBlock(card) {
+  return card?.signal && typeof card.signal === "object"
+    ? /** @type {Record<string, unknown>} */ (card.signal)
+    : {};
+}
+
+/**
+ * @param {Record<string, unknown>} card
+ */
+export function openNotionalUFromCopyCard(card) {
   if (!card || typeof card !== "object") return null;
-  const c = /** @type {Record<string, unknown>} */ (card);
-  const sig = c.signal && typeof c.signal === "object" ? /** @type {Record<string, unknown>} */ (c.signal) : {};
+  const sig = sigBlock(card);
   const st =
     sig.copy_settlement && typeof sig.copy_settlement === "object"
       ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
@@ -88,189 +71,131 @@ export function openNotionalUsdtFromCard(card) {
     sig.copy_round_legs && typeof sig.copy_round_legs === "object"
       ? /** @type {Record<string, unknown>} */ (sig.copy_round_legs)
       : {};
-  const settlementOpen = st.status === "open";
 
-  const candidates = openLegNotionalCandidates(sig, legs, st, settlementOpen);
-  for (const cnd of candidates) {
-    const n = positiveUsdt(cnd);
-    if (n != null) return n;
-  }
-
-  const fromText =
-    openNotionalUsdtFromText(c.text) ??
-    openNotionalUsdtFromText(sig.summary) ??
-    openNotionalUsdtFromText(sig.text);
-  return fromText;
-}
-
-/**
- * @param {Record<string, unknown>|null|undefined} row
- * @returns {number|null} 展示用 USDT（1 位小数）
- */
-export function rowOpenNotionalU(row) {
-  if (!row || typeof row !== "object") return null;
-
-  const fillPx = positiveUsdt(row.fill_avg_px ?? row.entry_px ?? row.entry_price);
-  const fillQty = positiveUsdt(row.fill_executed_qty ?? row.qty ?? row.size ?? row.quantity);
-  const fromFill = fillPx != null && fillQty != null ? fillPx * fillQty : null;
-
-  const candidates = [
-    row.open_notional_u,
-    row.open_notional_usdt,
-    row.notional,
-    row.qty_notional,
-    row.usd_notional,
-    row.notional_u,
-    row.notionalU,
-    fromFill,
-    openNotionalUsdtFromText(row.text),
-  ];
+  const role = String(st.role || "");
+  const isCloseLeg = role === "close" || /平多|平空|买入平|卖出平/.test(String(sig.raw_action || ""));
+  /** @type {unknown[]} */
+  const candidates = isCloseLeg
+    ? [legs.open_notional_usdt, legs.open_notional_u, st.open_notional_usdt]
+    : [
+        legs.open_notional_usdt,
+        legs.open_notional_u,
+        st.open_notional_usdt,
+        sig.notional_usdt,
+        sig.notional_u,
+        st.notional_usdt,
+        st.notional_u,
+        legs.notional_usdt,
+      ];
   for (const c of candidates) {
-    const rounded = roundOpenNotionalU(c);
-    if (rounded != null) return rounded;
+    const usdt = parseNotionalUsdtNumber(c);
+    if (usdt != null) {
+      const ku = notionalUsdtToOpenNotionalU(usdt);
+      if (ku != null) return ku;
+    }
+    const n = Number(c);
+    if (Number.isFinite(n) && n > 0 && n < 500) return Math.round(n * 10) / 10;
   }
-  return null;
+
+  const body = [card.text, sig.summary, sig.raw_action].filter(Boolean).join("\n");
+  const fromText = parseOpenNotionalUFromText(body);
+  if (fromText != null) return fromText;
+
+  const action = String(sig.raw_action || st.raw_action || "");
+  if (!/开多|开空|卖出开空|买入开多/.test(action) && st.status !== "open") {
+    return null;
+  }
+  return parseOpenNotionalUFromText(String(card.text || ""));
 }
 
 /**
+ * @param {Record<string, unknown>} card
+ */
+export function isCopyCardEligibleForOpenNotional(card) {
+  if (!card || typeof card !== "object") return false;
+  const sig = sigBlock(card);
+  const st =
+    sig.copy_settlement && typeof sig.copy_settlement === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
+      : {};
+  const role = String(st.role || "");
+  const status = String(st.status || "");
+  if (status === "open") return true;
+  if (status === "settled" && role === "round") return true;
+  if (status === "settled" && role === "close") {
+    const legs =
+      sig.copy_round_legs && typeof sig.copy_round_legs === "object"
+        ? /** @type {Record<string, unknown>} */ (sig.copy_round_legs)
+        : {};
+    return legs.open_notional_usdt != null && String(legs.open_notional_usdt).trim() !== "";
+  }
+  const action = String(sig.raw_action || "");
+  if (/开多|开空|卖出开空|买入开多/.test(action)) return true;
+  return openNotionalUFromCopyCard(card) != null;
+}
+
+/**
+ * @param {unknown[]} cards
  * @param {number} [nowMs]
  */
-export function priorCalendarMonthBoundsMs(nowMs = Date.now()) {
+export function shanghaiPriorCalendarMonthBoundsMs(nowMs = Date.now()) {
   const ymd = shanghaiYmdFromMs(nowMs);
-  const y = Number(ymd.slice(0, 4));
-  const m = Number(ymd.slice(5, 7));
-  let py = y;
-  let pm = m - 1;
-  if (pm < 1) {
-    pm = 12;
-    py -= 1;
-  }
+  const parts = ymd.split("-").map(Number);
+  const y = parts[0];
+  const m = parts[1];
+  const prevM = m === 1 ? 12 : m - 1;
+  const prevY = m === 1 ? y - 1 : y;
   const pad = (n) => String(n).padStart(2, "0");
-  const startMs = Date.parse(`${py}-${pad(pm)}-01T00:00:00+08:00`);
-  const endMs = Date.parse(`${y}-${pad(m)}-01T00:00:00+08:00`);
-  return { startMs, endMs };
+  const start = Date.parse(`${prevY}-${pad(prevM)}-01T00:00:00+08:00`);
+  const end = Date.parse(`${y}-${pad(m)}-01T00:00:00+08:00`);
+  return { start, end };
 }
 
 /**
- * @param {Array<Record<string, unknown>>} rows
+ * 上月整月（上海时区）内卡片，用于默认开仓价值均值。
+ * @param {unknown[]} cards
+ * @param {(card: Record<string, unknown>) => boolean} [belongs]
  * @param {number} [nowMs]
  */
-export function computePriorCalendarMonthOpenNotionalMean(rows, nowMs = Date.now()) {
-  const { startMs, endMs } = priorCalendarMonthBoundsMs(nowMs);
+export function filterCopyCardsPriorCalendarMonth(cards, belongs, nowMs = Date.now()) {
+  const { start, end } = shanghaiPriorCalendarMonthBoundsMs(nowMs);
+  const out = [];
+  for (const c of cards || []) {
+    if (!c || typeof c !== "object") continue;
+    const card = /** @type {Record<string, unknown>} */ (c);
+    if (typeof belongs === "function" && !belongs(card)) continue;
+    const sig = sigBlock(card);
+    const st =
+      sig.copy_settlement && typeof sig.copy_settlement === "object"
+        ? /** @type {Record<string, unknown>} */ (sig.copy_settlement)
+        : null;
+    const ms = parseTradeTimeMs(
+      card.created_at ?? card.display_time ?? st?.open_time ?? st?.open_time_label,
+      nowMs,
+    );
+    if (!Number.isFinite(ms) || ms < start || ms >= end) continue;
+    out.push(card);
+  }
+  return out;
+}
+
+/**
+ * @param {unknown[]} cards
+ */
+export function meanOpenNotionalUFromCopyCards(cards) {
   /** @type {number[]} */
   const vals = [];
-  for (const r of Array.isArray(rows) ? rows : []) {
-    const openMs = parseKolvipSigTimeMs(r.open_time ?? r.at ?? r.entry_time);
-    if (!Number.isFinite(openMs) || openMs < startMs || openMs >= endMs) continue;
-    const nu = rowOpenNotionalU(r);
+  for (const c of cards || []) {
+    if (!c || typeof c !== "object") continue;
+    if (!isCopyCardEligibleForOpenNotional(/** @type {Record<string, unknown>} */ (c))) continue;
+    const nu = openNotionalUFromCopyCard(/** @type {Record<string, unknown>} */ (c));
     if (nu != null && nu > 0) vals.push(nu);
   }
-  if (!vals.length) return { mean: null, sampleSize: 0 };
-  const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-  return { mean: roundOpenNotionalU(mean), sampleSize: vals.length };
-}
-
-/**
- * @param {Array<Record<string, unknown>>} open
- * @param {Array<Record<string, unknown>>} history
- */
-export function computeWindowOpenNotionalTotalU(open, history) {
-  let sum = 0;
-  let rowCount = 0;
-  for (const r of [...(Array.isArray(open) ? open : []), ...(Array.isArray(history) ? history : [])]) {
-    const nu = rowOpenNotionalU(r);
-    if (nu == null) continue;
-    sum += nu;
-    rowCount += 1;
-  }
+  if (!vals.length) return { mean: null, total: null, sampleSize: 0 };
+  const total = vals.reduce((s, v) => s + v, 0);
   return {
-    total: rowCount ? roundOpenNotionalU(sum) : null,
-    rowCount,
+    mean: Math.round((total / vals.length) * 10) / 10,
+    total: Math.round(total * 10) / 10,
+    sampleSize: vals.length,
   };
-}
-
-/**
- * @param {Array<Record<string, unknown>>} open
- * @param {Array<Record<string, unknown>>} history
- */
-export function computeDefaultOpenNotionalMean(open, history) {
-  return computePriorCalendarMonthOpenNotionalMean(
-    [...(Array.isArray(open) ? open : []), ...(Array.isArray(history) ? history : [])],
-  );
-}
-
-/**
- * @param {{
- *   open?: Array<Record<string, unknown>>,
- *   history?: Array<Record<string, unknown>>,
- *   priorMonthRows?: Array<Record<string, unknown>>,
- *   profile?: Record<string, unknown>|null,
- *   preset?: Record<string, unknown>|null,
- *   nowMs?: number,
- * }} input
- */
-export function buildOpenNotionalMeta(input = {}) {
-  const open = Array.isArray(input.open) ? input.open : [];
-  const history = Array.isArray(input.history) ? input.history : [];
-  const priorPool = Array.isArray(input.priorMonthRows)
-    ? input.priorMonthRows
-    : [...open, ...history];
-  const nowMs = input.nowMs ?? Date.now();
-  const prior = computePriorCalendarMonthOpenNotionalMean(priorPool, nowMs);
-  const windowTotals = computeWindowOpenNotionalTotalU(open, history);
-
-  const profile =
-    input.profile && typeof input.profile === "object"
-      ? /** @type {Record<string, unknown>} */ (input.profile)
-      : null;
-  const style =
-    profile?.style && typeof profile.style === "object"
-      ? /** @type {Record<string, unknown>} */ (profile.style)
-      : null;
-  const profileMean = roundOpenNotionalU(style?.avg_open_notional_u);
-
-  const preset =
-    input.preset && typeof input.preset === "object"
-      ? /** @type {Record<string, unknown>} */ (input.preset)
-      : null;
-
-  let defaultMean = prior.mean;
-  let defaultSample = prior.sampleSize;
-  if (defaultMean == null && preset?.default_open_notional_u != null) {
-    defaultMean = roundOpenNotionalU(preset.default_open_notional_u);
-    const ps = Number(preset.default_open_notional_sample);
-    if (Number.isFinite(ps) && ps > 0) defaultSample = ps;
-  }
-  if (defaultMean == null && profileMean != null) defaultMean = profileMean;
-
-  return {
-    default_open_notional_u: defaultMean,
-    default_open_notional_sample: defaultSample,
-    default_open_notional_basis: "prior_calendar_month",
-    default_open_notional_basis_label: "上月日历月",
-    window_open_notional_total_u: windowTotals.total,
-    window_open_notional_row_count: windowTotals.rowCount,
-    profile_open_notional_u: profileMean,
-  };
-}
-
-/**
- * @param {Record<string, unknown>|null|undefined} row
- * @param {number|null|undefined} meanU
- */
-export function formatOpenNotionalMultiple(row, meanU) {
-  const mean = Number(meanU);
-  if (!Number.isFinite(mean) || mean <= 0) return "–";
-  const nu = rowOpenNotionalU(row);
-  if (nu == null || !Number.isFinite(nu) || nu <= 0) return "–";
-  const mult = Math.round((nu / mean) * 100) / 100;
-  return String(mult);
-}
-
-/**
- * @param {Record<string, unknown>|null|undefined} row
- */
-export function formatOpenNotionalDisplay(row) {
-  const nu = rowOpenNotionalU(row);
-  return nu == null ? "–" : String(nu);
 }

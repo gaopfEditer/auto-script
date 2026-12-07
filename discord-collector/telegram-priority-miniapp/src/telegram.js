@@ -6,15 +6,30 @@ export function getTg() {
   return /** @type {WebApp} */ (w.Telegram.WebApp);
 }
 
+/** TG WebApp 6.x 部分方法会抛 WebAppMethodUnsupported，统一吞掉避免卡死整页 */
+function safeTg(fn) {
+  try {
+    fn();
+  } catch {
+    /* unsupported in this client version */
+  }
+}
+
 export function applyTelegramChrome(onSettings) {
   const tg = getTg();
   if (!tg) {
     document.documentElement.dataset.theme = "browser";
     return { tg: null };
   }
-  tg.ready();
-  tg.expand();
-  tg.enableClosingConfirmation();
+  safeTg(() => tg.ready());
+  safeTg(() => tg.expand());
+  // 关闭确认会弹出 Telegram 确认框；显式关掉，避免旧会话或旧包残留。
+  // 6.0 无该方法，safeTg 吞掉 WebAppMethodUnsupported。
+  safeTg(() => {
+    if (typeof tg.disableClosingConfirmation === "function") {
+      tg.disableClosingConfirmation();
+    }
+  });
   const scheme = tg.colorScheme === "dark" ? "dark" : "light";
   document.documentElement.dataset.theme = scheme;
   document.documentElement.dataset.scheme = tg.colorScheme || "light";
@@ -38,12 +53,16 @@ export function applyTelegramChrome(onSettings) {
   Object.entries(map).forEach(([key, val]) => {
     if (val) root.style.setProperty(key, val);
   });
-  if (p.bg_color) tg.setBackgroundColor(p.bg_color);
-  if (p.header_bg_color) tg.setHeaderColor(p.header_bg_color);
-  if (typeof tg.SettingsButton?.show === "function") {
-    tg.SettingsButton.show();
-    tg.SettingsButton.onClick(() => onSettings?.());
-  }
+  safeTg(() => {
+    if (p.bg_color) tg.setBackgroundColor(p.bg_color);
+    if (p.header_bg_color) tg.setHeaderColor(p.header_bg_color);
+  });
+  safeTg(() => {
+    if (typeof tg.SettingsButton?.show === "function") {
+      tg.SettingsButton.show();
+      tg.SettingsButton.onClick(() => onSettings?.());
+    }
+  });
   tg.onEvent("themeChanged", () => applyTelegramChrome(onSettings));
   return { tg };
 }
@@ -93,20 +112,30 @@ export function bindBackButton(tg, onBack) {
 
 export function showBackButton(tg, visible) {
   if (!tg || !tg.BackButton) return;
-  if (visible) tg.BackButton.show();
-  else tg.BackButton.hide();
+  safeTg(() => {
+    if (visible) tg.BackButton.show();
+    else tg.BackButton.hide();
+  });
+}
+
+function tgVersionAtLeast(tg, version) {
+  return !!(tg && typeof tg.isVersionAtLeast === "function" && tg.isVersionAtLeast(version));
 }
 
 export function inAppNotify(tg, text) {
-  if (tg?.HapticFeedback?.notificationOccurred) {
-    tg.HapticFeedback.notificationOccurred("success");
+  // 不调用 showAlert / showPopup / window.alert，避免 Telegram 弹出消息框。
+  // 仅保留触觉（设置项「新卡片应用内提醒（触觉）」）；文案由调用方走行内状态。
+  if (tgVersionAtLeast(tg, "6.1")) {
+    safeTg(() => {
+      const h = tg?.HapticFeedback;
+      if (h && typeof h.notificationOccurred === "function") {
+        h.notificationOccurred("success");
+      }
+    });
   }
-  if (tg?.showAlert) {
-    tg.showAlert(text);
-    return;
+  if (typeof console !== "undefined" && console.info) {
+    console.info("[priority-miniapp]", text);
   }
-  // eslint-disable-next-line no-alert
-  alert(text);
 }
 
 export function safeInsets() {

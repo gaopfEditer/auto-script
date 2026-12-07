@@ -1,66 +1,67 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  computePriorCalendarMonthOpenNotionalMean,
-  openNotionalUsdtFromCard,
-  openNotionalUsdtFromText,
-  roundOpenNotionalU,
-  rowOpenNotionalU,
+  meanOpenNotionalUFromCopyCards,
+  notionalUsdtToOpenNotionalU,
+  openNotionalUFromCopyCard,
+  parseOpenNotionalUFromText,
 } from "./binance-copy-open-notional.js";
-import { cardToHistoryRow } from "./binance-copy-sig-sync.js";
+import { mergeBloggerRowsBySymbolOpenWindow, rowOpenNotionalU } from "./kolvip-sig-blogger-display.js";
 
-test("roundOpenNotionalU keeps 1:1 USDT display scale", () => {
-  assert.equal(roundOpenNotionalU(2635.57), 2635.6);
-  assert.equal(roundOpenNotionalU(95.79), 95.8);
-  assert.equal(roundOpenNotionalU(99.99), 100);
+const SOXL_OPEN_BODY =
+  "以均价为36.52USDT 卖出开空SOXLUSDT永续合约 ，成交数量为 1,368.92SOXL，总价值为 49,992.96USDT 。";
+
+test("notionalUsdtToOpenNotionalU uses kilo-USDT for panel U", () => {
+  assert.equal(notionalUsdtToOpenNotionalU(49992.96), 50);
+  assert.equal(notionalUsdtToOpenNotionalU(3840.22), 3.8);
+  assert.equal(notionalUsdtToOpenNotionalU(6169.78), 6.2);
 });
 
-test("openNotionalUsdtFromCard prefers open leg notional_usdt", () => {
-  const usdt = openNotionalUsdtFromCard({
-    text: "平仓总价值为 999 USDT",
+test("parseOpenNotionalUFromText reads binance ledger", () => {
+  assert.equal(parseOpenNotionalUFromText(SOXL_OPEN_BODY), 50);
+});
+
+test("openNotionalUFromCopyCard prefers legs.open_notional_usdt", () => {
+  const u = openNotionalUFromCopyCard({
+    text: SOXL_OPEN_BODY,
     signal: {
-      copy_settlement: { status: "settled", net_u_5: 2.6, notional_usdt: 900 },
-      copy_round_legs: { open_notional_usdt: 2635.57, notional_usdt: 900 },
+      notional_usdt: "100",
+      copy_round_legs: { open_notional_usdt: "49992.96" },
+      copy_settlement: { status: "settled", role: "round" },
     },
   });
-  assert.equal(usdt, 2635.57);
+  assert.equal(u, 50);
 });
 
-test("openNotionalUsdtFromText parses 总价值为", () => {
-  assert.equal(openNotionalUsdtFromText("ETH 开仓，总价值为 1200.5 USDT"), 1200.5);
+test("SOXL three opens merge to 60U cluster notional", () => {
+  const legs = [
+    { id: "1", coin: "SOXL", side: "short", status: "open", open_time: "2026-11-27T21:00:26+08:00", open_notional_u: 50 },
+    { id: "2", coin: "SOXL", side: "short", status: "open", open_time: "2026-11-27T21:05:55+08:00", open_notional_u: 3.8 },
+    { id: "3", coin: "SOXL", side: "short", status: "open", open_time: "2026-11-27T21:06:00+08:00", open_notional_u: 6.2 },
+  ];
+  const merged = mergeBloggerRowsBySymbolOpenWindow(legs);
+  assert.equal(merged.length, 1);
+  assert.equal(rowOpenNotionalU(merged[0]), 60);
 });
 
-test("cardToHistoryRow does not map net_u_5 to notional", () => {
-  const row = cardToHistoryRow({
-    tweet_id: "nu1",
-    signal: {
-      copy_settlement: { status: "settled", net_u_5: 125.5 },
-      copy_path: { net_u_5margin: 999 },
-      copy_round_legs: { open_notional_usdt: 2635.57 },
+test("meanOpenNotionalUFromCopyCards skips close-only notionals without open leg", () => {
+  const { mean, sampleSize } = meanOpenNotionalUFromCopyCards([
+    {
+      signal: {
+        notional_usdt: "203151.48",
+        raw_action: "平空",
+        copy_settlement: { status: "settled", role: "close" },
+      },
     },
-  });
-  assert.equal(row.net_u_5, 125.5);
-  assert.equal(row.notional, 2635.6);
-  assert.equal(row.open_notional_u, 2635.6);
-});
-
-test("rowOpenNotionalU ignores net_u_5 fallback", () => {
-  assert.equal(rowOpenNotionalU({ net_u_5: 3.3, r: 1 }), null);
-  assert.equal(rowOpenNotionalU({ open_notional_u: 2635.6 }), 2635.6);
-});
-
-test("computePriorCalendarMonthOpenNotionalMean filters by Shanghai calendar month", () => {
-  const now = Date.parse("2026-12-07T12:00:00+08:00");
-  const nov = "2026-11-15T10:00:00+08:00";
-  const dec = "2026-12-02T10:00:00+08:00";
-  const { mean, sampleSize } = computePriorCalendarMonthOpenNotionalMean(
-    [
-      { open_time: nov, open_notional_u: 100 },
-      { open_time: nov, open_notional_u: 200 },
-      { open_time: dec, open_notional_u: 999 },
-    ],
-    now,
-  );
-  assert.equal(sampleSize, 2);
-  assert.equal(mean, 150);
+    {
+      text: SOXL_OPEN_BODY,
+      signal: {
+        notional_usdt: "49992.96",
+        raw_action: "开空",
+        copy_settlement: { status: "open" },
+      },
+    },
+  ]);
+  assert.equal(sampleSize, 1);
+  assert.equal(mean, 50);
 });

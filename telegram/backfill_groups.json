@@ -60,6 +60,16 @@
       "name": "熬惯合约",
       "avatar": "avatar/1002404948215.png",
       "enabled": true
+    },
+    {
+      "chatId": "-1004301813730",
+      "name": "老恶魔-实盘24小时监控",
+      "enabled": true
+    },
+    {
+      "chatId": "-1004387143955",
+      "name": "Peney Nan Ventures Ltd",
+      "enabled": true
     }
   ]
 }

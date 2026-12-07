@@ -20,7 +20,10 @@ import {
 import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
 import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
 import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
-import { enrichBloggerDetailForDisplay } from "./kolvip-sig-blogger-display.js";
+import {
+  bloggerCumulativeReturnPct,
+  enrichBloggerDetailForDisplay,
+} from "./kolvip-sig-blogger-display.js";
 import { fetchKolvipRealtimePrices } from "./kolvip-sig-realtime-prices.js";
 import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
 import { createLogger } from "./logger.js";
@@ -44,6 +47,41 @@ import {
 } from "./community-content-access.js";
 
 const RANGE_OK = new Set(["7", "30", "180", "all"]);
+
+/**
+ * 旧 rank 镜像无 total_pnl_pct 时，从已存 blogger 明细按展示层重算（与右侧累计收益一致）。
+ * @param {unknown[]} list
+ * @param {string} range
+ */
+async function enrichCopyRankRowsCumulativeYield(list, range) {
+  const rows = Array.isArray(list) ? list : [];
+  /** @type {unknown[]} */
+  const out = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") {
+      out.push(row);
+      continue;
+    }
+    const r = /** @type {Record<string, unknown>} */ (row);
+    if (r.total_pnl_pct != null && Number.isFinite(Number(r.total_pnl_pct))) {
+      out.push(row);
+      continue;
+    }
+    const name = String(r.name ?? "").trim();
+    if (!name) {
+      out.push(row);
+      continue;
+    }
+    const blogger = await loadBinanceCopySigBlogger(name, range);
+    const cum = bloggerCumulativeReturnPct(blogger);
+    if (cum != null) {
+      out.push({ ...r, total_pnl_pct: cum });
+    } else {
+      out.push(row);
+    }
+  }
+  return out;
+}
 
 /**
  * @param {string} range
@@ -82,12 +120,13 @@ async function loadMergedSigRank(range, sources, access = null) {
         if (l?.id) idToName[String(l.id)] = String(l.name || l.id);
       }
       const list = Array.isArray(raw.list) ? raw.list : [];
+      const mergedList = mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName, {
+        sigRange: range,
+        byLead30,
+      });
       raw = {
         ...raw,
-        list: mergeEnabledCopyLeadsIntoRankList(list, leads, byLead, idToName, {
-          sigRange: range,
-          byLead30,
-        }),
+        list: await enrichCopyRankRowsCumulativeYield(mergedList, range),
       };
     }
     let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "binance_copy", "实时带单");

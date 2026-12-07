@@ -250,6 +250,28 @@ test("strategy and telegram feed matchers", () => {
   assert.match(settled.card.text, /回合结算/);
   assert.equal(settled.card.yield_pct, 3.91);
   assert.equal(settled.meta.event, "copy_settled");
+  const closeOnly = mapOperateCopyTradeCard({
+    tweet_id: "674d2851c8d4c21c1792",
+    source_mode: "binance_copy_trading",
+    author: "IMPERIAL TRADE",
+    list_id: "binance:copy:5230099962881911809",
+    created_at: "2026-12-05T06:20:00+08:00",
+    signal: {
+      coins: ["MEMEUSDT"],
+      direction: "short",
+      raw_action: "平空",
+      entry: "0.0003656",
+      copy_settlement: { role: "close" },
+      copy_round_legs: { open_entry_px: 0.0003742, close_exit_px: 0.0003656 },
+    },
+  });
+  assert.ok(closeOnly);
+  assert.equal(closeOnly.meta.event, "copy_close");
+  assert.ok(Number(closeOnly.card.yield_pct) > 0);
+  assert.equal(closeOnly.card.avg_entry_px, 0.0003742);
+  assert.match(closeOnly.card.copy_summary || "", /均价 0\.0003742/);
+  assert.match(closeOnly.card.text, /盈亏 \+2\.30%/);
+  assert.match(closeOnly.card.copy_summary || "", /平仓价 0\.0003656/);
   assert.equal(
     mapOperateCopyTradeCard({
       source_mode: "binance_copy_trading",

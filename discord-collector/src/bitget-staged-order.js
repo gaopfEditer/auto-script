@@ -200,6 +200,35 @@ async function fetchMarkPrice(client, symbol, productType) {
  *   executionJson?: unknown;
  * }} input
  */
+/**
+ * @param {ReturnType<typeof import("./bitget-api.js").createBitgetClient>} client
+ * @param {Parameters<ReturnType<typeof import("./bitget-api.js").createBitgetClient>["ensureLeverage"]>[0]} params
+ * @param {{ info?: (msg: string) => void }} [log]
+ */
+async function ensureLeverageWithFallback(client, params, log) {
+  const want = Number(params.leverage);
+  const steps = [want, 10, 5, 3, 2, 1].filter(
+    (v, i, arr) => Number.isFinite(v) && v > 0 && arr.indexOf(v) === i,
+  );
+  steps.sort((a, b) => b - a);
+  /** @type {Error | undefined} */
+  let lastErr;
+  for (const lev of steps) {
+    try {
+      await client.ensureLeverage({ ...params, leverage: lev });
+      if (lev !== want) {
+        log?.info?.(`Bitget 杠杆 ${params.symbol} 降至 ${lev}x（原 ${want}x 超上限）`);
+      }
+      return lev;
+    } catch (e) {
+      const msg = String(/** @type {Error} */ (e).message ?? e);
+      if (!/maximum|Exceeded|exceed|上限/i.test(msg)) throw e;
+      lastErr = /** @type {Error} */ (e);
+    }
+  }
+  throw lastErr ?? new Error(`设置杠杆 ${want}x 失败`);
+}
+
 export async function executeStagedMarketOpen(client, input) {
   const parsed = input.parsed;
   const channelTrade = input.channelTrade;
@@ -314,15 +343,21 @@ export async function executeStagedMarketOpen(client, input) {
     return { ok: true, record, dryRun: true };
   }
 
+  let effectiveLeverage = leverage;
   try {
-    await client.ensureLeverage({
-      symbol,
-      productType,
-      marginCoin,
-      leverage,
-      holdSide,
-      marginMode: String(channelTrade.marginMode ?? "crossed"),
-    });
+    effectiveLeverage = await ensureLeverageWithFallback(
+      client,
+      {
+        symbol,
+        productType,
+        marginCoin,
+        leverage,
+        holdSide,
+        marginMode: String(channelTrade.marginMode ?? "crossed"),
+      },
+      input.log,
+    );
+    record.leverage = effectiveLeverage;
   } catch (e) {
     return { ok: false, reason: "set_leverage_failed", error: String(/** @type {Error} */ (e).message ?? e) };
   }

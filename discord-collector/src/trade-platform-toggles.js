@@ -19,6 +19,7 @@ import {
   loadKolvipBitgetAutotrade,
 } from "./kolvip-bitget-autotrade.js";
 import { isKolvipHistoricalIngestSource } from "./discord-signal-card-source.js";
+import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 
 /** @typedef {{ bitget: boolean; weex: boolean }} TradePlatformToggles */
 
@@ -103,6 +104,10 @@ function isDiscordAutoTradeChannel(cid, override) {
 export function isAutoTradeChannel(channelId, override) {
   const cid = String(channelId ?? "").trim();
   if (!cid) return false;
+  if (cid.startsWith("copy_lead_")) {
+    const leadId = cid.slice("copy_lead_".length);
+    return isCopyLeadAutotradeEnabled(leadId);
+  }
   if (isTelegramGroupChatId(cid)) {
     if (Array.isArray(override?.placeAnOrderIds)) {
       return telegramChatIdInExactList(cid, override.placeAnOrderIds);

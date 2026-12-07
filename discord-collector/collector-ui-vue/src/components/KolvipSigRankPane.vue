@@ -54,7 +54,7 @@ function onRowLeave() {
         type="button"
         class="kv-sig-seg-btn"
         :class="{ on: sig.range === key }"
-        @click="sig.range = key; sig.loadRank()"
+        @click="sig.setRange(key)"
       >
         {{ label }}
       </button>
@@ -98,7 +98,11 @@ function onRowLeave() {
     <p v-if="sig.error" class="kv-sig-err">{{ sig.error }}</p>
     <p v-else-if="sig.loading && !sig.rank" class="kv-sig-muted">加载中…</p>
 
-    <div v-else class="kv-sig-rank-body">
+    <div v-else class="kv-sig-rank-body" :class="{ 'is-switching': sig.rankSwitching }">
+      <div v-if="sig.rankSwitching" class="kv-sig-rank-loading" aria-live="polite">
+        <span class="kv-sig-spinner" aria-hidden="true" />
+        加载 {{ sig.rangeLabels[sig.range] }}…
+      </div>
       <p class="kv-sig-hint">
         巨鲸口径与 kolvip「博主胜率分析」一致；实时带单来自本地 python-ai-operate（开平回合）；「全部」=
         本地 Operate + cards.db 已同步回合（覆盖见明细/画像）。Telegram 为 channel_profiles /eval 汇总。实时带单行悬停可查看带单员画像。
@@ -194,6 +198,43 @@ function onRowLeave() {
   padding: 0.75rem 1rem 1.25rem;
   color: #dbdee1;
   max-width: 720px;
+}
+.kv-sig-rank-body {
+  position: relative;
+}
+.kv-sig-rank-body.is-switching .card {
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+}
+.kv-sig-rank-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 2.5rem;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #dbdee1;
+  font-weight: 600;
+  pointer-events: none;
+}
+.kv-sig-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid #5865f266;
+  border-top-color: #5865f2;
+  border-radius: 50%;
+  animation: kv-sig-spin 0.65s linear infinite;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+@keyframes kv-sig-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .kv-sig-seg {
   display: flex;

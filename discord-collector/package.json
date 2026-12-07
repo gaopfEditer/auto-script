@@ -12,7 +12,7 @@
     "collect:ui:daemon": "node scripts/collect-ui-daemon.mjs",
     "taskos:live-feed": "node scripts/restart-taskos-live-feed.mjs",
     "taskos:live-feed:fg": "node src/taskos-live-feed-server.js",
-    "build:tg-priority-miniapp": "vite build --config telegram-priority-miniapp/vite.config.js",
+    "build:tg-priority-miniapp": "node scripts/sync-priority-footer-to-miniapp.mjs && vite build --config telegram-priority-miniapp/vite.config.js",
     "dev:tg-priority-miniapp": "vite --config telegram-priority-miniapp/vite.config.js",
     "build:all": "pnpm run oi:ui:build && node scripts/sync-oi-dist-public.mjs && pnpm run build:tg-priority-miniapp && vite build --config collector-ui-vue/vite.config.js && node scripts/print-build-artifacts.mjs",
     "ui:build": "pnpm run build:all",

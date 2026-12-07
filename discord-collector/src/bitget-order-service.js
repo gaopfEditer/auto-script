@@ -1268,6 +1268,75 @@ export function createBitgetOrderService(store, log, deps = {}) {
     return result;
   }
 
+  /**
+   * 币安带单平仓镜像：按方向平掉本所同 symbol 持仓。
+   * @param {{ cardId: number; channelId?: string; channelName?: string; symbol: string; direction?: string; parsed?: Record<string, unknown> }} input
+   */
+  async function closeCopyLeadMirror(input) {
+    reloadConfig();
+    const resolved = resolveChannelBitgetTrade(
+      input.channelId,
+      tradeCfg,
+      undefined,
+      input.channelName,
+    );
+    if (!resolved) return { skipped: "channel_not_configured" };
+    const sym = normalizeSymbol(String(input.symbol ?? ""));
+    if (!sym) return { skipped: "symbol_missing" };
+    const direction = String(input.direction ?? input.parsed?.direction ?? "");
+    const holdSide = isShortDirection(direction) ? "short" : "long";
+    const productType = String(resolved.channel.productType ?? "USDT-FUTURES");
+    const parsed = input.parsed && typeof input.parsed === "object" ? input.parsed : {};
+    if (resolved.dryRun) {
+      await persistOrderResult(
+        input.cardId,
+        parsed,
+        { status: "dry_run_close", symbol: sym, holdSide, at: new Date().toISOString() },
+        { channelId: input.channelId, channelName: input.channelName, event: "copy_close" },
+      );
+      return { closed: true, dryRun: true };
+    }
+    const creds = credentials();
+    if (!creds) return { skipped: "credentials_missing" };
+    const client = createBitgetClient(creds);
+    try {
+      const has = await hasBitgetSymbolExposure(client, {
+        symbol: sym,
+        productType,
+        holdSide,
+        marginCoin: "USDT",
+      });
+      if (!has) {
+        return { skipped: "no_position_to_close", symbol: sym, holdSide };
+      }
+      const closeResp = await client.closePositions({ symbol: sym, productType, holdSide });
+      await persistOrderResult(
+        input.cardId,
+        parsed,
+        {
+          status: "copy_close_placed",
+          phase: "close",
+          symbol: sym,
+          holdSide,
+          closeResponse: closeResp,
+          at: new Date().toISOString(),
+        },
+        { channelId: input.channelId, channelName: input.channelName, event: "copy_close" },
+      );
+      log.info(`Bitget 跟单平仓 ${sym} ${holdSide} card=#${input.cardId}`);
+      return { closed: true, response: closeResp };
+    } catch (e) {
+      const errMsg = String(/** @type {Error} */ (e).message ?? e);
+      await persistOrderResult(
+        input.cardId,
+        parsed,
+        { status: "failed", reason: "close_failed", error: errMsg, at: new Date().toISOString() },
+        { channelId: input.channelId, channelName: input.channelName, event: "copy_close" },
+      );
+      return { failed: true, reason: "close_failed", error: errMsg };
+    }
+  }
+
   async function openPendingRangeEntry(item) {
     return onSignalCardCreated({
       cardId: Number(item.cardId),
@@ -1302,6 +1371,8 @@ export function createBitgetOrderService(store, log, deps = {}) {
   return {
 
     onSignalCardCreated,
+
+    closeCopyLeadMirror,
 
     onTpslUpdate,
 

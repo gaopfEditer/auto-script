@@ -96,6 +96,15 @@ export function copyCardSettlementScore(card) {
       ? /** @type {Record<string, unknown>} */ (sig.copy_round_legs)
       : {};
   if (legs.close_time || legs.pnl_pct != null) score += 4;
+  const path =
+    sig.copy_path && typeof sig.copy_path === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_path)
+      : {};
+  const ex =
+    path.excursion && typeof path.excursion === "object"
+      ? /** @type {Record<string, unknown>} */ (path.excursion)
+      : {};
+  if (ex.ok && ex.mfe_pct != null) score += 16;
   return score;
 }
 
@@ -127,6 +136,55 @@ export function copyCardTradeAnchorMs(card) {
 }
 
 /**
+ * @param {Record<string, unknown>} card
+ */
+export function copyPathExcursionFromCard(card) {
+  if (!card || typeof card !== "object") return null;
+  const sig =
+    card.signal && typeof card.signal === "object"
+      ? /** @type {Record<string, unknown>} */ (card.signal)
+      : {};
+  const path =
+    sig.copy_path && typeof sig.copy_path === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.copy_path)
+      : {};
+  const ex =
+    path.excursion && typeof path.excursion === "object"
+      ? /** @type {Record<string, unknown>} */ (path.excursion)
+      : null;
+  if (ex?.ok && ex.mfe_pct != null) return ex;
+  const alt =
+    sig.path_excursion && typeof sig.path_excursion === "object"
+      ? /** @type {Record<string, unknown>} */ (sig.path_excursion)
+      : null;
+  if (alt?.ok && alt.mfe_pct != null) return alt;
+  return null;
+}
+
+/**
+ * Operate 同步卡常缺 K 线路径；合并时把较完整一侧的 excursion 留在胜出卡上。
+ * @param {Record<string, unknown>} winner
+ * @param {Record<string, unknown>} donor
+ */
+export function mergeCopyPathExcursionIntoCard(winner, donor) {
+  if (copyPathExcursionFromCard(winner)) return winner;
+  const ex = copyPathExcursionFromCard(donor);
+  if (!ex) return winner;
+  const sig =
+    winner.signal && typeof winner.signal === "object"
+      ? { .../** @type {Record<string, unknown>} */ (winner.signal) }
+      : {};
+  const path =
+    sig.copy_path && typeof sig.copy_path === "object"
+      ? { .../** @type {Record<string, unknown>} */ (sig.copy_path) }
+      : {};
+  return {
+    ...winner,
+    signal: { ...sig, copy_path: { ...path, excursion: { ...ex } } },
+  };
+}
+
+/**
  * @param {unknown[]} pools
  */
 export function mergeCopyCardPools(...pools) {
@@ -134,8 +192,17 @@ export function mergeCopyCardPools(...pools) {
   const byId = new Map();
   const put = (card, key) => {
     const prev = byId.get(key);
-    if (!prev || copyCardSettlementScore(card) >= copyCardSettlementScore(prev)) {
-      byId.set(key, /** @type {Record<string, unknown>} */ (card));
+    const next = /** @type {Record<string, unknown>} */ (card);
+    if (!prev) {
+      byId.set(key, next);
+      return;
+    }
+    const scoreNew = copyCardSettlementScore(next);
+    const scorePrev = copyCardSettlementScore(prev);
+    if (scoreNew >= scorePrev) {
+      byId.set(key, mergeCopyPathExcursionIntoCard(next, prev));
+    } else {
+      byId.set(key, mergeCopyPathExcursionIntoCard(prev, next));
     }
   };
   for (const pool of pools) {
@@ -200,8 +267,19 @@ function rowDedupeKey(row) {
   return `fp:${lead}|${sym}|${side}|${t}|${px}`;
 }
 
+function rowPathScore(row) {
+  if (!row || typeof row !== "object") return 0;
+  let s = 0;
+  if (row.mfe_pct != null && Number.isFinite(Number(row.mfe_pct))) s += 16;
+  if (row.mae_pct != null && Number.isFinite(Number(row.mae_pct))) s += 8;
+  if (row.capture_ratio != null && Number.isFinite(Number(row.capture_ratio))) s += 2;
+  if (row.open_notional_u != null || row.notional != null) s += 1;
+  return s;
+}
+
 /**
  * 仅合并完全相同的行（同 id 或同 lead+币+方向+开单时间+入场价）。
+ * 同指纹时保留路径更完整（有 MFE/MAE）的一侧。
  * @param {Array<Record<string, unknown>>} rows
  */
 export function dedupeCopyTradeRows(rows) {
@@ -211,11 +289,15 @@ export function dedupeCopyTradeRows(rows) {
   let removed = 0;
   for (const row of list) {
     const key = rowDedupeKey(row);
-    if (seen.has(key)) {
-      removed += 1;
+    const prev = seen.get(key);
+    if (!prev) {
+      seen.set(key, row);
       continue;
     }
-    seen.set(key, row);
+    removed += 1;
+    if (rowPathScore(row) > rowPathScore(prev)) {
+      seen.set(key, row);
+    }
   }
   return { rows: [...seen.values()], removedDuplicates: removed };
 }

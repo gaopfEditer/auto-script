@@ -122,7 +122,12 @@ def get_profile_meta(chat_id: int, *, fallback_title: str = "") -> dict[str, Any
     base = resolve_channel_profile(chat_id, fallback_title=fallback_title)
     entry = _raw_profile_entry(chat_id)
     only_names = parse_only_names_patterns(entry.get("only_names"))
-    return {**base, "only_names": only_names}
+    extra = {
+        k: v
+        for k, v in entry.items()
+        if k not in _PROFILE_RESERVED_KEYS and k != "only_names"
+    }
+    return {**base, **extra, "only_names": only_names}
 
 
 def load_only_names_chat_ids() -> list[int]:

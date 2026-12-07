@@ -32,12 +32,15 @@ from trade_signal_detect import (
     signal_skip_reason,
     strip_promotional_lines,
 )
+from copy_monitor_pusher import CopyMonitorPusher
 from ui_feed_pusher import (
     get_profile_meta,
     parse_only_names_patterns,
     sender_allowed_for_profile,
     sender_filter_patterns,
 )
+
+_copy_monitor = CopyMonitorPusher()
 
 # #prom 开仓后允许补充止盈/止损/币种的窗口
 _PROM_MERGE_WINDOW = timedelta(minutes=10)
@@ -269,12 +272,22 @@ class TradeCardPusher:
         title: str,
         at,
     ) -> None:
-        if not self.enabled():
-            return
         body = strip_promotional_lines((text or "").strip())
         if not body:
             return
         profile = get_profile_meta(chat_id, fallback_title=title or str(chat_id))
+        if profile.get("copy_monitor"):
+            await asyncio.to_thread(
+                _copy_monitor.on_message,
+                chat_id,
+                msg_id=msg_id,
+                sender=sender,
+                text=text,
+                title=title,
+            )
+            return
+        if not self.enabled():
+            return
         profile_name = str(profile.get("name") or title or chat_id)
         if is_spam_or_recap_message(body):
             log_signal_skip(

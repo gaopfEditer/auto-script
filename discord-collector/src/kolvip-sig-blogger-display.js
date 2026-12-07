@@ -5,11 +5,12 @@ export {
   MERGE_OPEN_WINDOW_MS,
   MERGE_TAG_ADD,
   MERGE_TAG_MIXED,
+  alignPnlSnapshotLatestToOpenRows,
   applySnapshotPnlToOpenRows,
+  bloggerCumulativeReturnPct,
   computeCumulativeReturnPct,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
-  formatBloggerEntryPx,
   formatBloggerYieldPct,
   mergeBloggerRowsBySymbolOpenWindow,
   reconcileBloggerRowYield,
@@ -17,11 +18,7 @@ export {
   sanitizeHistoryRowCloseFields,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
 export {
-  buildOpenNotionalMeta,
   computeDefaultOpenNotionalMean,
-  computeWindowOpenNotionalTotalU,
-  formatOpenNotionalDisplay,
   formatOpenNotionalMultiple,
-  openNotionalUsdtFromCard,
   rowOpenNotionalU,
-} from "./binance-copy-open-notional.js";
+} from "../collector-ui-vue/src/lib/kolvipSigOpenNotional.js";

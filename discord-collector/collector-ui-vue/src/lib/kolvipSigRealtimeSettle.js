@@ -212,7 +212,7 @@ export function computeOpenFloatingSummary(openRows, opts = {}) {
   if (hasAny) total = Math.round(sum * 100) / 100;
 
   const useLocked = rows.some(isRealtimeLockedRow);
-  if (!useLocked) {
+  if (!useLocked && !hasAny) {
     const snap = opts.snapshotTotal;
     if (snap != null && Number.isFinite(Number(snap))) {
       total = Number(snap);

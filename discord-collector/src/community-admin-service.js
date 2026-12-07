@@ -7,6 +7,7 @@ import { hashPassword } from "./community-auth.js";
 import { isMembershipActive } from "./community-membership.js";
 import { newMemberUid } from "./community-member-uid.js";
 import { getCommunityAccessMonitor } from "./community-access-monitor.js";
+import { isLoopbackApiRequest } from "./community-content-access.js";
 
 /** @returns {string} 上海时区当日 00:00:00（与审计 created_at 比较） */
 function shanghaiDayStartForAudit() {
@@ -75,12 +76,30 @@ export function createCommunityAdminService(store, log) {
   }
 
   /**
-   * @param {string | undefined} token
+   * 本机 loopback 且无 token 时，用 COMMUNITY_ADMIN_EMAILS 中已存在的 admin 充当隐式本地管理员。
+   * 生产 Host 非 loopback，不会走此旁路。
+   * @param {import("express").Request | undefined} req
    */
-  async function requireAdmin(token) {
+  async function resolveLoopbackAdmin(req) {
+    if (!req || !isLoopbackApiRequest(req)) return null;
+    const emails = config.communityAdminEmails || [];
+    for (const email of emails) {
+      const row = await store.communityGetMemberByEmail(email);
+      if (row && String(row.role || "user") === "admin") return row;
+    }
+    return null;
+  }
+
+  /**
+   * @param {string | undefined} token
+   * @param {import("express").Request} [req]
+   */
+  async function requireAdmin(token, req) {
     await ensureReady();
     const t = String(token ?? "").trim();
     if (!t) {
+      const local = await resolveLoopbackAdmin(req);
+      if (local) return local;
       const err = new Error("需要管理员登录");
       err.code = "UNAUTHORIZED";
       throw err;
@@ -134,13 +153,13 @@ export function createCommunityAdminService(store, log) {
   }
 
   return {
-    async adminMe(token) {
-      const admin = await requireAdmin(token);
+    async adminMe(token, req) {
+      const admin = await requireAdmin(token, req);
       return { me: adminMemberRow(admin) };
     },
 
-    async searchMembers(token, q, limit = 30) {
-      await requireAdmin(token);
+    async searchMembers(token, q, limit = 30, req) {
+      await requireAdmin(token, req);
       const items = await store.communitySearchMembers(q, limit);
       return { members: items.map(adminMemberRow) };
     },
@@ -152,7 +171,7 @@ export function createCommunityAdminService(store, log) {
      * @param {import("express").Request} [req]
      */
     async grantMembership(token, targetId, body, req) {
-      const admin = await requireAdmin(token);
+      const admin = await requireAdmin(token, req);
       const id = Number(targetId);
       const target = await store.communityGetMemberById(id);
       if (!target) {
@@ -187,7 +206,7 @@ export function createCommunityAdminService(store, log) {
      * @param {import("express").Request} [req]
      */
     async setMemberRole(token, targetId, body, req) {
-      const admin = await requireAdmin(token);
+      const admin = await requireAdmin(token, req);
       const id = Number(targetId);
       const target = await store.communityGetMemberById(id);
       if (!target) {
@@ -218,7 +237,7 @@ export function createCommunityAdminService(store, log) {
      * @param {import("express").Request} [req]
      */
     async ensureMemberUid(token, targetId, req) {
-      const admin = await requireAdmin(token);
+      const admin = await requireAdmin(token, req);
       const id = Number(targetId);
       const target = await store.communityGetMemberById(id);
       if (!target) {
@@ -240,8 +259,8 @@ export function createCommunityAdminService(store, log) {
       return { member: adminMemberRow(updated) };
     },
 
-    async listAudit(token, limit = 50, offset = 0) {
-      await requireAdmin(token);
+    async listAudit(token, limit = 50, offset = 0, req) {
+      await requireAdmin(token, req);
       const rows = await store.communityListAdminAudit(limit, offset);
       return { items: rows };
     },
@@ -251,8 +270,8 @@ export function createCommunityAdminService(store, log) {
      * @param {string} token
      * @param {{ hours?: number }} [opts]
      */
-    async listBehavior(token, opts = {}) {
-      await requireAdmin(token);
+    async listBehavior(token, opts = {}, req) {
+      await requireAdmin(token, req);
       const hours = Math.min(72, Math.max(1, Number(opts.hours) || 24));
       return getCommunityAccessMonitor(log).analyze({ windowMs: hours * 3_600_000 });
     },
@@ -265,7 +284,7 @@ export function createCommunityAdminService(store, log) {
      * @param {import("express").Request} [req]
      */
     async resetMemberPassword(token, targetId, body, req) {
-      const admin = await requireAdmin(token);
+      const admin = await requireAdmin(token, req);
       const id = Number(targetId);
       const target = await store.communityGetMemberById(id);
       if (!target) {

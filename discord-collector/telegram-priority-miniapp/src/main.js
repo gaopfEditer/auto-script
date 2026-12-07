@@ -7,7 +7,13 @@ import {
   setMainButton,
   showBackButton,
 } from "./telegram.js";
-import { loadSettings, saveSettings, loadSeenMap, saveSeenMap } from "./settings-store.js";
+import {
+  beginMiniappSession,
+  loadSettings,
+  saveSettings,
+  loadSeenMap,
+  saveSeenMap,
+} from "./settings-store.js";
 import { createFeedController } from "./feed-controller.js";
 import {
   renderTabs,
@@ -35,6 +41,7 @@ document.documentElement.style.setProperty("--safe-bottom", `${insets.bottom}px`
 document.documentElement.style.setProperty("--safe-left", `${insets.left}px`);
 document.documentElement.style.setProperty("--safe-right", `${insets.right}px`);
 
+beginMiniappSession();
 let settings = loadSettings();
 let seenMap = loadSeenMap();
 /** @type {Screen} */
@@ -46,9 +53,19 @@ let lastNotifyAt = Object.create(null);
 
 const header = document.createElement("header");
 header.className = "app-header";
+const headerMain = document.createElement("div");
+headerMain.className = "app-header-main";
+const headerBackBtn = document.createElement("button");
+headerBackBtn.type = "button";
+headerBackBtn.className = "text-btn header-back";
+headerBackBtn.textContent = "← 返回";
+headerBackBtn.hidden = true;
+headerBackBtn.addEventListener("click", () => goBack());
+headerMain.appendChild(headerBackBtn);
 const titleEl = document.createElement("h1");
 titleEl.className = "app-title";
-header.appendChild(titleEl);
+headerMain.appendChild(titleEl);
+header.appendChild(headerMain);
 const statusEl = document.createElement("p");
 statusEl.className = "status-line";
 header.appendChild(statusEl);
@@ -67,6 +84,72 @@ const bodyHost = document.createElement("main");
 bodyHost.className = "source-list";
 app.appendChild(bodyHost);
 
+const panelLoading = document.createElement("div");
+panelLoading.className = "panel-loading";
+panelLoading.hidden = true;
+panelLoading.setAttribute("role", "status");
+panelLoading.setAttribute("aria-live", "polite");
+panelLoading.textContent = "加载列表…";
+app.appendChild(panelLoading);
+
+/** @type {number} */
+let homeListRenderGen = 0;
+let panelBusy = false;
+/** @type {Record<string, number>} */
+let cachedUnseenByTab = Object.create(null);
+
+function bumpHomeListRender() {
+  homeListRenderGen += 1;
+}
+
+function setPanelLoading(busy, { soft = false, label } = {}) {
+  if (label) panelLoading.textContent = label;
+  else if (!busy) panelLoading.textContent = "加载列表…";
+  panelLoading.classList.toggle("is-soft", !!soft);
+  panelLoading.hidden = !busy;
+  if (soft) return;
+  panelBusy = busy;
+  tabsHost.querySelectorAll("button").forEach((btn) => {
+    btn.disabled = busy;
+  });
+  rangeHost.querySelectorAll("button").forEach((btn) => {
+    btn.disabled = busy;
+  });
+}
+
+/**
+ * @param {object} payload
+ * @param {{ keepList?: boolean, soft?: boolean, label?: string }} [opts]
+ */
+function scheduleHomeSourceList(payload, opts = {}) {
+  const keepList = opts.keepList === true;
+  const gen = ++homeListRenderGen;
+  setPanelLoading(true, {
+    soft: keepList || opts.soft === true,
+    label: opts.label || (keepList ? "更新中…" : "正在整理频道…"),
+  });
+  if (!keepList && bodyHost.childElementCount === 0) {
+    const placeholder = document.createElement("p");
+    placeholder.className = "empty-hint";
+    placeholder.textContent = "正在整理频道…";
+    bodyHost.appendChild(placeholder);
+  }
+  const paint = () => {
+    if (gen !== homeListRenderGen) return;
+    try {
+      cachedUnseenByTab = unseenByTab(payload.items, payload.seenMap, payload.rangeKey);
+      renderSourceList(bodyHost, payload);
+    } finally {
+      if (gen === homeListRenderGen) setPanelLoading(false);
+    }
+  };
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(() => requestAnimationFrame(paint), { timeout: keepList ? 400 : 200 });
+  } else {
+    setTimeout(() => requestAnimationFrame(paint), keepList ? 32 : 16);
+  }
+}
+
 const feed = createFeedController({
   getSettings: () => settings,
   onChange: onFeedUpdate,
@@ -81,6 +164,7 @@ function configured() {
 
 function setScreen(next) {
   screen = next;
+  headerBackBtn.hidden = next === "home";
   if (next === "home") {
     showBackButton(tgBindings.tg, false);
     setMainButton(tgBindings.tg, { visible: false });
@@ -131,6 +215,76 @@ function notifyNew(items) {
   });
 }
 
+let homeRepaintTimer = 0;
+
+function homeListPayloadFrom(st) {
+  return {
+    tabId: settings.footerTab,
+    sources: st.sources,
+    items: st.items,
+    seenMap,
+    rangeKey: settings.range,
+    configured: configured(),
+    onOpenSource: (meta) => {
+      listSource = meta;
+      bumpHomeListRender();
+      setPanelLoading(false);
+      setScreen("list");
+    },
+  };
+}
+
+function updateFeedStatusLine(st) {
+  if (st.error) {
+    statusEl.textContent = st.refreshing ? "刷新中…" : st.error;
+    statusEl.classList.toggle("is-error", !st.refreshing);
+  } else {
+    statusEl.textContent = st.refreshing
+      ? "刷新中（保留当前列表）…"
+      : st.autoscriptOk
+        ? "已连接 auto-script 实时源"
+        : st.relayOk
+          ? "已连接中转"
+          : "未连接";
+    statusEl.classList.remove("is-error");
+  }
+}
+
+function renderHomeChrome(st) {
+  bodyHost.className = "source-list";
+  tabsHost.hidden = false;
+  rangeHost.hidden = false;
+  renderTabs(tabsHost, settings.footerTab, panelBusy ? {} : cachedUnseenByTab, (tabId) => {
+    if (tabId === settings.footerTab || panelBusy) return;
+    bumpHomeListRender();
+    settings = saveSettings({ footerTab: tabId });
+    scheduleHomeSourceList(homeListPayloadFrom(st), {
+      keepList: true,
+      label: "切换分区…",
+    });
+    renderHomeChrome(st);
+  });
+  renderRangeBar(rangeHost, settings.range, (rangeKey) => {
+    if (rangeKey === settings.range || panelBusy) return;
+    bumpHomeListRender();
+    settings = saveSettings({ range: rangeKey });
+    scheduleHomeSourceList(homeListPayloadFrom(st), {
+      keepList: true,
+      label: "切换时段…",
+    });
+    feed.refreshForRangeChange();
+    renderHomeChrome(feed.getState());
+  });
+}
+
+function queueHomeListRepaint(st) {
+  clearTimeout(homeRepaintTimer);
+  homeRepaintTimer = setTimeout(() => {
+    if (screen !== "home" || panelBusy) return;
+    scheduleHomeSourceList(homeListPayloadFrom(st), { keepList: true, soft: true });
+  }, 500);
+}
+
 function onFeedUpdate(st) {
   const ids = Object.create(null);
   (st.items || []).forEach((it) => {
@@ -139,20 +293,21 @@ function onFeedUpdate(st) {
   const fresh = (st.items || []).filter((it) => it?.id && !lastKnownIds[it.id] && shouldNotifyPriorityItem(it));
   if (fresh.length) notifyNew(fresh);
   lastKnownIds = ids;
-  if (st.error) {
-    statusEl.textContent = st.refreshing ? "刷新中…" : st.error;
-    statusEl.classList.toggle("is-error", !st.refreshing);
-  } else {
-    statusEl.textContent = st.refreshing
-      ? "刷新中（保留上次列表）…"
-      : st.autoscriptOk
-        ? "已连接 auto-script 实时源"
-        : st.relayOk
-          ? "已连接中转"
-          : "未连接";
-    statusEl.classList.remove("is-error");
+  updateFeedStatusLine(st);
+  if (screen === "home") {
+    if (st.refreshing && !panelBusy) {
+      setPanelLoading(true, { soft: true, label: "同步中…" });
+    }
+    renderHomeChrome(st);
+    if (!panelBusy) queueHomeListRepaint(st);
+    return;
   }
   render();
+}
+
+function renderHome(st) {
+  renderHomeChrome(st);
+  scheduleHomeSourceList(homeListPayloadFrom(st), { keepList: bodyHost.childElementCount > 0 });
 }
 
 function render() {
@@ -166,29 +321,7 @@ function render() {
           : "连接设置";
   const st = feed.getState();
   if (screen === "home") {
-    bodyHost.className = "source-list";
-    tabsHost.hidden = false;
-    rangeHost.hidden = false;
-    const unseen = unseenByTab(st.items, seenMap);
-    renderTabs(tabsHost, settings.footerTab, unseen, (tabId) => {
-      settings = saveSettings({ footerTab: tabId });
-      render();
-    });
-    renderRangeBar(rangeHost, settings.range, (rangeKey) => {
-      settings = saveSettings({ range: rangeKey });
-      render();
-    });
-    renderSourceList(bodyHost, {
-      tabId: settings.footerTab,
-      sources: st.sources,
-      items: st.items,
-      seenMap,
-      configured: configured(),
-      onOpenSource: (meta) => {
-        listSource = meta;
-        setScreen("list");
-      },
-    });
+    renderHome(st);
     return;
   }
   tabsHost.hidden = true;
@@ -197,7 +330,9 @@ function render() {
     bodyHost.className = "msg-list";
     if (!rangeHost.hidden) {
       renderRangeBar(rangeHost, settings.range, (rangeKey) => {
+        if (rangeKey === settings.range || panelBusy) return;
         settings = saveSettings({ range: rangeKey });
+        feed.refreshForRangeChange();
         render();
       });
     }
@@ -229,6 +364,8 @@ function render() {
     renderSettingsForm(bodyHost, settings, (patch) => {
       settings = saveSettings(patch);
       feed.start();
+      statusEl.textContent = "已保存，正在连接…";
+      statusEl.classList.remove("is-error");
       setScreen("home");
       inAppNotify(tgBindings.tg, "已保存，正在连接…");
     });
@@ -243,6 +380,19 @@ feed.start().catch(() => {
   statusEl.classList.add("is-error");
 });
 
+/** 手机 Telegram WebView 切前后台会连打 visibility；防抖 + 最短间隔，避免刷新风暴卡死 */
+let lastVisibilityRefreshAt = 0;
+let visibilityRefreshTimer = null;
+const VISIBILITY_REFRESH_DEBOUNCE_MS = 1500;
+const VISIBILITY_REFRESH_MIN_GAP_MS = 30000;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") feed.refresh();
+  if (document.visibilityState !== "visible") return;
+  if (visibilityRefreshTimer) clearTimeout(visibilityRefreshTimer);
+  visibilityRefreshTimer = setTimeout(() => {
+    visibilityRefreshTimer = null;
+    const now = Date.now();
+    if (now - lastVisibilityRefreshAt < VISIBILITY_REFRESH_MIN_GAP_MS) return;
+    lastVisibilityRefreshAt = now;
+    feed.refresh();
+  }, VISIBILITY_REFRESH_DEBOUNCE_MS);
 });

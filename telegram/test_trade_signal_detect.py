@@ -57,6 +57,13 @@ KAI_AXS = "#AXS  多"
 ASHLEY_TPSL = "止盈：1.19-1.25-1.35\n止損：1.125"
 ASHLEY_MOVE_COMPACT = "MOVE\n做多上車"
 
+ASHLEY_ALGO_LIMIT = (
+    "#ALGO 方向空\n"
+    "入場價格:0.10685\n"
+    "止盈:0.1029-0.09933\n"
+    "止損:0.1105"
+)
+
 
 class TradeSignalFilterTest(unittest.TestCase):
     def test_pure_signal_structured(self) -> None:
@@ -111,6 +118,15 @@ class TradeSignalFilterTest(unittest.TestCase):
         assert sig is not None
         self.assertEqual(sig.symbol, "AXS")
         self.assertEqual(sig.direction, "多")
+
+    def test_ashley_entry_price_line_kept_in_refine(self) -> None:
+        refined = refine_trade_text(ASHLEY_ALGO_LIMIT)
+        self.assertIn("0.10685", refined)
+        sig = parse_trade_text(ASHLEY_ALGO_LIMIT, sender="Ashley帶你賺U")
+        assert sig is not None
+        self.assertEqual(sig.symbol, "ALGO")
+        self.assertEqual(sig.direction, "空")
+        self.assertEqual(sig.entry, "0.10685")
 
     def test_ashley_tpsl_supplement(self) -> None:
         self.assertTrue(looks_like_trade_message(ASHLEY_TPSL))

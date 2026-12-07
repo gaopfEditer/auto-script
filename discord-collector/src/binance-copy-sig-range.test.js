@@ -226,3 +226,37 @@ test("filterCopyCardsBySigRange keeps label close_time in 30d window", () => {
   assert.equal(r30.length, 1);
   assert.equal(r7.length, 1);
 });
+
+test("mergeCopyCardPools keeps path excursion when higher-score Operate card lacks it", () => {
+  const id = "trip-excursion-merge";
+  const operateRich = {
+    tweet_id: id,
+    list_id: "binance:copy:5221328836951983617",
+    created_at: "2026-11-28T08:00:00+08:00",
+    signal: {
+      copy_settlement: {
+        status: "settled",
+        role: "round",
+        pnl_pct: 1.2,
+        close_time: "2026-11-28T10:00:00+08:00",
+        open_time: "2026-11-28T08:00:00+08:00",
+      },
+    },
+  };
+  const localPath = {
+    tweet_id: id,
+    list_id: "binance:copy:5221328836951983617",
+    created_at: "2026-11-28T08:00:00+08:00",
+    signal: {
+      copy_settlement: { status: "settled", pnl_pct: 1.1 },
+      copy_path: {
+        excursion: { ok: true, mfe_pct: 4.5, mae_pct: -2.1, capture_ratio: 0.62 },
+      },
+    },
+  };
+  assert.ok(copyCardSettlementScore(operateRich) > copyCardSettlementScore(localPath));
+  const [merged] = mergeCopyCardPools([operateRich], [localPath]);
+  const row = cardToHistoryRow(merged);
+  assert.equal(row.mfe_pct, 4.5);
+  assert.equal(row.mae_pct, -2.1);
+});

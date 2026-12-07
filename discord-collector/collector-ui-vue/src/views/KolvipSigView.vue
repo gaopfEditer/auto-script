@@ -23,36 +23,55 @@ const selectedName = ref("");
 
 const rangeLabels = { 7: "近 7 天", 30: "近 30 天", 180: "近半年", all: "全部（本地）" };
 
+let rankFetchGen = 0;
+let bloggerFetchGen = 0;
+const rankLoadedRange = ref(/** @type {string|null} */ (null));
+const rankSwitching = computed(
+  () => loading.value || (rankLoadedRange.value != null && rankLoadedRange.value !== range.value),
+);
+
 async function loadRank() {
+  const gen = ++rankFetchGen;
+  const reqRange = range.value;
   loading.value = true;
   error.value = "";
   try {
-    const j = await fetchKolvipSigRank(range.value);
+    const j = await fetchKolvipSigRank(reqRange);
+    if (gen !== rankFetchGen) return;
     if (!j?.ok) throw new Error(j?.error || "加载失败");
     rank.value = j;
+    rankLoadedRange.value = reqRange;
     const list = Array.isArray(j.list) ? j.list : [];
     const ranked = list.filter((x) => x.ranked);
     if (!selectedName.value || !list.some((x) => x.name === selectedName.value)) {
       selectedName.value = (ranked[0] || list[0] || {}).name || "";
     }
   } catch (e) {
+    if (gen !== rankFetchGen) return;
     error.value = e instanceof Error ? e.message : String(e);
     rank.value = null;
+    rankLoadedRange.value = null;
   } finally {
-    loading.value = false;
+    if (gen === rankFetchGen) loading.value = false;
   }
 }
 
 async function loadBlogger() {
-  if (!selectedName.value) {
-    blogger.value = null;
+  const gen = ++bloggerFetchGen;
+  const reqName = selectedName.value;
+  const reqRange = range.value;
+  if (!reqName) {
+    if (gen === bloggerFetchGen) blogger.value = null;
     return;
   }
   try {
-    const j = await fetchKolvipSigBlogger(selectedName.value, range.value);
+    const j = await fetchKolvipSigBlogger(reqName, reqRange);
+    if (gen !== bloggerFetchGen) return;
+    if (reqName !== selectedName.value || String(reqRange) !== String(range.value)) return;
     if (!j?.ok) throw new Error(j?.error || "加载博主失败");
     blogger.value = j;
-  } catch (e) {
+  } catch {
+    if (gen !== bloggerFetchGen) return;
     blogger.value = null;
   }
 }
@@ -169,7 +188,8 @@ onMounted(() => {
     <p v-if="error" class="kv-sig-err">{{ error }}</p>
     <p v-else-if="loading && !rank" class="kv-sig-muted">加载中…</p>
 
-    <div v-else class="kv-sig-grid">
+    <div v-else class="kv-sig-grid" :class="{ 'is-switching': rankSwitching }">
+      <div v-if="rankSwitching" class="kv-sig-grid-loading" aria-live="polite">加载 {{ rangeLabels[range] }}…</div>
       <section class="kv-sig-list card">
         <h2>榜单 <small>上榜需 ≥ {{ rank?.min_count ?? 5 }} 单有结果</small></h2>
         <ul>
@@ -343,6 +363,21 @@ onMounted(() => {
   grid-template-columns: 1fr 1.1fr;
   gap: 1rem;
   align-items: start;
+  position: relative;
+}
+.kv-sig-grid.is-switching {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.kv-sig-grid-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: #dbdee1;
 }
 @media (max-width: 900px) {
   .kv-sig-grid {

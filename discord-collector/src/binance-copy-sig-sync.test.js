@@ -87,18 +87,19 @@ test("nightly stats include unsettled copy row with snapshot pnl", () => {
   assert.equal(blogger.history.length, 0);
 });
 
-test("cardToHistoryRow maps open notional not net_u_5", () => {
+test("cardToHistoryRow maps notional_usdt to open_notional_u for detail multiple", () => {
   const row = cardToHistoryRow({
     tweet_id: "nu1",
+    text: "以均价为36.52USDT 卖出开空SOXLUSDT永续合约 ，成交数量为 1,368.92SOXL，总价值为 49,992.96USDT 。",
     signal: {
+      notional_usdt: "49992.96",
       copy_settlement: { status: "settled", net_u_5: 125.5 },
       copy_path: { net_u_5margin: 999 },
-      copy_round_legs: { open_notional_usdt: 2400 },
     },
   });
   assert.equal(row.net_u_5, 125.5);
-  assert.equal(row.notional, 2400);
-  assert.equal(row.notional, row.open_notional_u);
+  assert.equal(row.open_notional_u, 50);
+  assert.equal(row.notional, 50);
 });
 
 test("applyCopySnapshotOverlay labels unsettled snapshot", () => {
@@ -399,4 +400,31 @@ test("enrichCopyCardsOpenSnapshots attaches snapshot pnl to open copy card", asy
   assert.equal(o.pnl_kind, "snapshot");
   assert.equal(o.settlement_state, "unsettled");
   assert.equal(o.pnl_pct, 2);
+});
+
+test("enrichCopyBloggerMissingCoins patches mfe from local cards onto stale history", () => {
+  const cards = [
+    {
+      tweet_id: "h1",
+      author: "Eth孙满仓",
+      list_id: "binance:copy:5221328836951983617",
+      signal: {
+        copy_settlement: { status: "settled", pnl_pct: 1 },
+        copy_path: {
+          excursion: { ok: true, mfe_pct: 3.3, mae_pct: -1.1, capture_ratio: 0.5 },
+        },
+      },
+    },
+  ];
+  const out = enrichCopyBloggerMissingCoins(
+    "Eth孙满仓",
+    {
+      profile: { lead_id: "5221328836951983617" },
+      history: [{ id: "h1", coin: "ETH", symbol: "ETHUSDT", open_notional_u: 2.6 }],
+    },
+    cards,
+  );
+  assert.equal(out.history[0].mfe_pct, 3.3);
+  assert.equal(out.history[0].mae_pct, -1.1);
+  assert.equal(out.history[0].capture_ratio, 0.5);
 });

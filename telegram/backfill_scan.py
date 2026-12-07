@@ -26,7 +26,9 @@ from trade_backfill_engine import (
     BackfillReplayPusher,
     replay_chat_messages,
 )
+from trade_card_pusher import _copy_monitor
 from trade_signal_detect import looks_like_trade_message, strip_promotional_lines
+from ui_feed_pusher import get_profile_meta
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_FILE = ROOT / "backfill_groups.json"
@@ -269,6 +271,13 @@ async def _scan_one(
             to_replay = [m for m in all_msgs if m[0] > last_replayed]
 
         pusher = BackfillReplayPusher(prior_digests=prior_digests)
+        cm_profile = get_profile_meta(chat_id, fallback_title=str(name))
+        if cm_profile.get("copy_monitor"):
+            lead_id = str(cm_profile.get("copy_lead_id") or "").strip()
+            if lead_id:
+                _copy_monitor._open_keys = {
+                    k for k in _copy_monitor._open_keys if k[0] != lead_id
+                }
         await replay_chat_messages(pusher, chat_id, str(name), to_replay)
 
         for card in pusher.stats.cards:
