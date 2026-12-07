@@ -1,0 +1,386 @@
+"""第一批策略信号（确定性、因果）。"""
+from __future__ import annotations
+
+from typing import Callable
+
+import numpy as np
+import pandas as pd
+
+from strategy_research_lab.backtest.engine import Signal
+from strategy_research_lab.indicators.library import (
+    detect_bearish_rsi_divergence,
+    detect_bullish_macd_div,
+    detect_bullish_rsi_divergence,
+    enrich_research_df,
+)  # noqa: F401 — enrich used in S11
+
+Handler = Callable[[pd.DataFrame, str], list[Signal]]
+
+WARMUP = 80
+
+
+def _atr(row: pd.Series) -> float:
+    v = row.get("atr14")
+    try:
+        return float(v) if v is not None and np.isfinite(float(v)) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _long_sl_tp(close: float, atr: float, side: str) -> tuple[float, float]:
+    if side == "long":
+        stop = close - 1.5 * atr
+        risk = close - stop
+        tp = close + 2.0 * risk
+    else:
+        stop = close + 1.5 * atr
+        risk = stop - close
+        tp = close - 2.0 * risk
+    return stop, tp
+
+
+def scan_s01(df: pd.DataFrame, strategy_id: str = "S01") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        rsi = float(row.get("rsi14") or 50)
+        pct = row.get("rsi_pctile_180d")
+        pct_f = float(pct) if pct is not None and np.isfinite(float(pct)) else None
+        os_hit = rsi <= 30 or (pct_f is not None and pct_f <= 10)
+        if not os_hit:
+            continue
+        if bool(row.get("regime_trend_down")) and rsi > 20:
+            continue
+        close = float(row["close"])
+        bb_lo = float(row.get("bb_lower") or close)
+        if close > bb_lo * 1.002:
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        stop, tp = _long_sl_tp(close, atr, "long")
+        out.append(Signal(bar_idx=i, side="long", strategy_id=strategy_id,
+                          reason=f"RSI={rsi:.1f} bb_outside", stop_price=stop,
+                          take_profit_price=tp, max_hold_bars=48))
+    return out
+
+
+def scan_s02(df: pd.DataFrame, strategy_id: str = "S02") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        if detect_bullish_rsi_divergence(df, i) and detect_bullish_macd_div(df, i):
+            row = df.iloc[i]
+            close = float(row["close"])
+            atr = _atr(row)
+            if atr <= 0:
+                continue
+            stop, tp = _long_sl_tp(close, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "rsi+macd bull div", stop, tp, 72))
+        if detect_bearish_rsi_divergence(df, i):
+            row = df.iloc[i]
+            close = float(row["close"])
+            atr = _atr(row)
+            if atr <= 0:
+                continue
+            stop, tp = _long_sl_tp(close, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "rsi bear div", stop, tp, 72))
+    return out
+
+
+def scan_s04(df: pd.DataFrame, strategy_id: str = "S04") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        if i < 2:
+            continue
+        rows = [df.iloc[i - 2], df.iloc[i - 1], df.iloc[i]]
+        atr = _atr(df.iloc[i])
+        if atr <= 0:
+            continue
+        bodies = [abs(float(r["close"]) - float(r["open"])) for r in rows[:2]]
+        if bodies[0] < 1.2 * atr or bodies[1] < 1.2 * atr:
+            continue
+        same_bull = float(rows[0]["close"]) > float(rows[0]["open"]) and float(rows[1]["close"]) > float(rows[1]["open"])
+        same_bear = float(rows[0]["close"]) < float(rows[0]["open"]) and float(rows[1]["close"]) < float(rows[1]["open"])
+        vol_ma = float(rows[2].get("vol_sma20") or 0)
+        vol = float(rows[2]["volume"])
+        if vol_ma <= 0 or vol >= 0.7 * vol_ma:
+            continue
+        if same_bull:
+            close = float(rows[2]["close"])
+            stop, tp = _long_sl_tp(close, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "bull exhaustion", stop, tp, 36))
+        if same_bear:
+            close = float(rows[2]["close"])
+            stop, tp = _long_sl_tp(close, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "bear exhaustion", stop, tp, 36))
+    return out
+
+
+def scan_s05(df: pd.DataFrame, strategy_id: str = "S05") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        prev, row = df.iloc[i - 1], df.iloc[i]
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        move = float(prev["close"]) - float(prev["open"])
+        if move < 1.5 * atr:
+            continue
+        if float(row["high"]) > float(prev["high"]):
+            continue
+        if float(row["close"]) >= float(row["open"]):
+            continue
+        close = float(row["close"])
+        stop = float(prev["high"]) + atr
+        tp = float(row.get("ema21") or close)
+        out.append(Signal(i, "short", strategy_id, "failed continuation up", stop, tp, 24))
+    return out
+
+
+def scan_s06(df: pd.DataFrame, strategy_id: str = "S06") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        prev, row = df.iloc[i - 1], df.iloc[i]
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        move = float(prev["open"]) - float(prev["close"])
+        if move < 1.5 * atr:
+            continue
+        if float(row["low"]) < float(prev["low"]):
+            continue
+        if float(row["close"]) <= float(row["open"]):
+            continue
+        close = float(row["close"])
+        stop = float(prev["low"]) - atr
+        tp = float(row.get("ema21") or close)
+        out.append(Signal(i, "long", strategy_id, "failed continuation down", stop, tp, 24))
+    return out
+
+
+def scan_s07(df: pd.DataFrame, strategy_id: str = "S07") -> list[Signal]:
+    lookback = 20 * 24 if "4h" in str(df.attrs.get("research_interval", "1h")) else 20
+    out: list[Signal] = []
+    high = df["high"].astype(float)
+    for i in range(max(WARMUP, lookback + 5), len(df) - 2):
+        level = float(high.iloc[i - lookback : i].max())
+        broke = False
+        break_i = None
+        for j in range(i - 3, i):
+            if j < 1:
+                continue
+            if float(df.iloc[j]["close"]) > level:
+                broke = True
+                break_i = j
+                break
+        if not broke or break_i is None:
+            continue
+        if float(df.iloc[i]["close"]) >= level:
+            continue
+        atr = _atr(df.iloc[i])
+        close = float(df.iloc[i]["close"])
+        stop = level + 1.0 * atr
+        _, tp = _long_sl_tp(close, atr, "short")
+        out.append(Signal(i, "short", strategy_id, "breakout fail", stop, tp, 48))
+    return out
+
+
+def scan_s08(df: pd.DataFrame, strategy_id: str = "S08") -> list[Signal]:
+    lookback = 20
+    out: list[Signal] = []
+    low = df["low"].astype(float)
+    for i in range(WARMUP, len(df) - 2):
+        lvl = float(low.iloc[i - lookback : i].min())
+        prow = df.iloc[i - 1]
+        if float(prow["low"]) >= lvl:
+            continue
+        if float(prow["close"]) < lvl:
+            continue
+        vol_ma = float(prow.get("vol_sma20") or 0)
+        if vol_ma > 0 and float(prow["volume"]) < 1.2 * vol_ma:
+            continue
+        row = df.iloc[i]
+        if float(row["close"]) <= lvl:
+            continue
+        atr = _atr(row)
+        close = float(row["close"])
+        stop = float(prow["low"]) - atr
+        tp = close + 2 * (close - stop)
+        out.append(Signal(i, "long", strategy_id, "false breakdown", stop, tp, 36))
+    return out
+
+
+def scan_s09(df: pd.DataFrame, strategy_id: str = "S09") -> list[Signal]:
+    if "oi" not in df.columns or df["oi"].isna().all():
+        return []
+    return []
+
+
+def scan_s11(
+    df_15m: pd.DataFrame,
+    df_1h: pd.DataFrame | None,
+    df_4h: pd.DataFrame | None,
+    strategy_id: str = "S11",
+) -> list[Signal]:
+    if df_1h is None or df_4h is None or df_15m.empty:
+        return []
+    out: list[Signal] = []
+    h4 = enrich_research_df(df_4h, interval="4h")
+    h1 = enrich_research_df(df_1h, interval="1h")
+    m15 = enrich_research_df(df_15m, interval="15m")
+    if len(h4) < 30 or len(h1) < 30:
+        return []
+    ts_15 = m15["open_time"].astype("int64")
+    if ts_15.iloc[0] < 1_000_000_000_000:
+        ts_15 = ts_15 * 1000
+    ts_1h = h1["open_time"].astype("int64")
+    if ts_1h.iloc[0] < 1_000_000_000_000:
+        ts_1h = ts_1h * 1000
+    ts_4h = h4["open_time"].astype("int64")
+    if ts_4h.iloc[0] < 1_000_000_000_000:
+        ts_4h = ts_4h * 1000
+    ptr_1h = 0
+    ptr_4h = 0
+    for i in range(WARMUP, len(m15) - 2):
+        t = int(ts_15.iloc[i])
+        while ptr_4h + 1 < len(ts_4h) and int(ts_4h.iloc[ptr_4h + 1]) <= t:
+            ptr_4h += 1
+        while ptr_1h + 1 < len(ts_1h) and int(ts_1h.iloc[ptr_1h + 1]) <= t:
+            ptr_1h += 1
+        if not bool(h4.iloc[ptr_4h].get("regime_trend_up")):
+            continue
+        rsi_1h = float(h1.iloc[ptr_1h].get("rsi14") or 50)
+        if not (35 <= rsi_1h <= 45):
+            continue
+        row = m15.iloc[i]
+        if float(row["close"]) <= float(row["open"]):
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long")
+        out.append(Signal(i, "long", strategy_id, "mtf pullback reversal", stop, tp, 32))
+    return out
+
+
+def scan_p0_rsi(df: pd.DataFrame, strategy_id: str = "P0-RSI") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        rsi = float(row.get("rsi14") or 50)
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        if rsi <= 25:
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "rsi os", stop, tp, 36))
+        if rsi >= 75 and bool(row.get("regime_range")):
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "rsi ob range", stop, tp, 36))
+    return out
+
+
+def scan_p0_cci(df: pd.DataFrame, strategy_id: str = "P0-CCI") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        cci = float(row.get("cci20") or 0)
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        if cci <= -200:
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "cci extreme low", stop, tp, 36))
+        if cci >= 200 and bool(row.get("regime_range")):
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "cci extreme high", stop, tp, 36))
+    return out
+
+
+def scan_p0_stoch(df: pd.DataFrame, strategy_id: str = "P0-STOCH") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        k = float(row.get("stoch_k") or 50)
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        if k <= 10:
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "stoch os", stop, tp, 36))
+        if k >= 90 and bool(row.get("regime_range")):
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "stoch ob", stop, tp, 36))
+    return out
+
+
+def scan_p0_macd_hist(df: pd.DataFrame, strategy_id: str = "P0-MACD-HIST") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        if i < 2:
+            continue
+        h0 = float(df.iloc[i].get("macd_hist") or 0)
+        h1 = float(df.iloc[i - 1].get("macd_hist") or 0)
+        h2 = float(df.iloc[i - 2].get("macd_hist") or 0)
+        atr = _atr(df.iloc[i])
+        if atr <= 0:
+            continue
+        if h0 < 0 and h0 > h1 > h2:
+            c = float(df.iloc[i]["close"])
+            stop, tp = _long_sl_tp(c, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "macd hist decay up", stop, tp, 36))
+        if h0 > 0 and h0 < h1 < h2 and bool(df.iloc[i].get("regime_range")):
+            c = float(df.iloc[i]["close"])
+            stop, tp = _long_sl_tp(c, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "macd hist decay down", stop, tp, 36))
+    return out
+
+
+def scan_p0_ema_dev(df: pd.DataFrame, strategy_id: str = "P0-EMA-DEV") -> list[Signal]:
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        dev = float(row.get("ema_dev_pct21") or 0)
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        if dev <= -2.5:
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "long")
+            out.append(Signal(i, "long", strategy_id, "ema stretch down", stop, tp, 36))
+        if dev >= 2.5 and bool(row.get("regime_range")):
+            c = float(row["close"])
+            stop, tp = _long_sl_tp(c, atr, "short")
+            out.append(Signal(i, "short", strategy_id, "ema stretch up", stop, tp, 36))
+    return out
+
+
+SCAN_HANDLERS: dict[str, Handler] = {
+    "S01": scan_s01,
+    "S02": scan_s02,
+    "S04": scan_s04,
+    "S05": scan_s05,
+    "S06": scan_s06,
+    "S07": scan_s07,
+    "S08": scan_s08,
+    "S09": scan_s09,
+    "P0-RSI": scan_p0_rsi,
+    "P0-CCI": scan_p0_cci,
+    "P0-STOCH": scan_p0_stoch,
+    "P0-MACD-HIST": scan_p0_macd_hist,
+    "P0-EMA-DEV": scan_p0_ema_dev,
+}
+
+
+def scan_all_for_strategy(strategy_id: str, df: pd.DataFrame) -> list[Signal]:
+    fn = SCAN_HANDLERS.get(strategy_id)
+    if fn is None:
+        return []
+    return fn(df, strategy_id)

@@ -1,0 +1,84 @@
+# 策略注册表 — 默认 status: 研究假设
+version: "0.1"
+strategies:
+  - strategy_id: S01
+    name: RSI极端 + 布林带外侧
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h, 4h]
+    market_regime: 震荡优先；强趋势超买不作固定做空
+    entry: RSI<=30 或 RSI 分位<=P10，且收盘触及/跌破布林下轨
+    exit: 1.5ATR 止损；2R 止盈；最长持有 48 根
+    failure_conditions: 趋势下行中抄底连续止损；波动骤减导致带宽失效
+    version: "0.1.0"
+  - strategy_id: S02
+    name: RSI背离 + MACD背离
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [1h, 4h]
+    entry: 因果 pivot 背离（价格与 RSI/MACD 柱）
+    exit: 结构低点/高点外 1.5ATR；2R 止盈
+  - strategy_id: S04
+    name: 连续大阳/大阴 + 量能衰竭
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h]
+    entry: 连续两根同向大实体（>1.2ATR）后第三根量能 < 0.7×20均量
+    exit: 反转方向 1.5ATR 止损
+  - strategy_id: S05
+    name: 大涨后第二根无法续涨
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h]
+    entry: 前柱涨幅>1.5ATR，当前柱 high 未创新高且收阴
+    exit: 前高上 1ATR 止损；回落至 EMA21 止盈
+  - strategy_id: S06
+    name: 大跌后第二根失败延续
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h]
+    entry: 前柱跌幅>1.5ATR，当前柱 low 未创新低且收阳
+    exit: 对称 S05
+  - strategy_id: S07
+    name: 突破前高后跌回区间
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [1h, 4h]
+    entry: 收盘突破 20 日高点后 3 根内跌回突破位下方
+    exit: 突破高点上 1ATR 止损
+  - strategy_id: S08
+    name: 假跌破（2B 研究版）
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h]
+    entry: 刺破 20 根低点后收回，量能>=1.2×均量
+    exit: 假突破低点下 1ATR 止损
+  - strategy_id: S09
+    name: OI暴增 + 价格停滞 + CVD背离
+    status: 研究假设
+    data_requirements: [oi_history, cvd]
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h]
+    skip_without_data: true
+    notes: 仓库无统一 CVD 序列；无 OI 列时不跑交易
+  - strategy_id: S11
+    name: 4H趋势 + 1H回调 + 15M反转
+    status: 研究假设
+    assets: [BTCUSDT, ETHUSDT]
+    intervals: [15m, 1h, 4h]
+    entry: 4H EMA21 上行的 1H RSI 回调至 35-45 区，15M 收阳反转
+  - strategy_id: P0-RSI
+    name: 单指标 RSI 极端对照
+    status: 研究假设
+  - strategy_id: P0-CCI
+    name: CCI 极端对照
+    status: 研究假设
+  - strategy_id: P0-STOCH
+    name: Stochastic 极端对照
+    status: 研究假设
+  - strategy_id: P0-MACD-HIST
+    name: MACD 柱体衰减对照
+    status: 研究假设
+  - strategy_id: P0-EMA-DEV
+    name: 均线偏离对照
+    status: 研究假设
