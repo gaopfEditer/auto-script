@@ -19,23 +19,29 @@ import {
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
 
-test("rowOpenNotionalU reads copy net_u_5 and kolvip notional", () => {
-  assert.equal(rowOpenNotionalU({ net_u_5: 120 }), 120);
+test("rowOpenNotionalU uses open notional fields only", () => {
+  assert.equal(rowOpenNotionalU({ open_notional_u: 2635.6 }), 2635.6);
   assert.equal(rowOpenNotionalU({ notional: 80.4 }), 80.4);
+  assert.equal(rowOpenNotionalU({ net_u_5: 120 }), null);
   assert.equal(rowOpenNotionalU({ r: 5, pnl_pct: 3 }), null);
 });
 
 test("formatOpenNotionalMultiple is open value / mean without R or %", () => {
-  assert.equal(formatOpenNotionalMultiple({ net_u_5: 60 }, 100), "0.6");
+  assert.equal(formatOpenNotionalMultiple({ open_notional_u: 2635.6 }, 2860), "0.92");
   assert.equal(formatOpenNotionalMultiple({ notional: 240 }, 200), "1.2");
   assert.equal(formatOpenNotionalMultiple({ notional: 50 }, null), "–");
   assert.equal(formatOpenNotionalMultiple({}, 100), "–");
 });
 
-test("computeDefaultOpenNotionalMean merges open and history samples", () => {
+test("computeDefaultOpenNotionalMean uses prior calendar month rows only", () => {
+  const now = Date.parse("2026-12-07T12:00:00+08:00");
+  void now;
   const { mean, sampleSize } = computeDefaultOpenNotionalMean(
-    [{ net_u_5: 100 }],
-    [{ notional: 200 }, { pnl_pct: 1 }],
+    [{ open_notional_u: 100, open_time: "2026-11-10T08:00:00+08:00" }],
+    [
+      { notional: 200, open_time: "2026-11-20T08:00:00+08:00" },
+      { notional: 999, open_time: "2026-12-01T08:00:00+08:00", pnl_pct: 1 },
+    ],
   );
   assert.equal(sampleSize, 2);
   assert.equal(mean, 150);
@@ -49,7 +55,7 @@ test("merged cluster sums open notional for multiple column", () => {
       side: "long",
       status: "open",
       open_time: "2026-12-01T10:00:00+08:00",
-      net_u_5: 80,
+      open_notional_u: 80,
     },
     {
       id: "b",
@@ -57,7 +63,7 @@ test("merged cluster sums open notional for multiple column", () => {
       side: "long",
       status: "open",
       open_time: "2026-12-01T10:30:00+08:00",
-      net_u_5: 120,
+      open_notional_u: 120,
     },
   ]);
   assert.equal(merged.length, 1);
@@ -65,14 +71,26 @@ test("merged cluster sums open notional for multiple column", () => {
   assert.equal(formatOpenNotionalMultiple(merged[0], 100), "2");
 });
 
-test("enrich attaches open_notional_meta from multi-source rows", () => {
+test("enrich attaches open_notional_meta with window total and prior month basis", () => {
   const detail = enrichBloggerDetailForDisplay({
     profile: { style: { avg_open_notional_u: 90 } },
-    open: [{ coin: "A", net_u_5: 100, status: "open", pnl_pct: 0 }],
-    history: [{ coin: "B", notional: 80, status: "done", pnl_pct: 1 }],
+    open: [
+      {
+        coin: "A",
+        open_notional_u: 100,
+        status: "open",
+        pnl_pct: 0,
+        open_time: "2026-11-12T08:00:00+08:00",
+      },
+    ],
+    history: [
+      { coin: "B", notional: 80, status: "done", pnl_pct: 1, open_time: "2026-11-18T08:00:00+08:00" },
+    ],
   });
   assert.equal(detail.open_notional_meta.default_open_notional_u, 90);
   assert.equal(detail.open_notional_meta.default_open_notional_sample, 2);
+  assert.equal(detail.open_notional_meta.default_open_notional_basis_label, "上月日历月");
+  assert.equal(detail.open_notional_meta.window_open_notional_total_u, 180);
   assert.equal(detail.open_notional_meta.profile_open_notional_u, 90);
 });
 

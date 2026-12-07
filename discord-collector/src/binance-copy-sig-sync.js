@@ -5,6 +5,11 @@ import { createLogger } from "./logger.js";
 import { config } from "./config.js";
 import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
 import {
+  buildOpenNotionalMeta,
+  openNotionalUsdtFromCard,
+  roundOpenNotionalU,
+} from "./binance-copy-open-notional.js";
+import {
   BINANCE_COPY_SIG_RANGES,
   saveBinanceCopySigBlogger,
   saveBinanceCopySigMeta,
@@ -156,14 +161,9 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   const pricing = resolveCopyCardEntryFields(card);
   const entry = pricing.fillEntry;
   const exitPx = exitRaw != null ? Number(exitRaw) : null;
-  const nuRaw =
-    st.net_u_5 ??
-    path.net_u_5margin ??
-    legs.net_u_5 ??
-    st.notional_u ??
-    path.notional_u ??
-    legs.notional_u;
+  const nuRaw = st.net_u_5 ?? path.net_u_5margin ?? legs.net_u_5;
   const netU5 = nuRaw != null ? Number(nuRaw) : null;
+  const openNotionalUsdt = openNotionalUsdtFromCard(card);
   /** @type {Record<string, unknown>} */
   const row = {
     id: rowIdFromCard(card),
@@ -186,7 +186,14 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   };
   if (Number.isFinite(netU5) && netU5 > 0) {
     row.net_u_5 = Math.round(netU5 * 10) / 10;
-    row.notional = row.net_u_5;
+  }
+  if (openNotionalUsdt != null) {
+    const displayU = roundOpenNotionalU(openNotionalUsdt);
+    if (displayU != null) {
+      row.open_notional_u = displayU;
+      row.open_notional_usdt = openNotionalUsdt;
+      row.notional = displayU;
+    }
   }
   if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
   return row;
@@ -311,6 +318,15 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
     ...open.filter((h) => h.pnl_kind === "snapshot" && h.pnl_pct != null),
   ];
 
+  const allRows = rows
+    .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
+    .filter((r) => r.id);
+  const openNotionalMeta = buildOpenNotionalMeta({
+    open,
+    history: settled,
+    priorMonthRows: allRows,
+  });
+
   return {
     stat: {
       name,
@@ -339,6 +355,7 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
           unsettled_count: open.filter((h) => h.settlement_state === "unsettled").length,
         }
       : undefined,
+    open_notional_meta: openNotionalMeta,
   };
 }
 

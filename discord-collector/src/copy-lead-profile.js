@@ -7,6 +7,7 @@ import {
   augmentCopyStatFromLeadRow,
   floorCopyStatWith30dLeadRow,
 } from "./binance-copy-stat-augment.js";
+import { openNotionalUsdtFromCard, roundOpenNotionalU } from "./binance-copy-open-notional.js";
 import { CARD_ARCHIVE_TZ, shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
 
 /** @type {readonly string[]} */
@@ -145,24 +146,8 @@ function isLongSide(side) {
  * @param {Record<string, unknown>} card
  */
 function notionalUFromCard(card) {
-  const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
-  const st =
-    sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
-  const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
-  const legs = sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
-  const candidates = [
-    st.net_u_5,
-    path.net_u_5margin,
-    st.notional_u,
-    path.notional_u,
-    legs.net_u_5,
-    legs.notional_u,
-  ];
-  for (const c of candidates) {
-    const n = Number(c);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  return null;
+  const usdt = openNotionalUsdtFromCard(card);
+  return usdt != null ? roundOpenNotionalU(usdt) : null;
 }
 
 /**
@@ -268,13 +253,13 @@ export function buildCopyLeadPortrait(input) {
   const hasConfigScale =
     scale?.value != null &&
     Number.isFinite(Number(scale.value)) &&
-    scale?.source !== "cards.net_u_5 均值" &&
-    scale?.field !== "net_u_5";
+    scale?.source !== "cards.open_notional_usdt 均值" &&
+    scale?.field !== "open_notional_usdt";
   if (hasConfigScale) {
     const v = Math.round(Number(scale.value) * 10) / 10;
     clauses.push(`资产规模约 ${v >= 10000 ? Math.round(v) : v} U`);
-  } else if (scale?.value != null && scale?.field === "net_u_5") {
-    clauses.push(`开单保证金均值约 ${Math.round(Number(scale.value) * 10) / 10} U（非带单总 AUM）`);
+  } else if (scale?.value != null && scale?.field === "open_notional_usdt") {
+    clauses.push(`开仓名义均值约 ${Math.round(Number(scale.value) * 10) / 10} USDT（非带单总 AUM）`);
   } else {
     let scaleClause = "配置未提供带单资产规模";
     const hint = extractScaleHintFromTip1(input.tip1 ?? "");
@@ -441,9 +426,9 @@ export function buildCopyLeadProfile(input) {
     (avgNotional != null
       ? {
           value: avgNotional,
-          field: "net_u_5",
-          source: "cards.net_u_5 均值",
-          label: "开单价值（5x 保证金 U）",
+          field: "open_notional_usdt",
+          source: "cards.open_notional_usdt 均值",
+          label: "开仓名义（USDT）",
         }
       : null);
 
