@@ -9,10 +9,9 @@ import {
 } from "./binance-copy-stat-augment.js";
 import { CARD_ARCHIVE_TZ, shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
 import {
-  filterCopyCardsPriorCalendarMonth,
-  isCopyCardEligibleForOpenNotional,
-  meanOpenNotionalUFromCopyCards,
-  openNotionalUFromCopyCard,
+  openNotionalUsdtFromCard,
+  priorCalendarMonthBoundsMs,
+  roundOpenNotionalU,
 } from "./binance-copy-open-notional.js";
 import { leadIdFromCard } from "./binance-copy-sig-range.js";
 
@@ -152,10 +151,8 @@ function isLongSide(side) {
  * @param {Record<string, unknown>} card
  */
 function notionalUFromCard(card) {
-  if (!isCopyCardEligibleForOpenNotional(/** @type {Record<string, unknown>} */ (card))) {
-    return null;
-  }
-  return openNotionalUFromCopyCard(/** @type {Record<string, unknown>} */ (card));
+  const usdt = openNotionalUsdtFromCard(card);
+  return usdt != null ? roundOpenNotionalU(usdt) : null;
 }
 
 /**
@@ -261,13 +258,13 @@ export function buildCopyLeadPortrait(input) {
   const hasConfigScale =
     scale?.value != null &&
     Number.isFinite(Number(scale.value)) &&
-    scale?.source !== "cards.net_u_5 均值" &&
-    scale?.field !== "net_u_5";
+    scale?.source !== "cards.open_notional_usdt 均值" &&
+    scale?.field !== "open_notional_usdt";
   if (hasConfigScale) {
     const v = Math.round(Number(scale.value) * 10) / 10;
     clauses.push(`资产规模约 ${v >= 10000 ? Math.round(v) : v} U`);
-  } else if (scale?.value != null && scale?.field === "net_u_5") {
-    clauses.push(`开单保证金均值约 ${Math.round(Number(scale.value) * 10) / 10} U（非带单总 AUM）`);
+  } else if (scale?.value != null && scale?.field === "open_notional_usdt") {
+    clauses.push(`开仓名义均值约 ${Math.round(Number(scale.value) * 10) / 10} USDT（非带单总 AUM）`);
   } else {
     let scaleClause = "配置未提供带单资产规模";
     const hint = extractScaleHintFromTip1(input.tip1 ?? "");
@@ -437,8 +434,32 @@ export function buildCopyLeadProfile(input) {
     if (!leadId) return true;
     return leadIdFromCard(card) === leadId;
   };
-  const priorMonthCards = filterCopyCardsPriorCalendarMonth(pool, belongs);
-  const priorMonth = meanOpenNotionalUFromCopyCards(priorMonthCards);
+  const { startMs, endMs } = priorCalendarMonthBoundsMs();
+  /** @type {number[]} */
+  const priorVals = [];
+  for (const c of pool) {
+    if (!c || typeof c !== "object") continue;
+    if (!belongs(c)) continue;
+    const card = /** @type {Record<string, unknown>} */ (c);
+    const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
+    const st =
+      sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+    const legs =
+      sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+    const ms = parseTradeTimeMs(
+      legs.open_time ?? st.open_time ?? card.created_at ?? card.display_time,
+    );
+    if (!Number.isFinite(ms) || ms < startMs || ms >= endMs) continue;
+    const nu = notionalUFromCard(card);
+    if (nu != null && nu > 0) priorVals.push(nu);
+  }
+  const priorMonth = {
+    mean:
+      priorVals.length > 0
+        ? roundOpenNotionalU(priorVals.reduce((a, b) => a + b, 0) / priorVals.length)
+        : null,
+    sampleSize: priorVals.length,
+  };
   const defaultMeanU =
     priorMonth.mean != null && priorMonth.sampleSize >= 1
       ? priorMonth.mean
@@ -450,9 +471,9 @@ export function buildCopyLeadProfile(input) {
     (avgNotional != null
       ? {
           value: avgNotional,
-          field: "net_u_5",
-          source: "cards.net_u_5 均值",
-          label: "开单价值（5x 保证金 U）",
+          field: "open_notional_usdt",
+          source: "cards.open_notional_usdt 均值",
+          label: "开仓名义（USDT）",
         }
       : null);
 

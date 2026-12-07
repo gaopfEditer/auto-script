@@ -44,7 +44,11 @@ import {
   shortCoinLabel,
 } from "./binance-copy-trade-symbol.js";
 import { bloggerCumulativeReturnPct } from "./kolvip-sig-blogger-display.js";
-import { openNotionalUFromCopyCard } from "./binance-copy-open-notional.js";
+import {
+  buildOpenNotionalMeta,
+  openNotionalUsdtFromCard,
+  roundOpenNotionalU,
+} from "./binance-copy-open-notional.js";
 
 export { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
 
@@ -165,7 +169,7 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     path.net_u_5margin ??
     legs.net_u_5;
   const netU5 = nuRaw != null ? Number(nuRaw) : null;
-  const openNotionalU = openNotionalUFromCopyCard(
+  const openNotionalUsdt = openNotionalUsdtFromCard(
     /** @type {Record<string, unknown>} */ (card),
   );
   /** @type {Record<string, unknown>} */
@@ -196,9 +200,13 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   if (Number.isFinite(netU5) && netU5 > 0) {
     row.net_u_5 = Math.round(netU5 * 10) / 10;
   }
-  if (openNotionalU != null && openNotionalU > 0) {
-    row.open_notional_u = openNotionalU;
-    row.notional = openNotionalU;
+  if (openNotionalUsdt != null) {
+    const displayU = roundOpenNotionalU(openNotionalUsdt);
+    if (displayU != null) {
+      row.open_notional_u = displayU;
+      row.open_notional_usdt = openNotionalUsdt;
+      row.notional = displayU;
+    }
   }
   if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
   return row;
@@ -325,6 +333,15 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
     ...open.filter((h) => h.pnl_kind === "snapshot" && h.pnl_pct != null),
   ];
 
+  const allRows = rows
+    .map((c) => cardToHistoryRow(c, overlays[rowIdFromCard(c)] ?? null))
+    .filter((r) => r.id);
+  const openNotionalMeta = buildOpenNotionalMeta({
+    open,
+    history: settled,
+    priorMonthRows: allRows,
+  });
+
   return {
     stat: {
       name,
@@ -353,6 +370,7 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
           unsettled_count: open.filter((h) => h.settlement_state === "unsettled").length,
         }
       : undefined,
+    open_notional_meta: openNotionalMeta,
   };
 }
 

@@ -18,7 +18,10 @@ import {
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
-import { formatOpenNotionalMultiple } from "../lib/kolvipSigOpenNotional.js";
+import {
+  formatOpenNotionalDisplay,
+  formatOpenNotionalMultiple,
+} from "../lib/kolvipSigOpenNotional.js";
 import {
   applyRealtimeSettlementToOpenRows,
   bloggerRealtimeSettleStorageKey,
@@ -189,24 +192,26 @@ export function useKolvipSig() {
   );
   const defaultOpenNotionalMean = computed(() => {
     const meta = openNotionalMeta.value;
+    const fromRows = Number(meta?.default_open_notional_u);
+    if (Number.isFinite(fromRows) && fromRows > 0) return fromRows;
     const fromProfile = Number(meta?.profile_open_notional_u);
-    const merged = Number(meta?.default_open_notional_u);
-    if (Number.isFinite(merged) && merged > 0) return merged;
     if (Number.isFinite(fromProfile) && fromProfile > 0) return fromProfile;
-    const fromWindow = Number(meta?.window_open_notional_u);
-    if (Number.isFinite(fromWindow) && fromWindow > 0) return fromWindow;
     return null;
   });
   const openNotionalMeanSample = computed(
     () => Number(openNotionalMeta.value?.default_open_notional_sample) || 0,
   );
-  const openNotionalWindowSample = computed(
-    () => Number(openNotionalMeta.value?.window_open_notional_sample) || 0,
+  const openNotionalMeanBasisLabel = computed(() =>
+    String(openNotionalMeta.value?.default_open_notional_basis_label || "上月日历月").trim(),
   );
-  const openNotionalTotalU = computed(() => {
-    const n = Number(openNotionalMeta.value?.total_open_notional_u);
+  const windowOpenNotionalTotalU = computed(() => {
+    const n = Number(openNotionalMeta.value?.window_open_notional_total_u);
     return Number.isFinite(n) && n > 0 ? n : null;
   });
+  const openNotionalWindowSample = computed(
+    () => Number(openNotionalMeta.value?.window_open_notional_row_count) || 0,
+  );
+  const openNotionalTotalU = computed(() => windowOpenNotionalTotalU.value);
   const openNotionalAvgU = computed(() => defaultOpenNotionalMean.value);
   const openNotionalMeanKey = computed(() =>
     bloggerOpenNotionalKey(selectedName.value, selectedSigSource.value),
@@ -493,12 +498,17 @@ export function useKolvipSig() {
     await loadRankAndDetail();
   }
 
-  function fmtOpenNotionalU(n) {
+  function fmtOpenNotionalAmount(n) {
     const v = Number(n);
     if (!Number.isFinite(v) || v <= 0) return "–";
     if (v >= 1_000_000) return `${(Math.round((v / 1_000_000) * 100) / 100).toLocaleString("en-US")}M`;
-    if (v >= 10_000) return `${Math.round(v).toLocaleString("en-US")} U`;
-    return `${Math.round(v * 10) / 10} U`;
+    if (v >= 10_000) return `${Math.round(v).toLocaleString("en-US")} USDT`;
+    return `${Math.round(v * 10) / 10} USDT`;
+  }
+
+  /** @param {Record<string, unknown>} row */
+  function fmtOpenNotionalU(row) {
+    return formatOpenNotionalDisplay(row);
   }
 
   async function loadMeta() {
@@ -737,11 +747,14 @@ export function useKolvipSig() {
     openNotionalMeta,
     defaultOpenNotionalMean,
     openNotionalMeanSample,
+    openNotionalMeanBasisLabel,
+    windowOpenNotionalTotalU,
     openNotionalWindowSample,
     openNotionalTotalU,
     openNotionalAvgU,
     effectiveOpenNotionalMean,
     openNotionalMeanIsOverride,
+    fmtOpenNotionalAmount,
     fmtOpenNotionalU,
     setOpenNotionalMean,
     resetOpenNotionalMean,
