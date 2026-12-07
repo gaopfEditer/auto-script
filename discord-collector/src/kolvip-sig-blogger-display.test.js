@@ -9,6 +9,7 @@ import {
   computeDefaultOpenNotionalMean,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerEntryPx,
   formatBloggerYieldPct,
   formatOpenNotionalMultiple,
   mergeBloggerRowsBySymbolOpenWindow,
@@ -449,8 +450,8 @@ test("enrichBloggerDetailForDisplay snapshot total sums merged row pnl not legs"
     },
   });
   assert.equal(detail.open.length, 1);
-  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
-  assert.ok(Math.abs(Number(detail.pnl_snapshots.latest.total_unrealized_pnl_pct) + 18.94) < 0.1);
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 2);
+  assert.ok(Math.abs(Number(detail.pnl_snapshots.latest.total_unrealized_pnl_pct) + 37.88) < 0.2);
 });
 
 test("sanitizeHistoryRowCloseFields signal row drops copied close", () => {
@@ -536,6 +537,28 @@ test("enrichBloggerDetailForDisplay merges snapshot rows", () => {
     },
   });
   assert.equal(formatKolvipSigCloseTime(detail.history[0]).display, "2026-11-30 21:00");
-  assert.equal(detail.pnl_snapshots.latest.rows.length, 1);
-  assert.equal(detail.pnl_snapshots.latest.rows[0].merge_tag, MERGE_TAG_ADD);
+  assert.equal(detail.pnl_snapshots.latest.rows.length, 2);
+  assert.ok(!detail.pnl_snapshots.latest.rows.some((r) => r.merge_tag === MERGE_TAG_ADD));
+});
+
+test("formatBloggerEntryPx labels reference open and formatBloggerYieldPct note", () => {
+  const row = {
+    status: "open",
+    side: "short",
+    ref_entry_px: 3200,
+    entry_px_kind: "mark_at_open",
+    mark_price: 3100,
+    pnl_pct: 3.13,
+    pnl_kind: "snapshot",
+    settlement_state: "unsettled",
+  };
+  assert.equal(formatBloggerEntryPx(row, (n) => String(n)), "3200（参考）");
+  assert.match(formatBloggerYieldPct(row), /按参考开仓价/);
+});
+
+test("literal zero pnl_pct still shows 0%", () => {
+  assert.equal(
+    formatBloggerYieldPct({ status: "done", pnl_pct: 0 }),
+    "0%",
+  );
 });

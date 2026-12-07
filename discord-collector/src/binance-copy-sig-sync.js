@@ -3,6 +3,7 @@
  */
 import { createLogger } from "./logger.js";
 import { config } from "./config.js";
+import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
 import {
   BINANCE_COPY_SIG_RANGES,
   saveBinanceCopySigBlogger,
@@ -151,9 +152,9 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     card.created_at ??
     "";
   const closeTime = st.close_time ?? rt.close_time ?? legs.close_time ?? st.settled_at ?? "";
-  const entryRaw = legs.open_entry_px ?? legs.entry_px ?? st.entry_px ?? sig.entry ?? path.entry;
   const exitRaw = legs.close_exit_px ?? st.exit_px ?? rt.exit_px ?? legs.exit_px ?? path.exit;
-  const entry = entryRaw != null ? Number(entryRaw) : null;
+  const pricing = resolveCopyCardEntryFields(card);
+  const entry = pricing.fillEntry;
   const exitPx = exitRaw != null ? Number(exitRaw) : null;
   const nuRaw =
     st.net_u_5 ??
@@ -172,7 +173,9 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     status: st.status === "settled" ? "done" : st.status === "open" ? "open" : "signal",
     r: Number.isFinite(r) ? r : null,
     pnl_pct: Number.isFinite(pnl) ? pnl : null,
-    entry_px: Number.isFinite(entry) && entry > 0 ? entry : null,
+    entry_px: entry,
+    ref_entry_px: pricing.refEntry,
+    entry_px_kind: pricing.entry_px_kind,
     exit_px: Number.isFinite(exitPx) && exitPx > 0 ? exitPx : null,
     open_time: String(openTime || ""),
     close_time: String(closeTime || ""),

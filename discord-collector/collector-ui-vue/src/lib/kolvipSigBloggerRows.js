@@ -123,8 +123,19 @@ export function rowOpenTimeMs(row, refMs = NaN) {
 /**
  * @param {Record<string, unknown>} row
  */
+/** @param {Record<string, unknown>} row */
+function rowEntryPxForYield(row) {
+  const fill = Number(row.entry_px ?? row.entry_price);
+  if (Number.isFinite(fill) && fill > 0) return fill;
+  const ref = Number(row.ref_entry_px);
+  if (Number.isFinite(ref) && ref > 0 && String(row.entry_px_kind ?? "") === "mark_at_open") {
+    return ref;
+  }
+  return NaN;
+}
+
 export function priceMovePnlPct(row) {
-  const entry = Number(row.entry_px ?? row.entry_price);
+  const entry = rowEntryPxForYield(row);
   const exit = Number(row.exit_px ?? row.mark_price ?? row.exit_price);
   if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) return null;
   const kind = rowSideKind(row.side);
@@ -494,15 +505,46 @@ export function formatBloggerYieldPct(row, opts = {}) {
   if (p == null || !Number.isFinite(p)) return "–";
   const base = `${p > 0 ? "+" : ""}${Math.round(p * 100) / 100}%`;
   const showSnapshotNote = opts.snapshotNote !== false;
-  if (!showSnapshotNote) return base;
+  const refNote =
+    String(row?.entry_px_kind ?? "") === "mark_at_open" &&
+    (row?.ref_entry_px != null || row?.entry_px == null)
+      ? "（按参考开仓价）"
+      : "";
+  if (!showSnapshotNote) return `${base}${refNote}`;
   const openLike =
     String(row?.status ?? "") === "open" ||
     row?.pnl_kind === "snapshot" ||
     row?.settlement_state === "unsettled";
   if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
-    return `${base}（当时结算盈亏·未平）`;
+    return `${base}（当时结算盈亏·未平）${refNote}`;
   }
-  return base;
+  return `${base}${refNote}`;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @param {(n: number|null|undefined) => string} [fmtPrice]
+ */
+export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) {
+  if (!row || typeof row !== "object") return "–";
+  const fill = row.entry_px ?? row.entry_price;
+  if (fill != null && fill !== "" && Number.isFinite(Number(fill)) && Number(fill) > 0) {
+    return fmtPrice(Number(fill));
+  }
+  const ref = row.ref_entry_px;
+  if (
+    String(row.entry_px_kind ?? "") === "mark_at_open" &&
+    ref != null &&
+    Number.isFinite(Number(ref)) &&
+    Number(ref) > 0
+  ) {
+    return `${fmtPrice(Number(ref))}（参考）`;
+  }
+  const mark = row.mark_price;
+  if (mark != null && Number.isFinite(Number(mark)) && Number(mark) > 0) {
+    return fmtPrice(Number(mark));
+  }
+  return "–";
 }
 
 /**
@@ -595,17 +637,19 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (snaps?.latest && typeof snaps.latest === "object") {
     const latest = { ...snaps.latest };
-    const mergedSnap = mergeBloggerRowsBySymbolOpenWindow(
-      Array.isArray(latest.rows) ? latest.rows.map((r) => reconcileBloggerRowYield({ ...r })) : [],
+    const snapRowsOut = (
+      Array.isArray(latest.rows) ? latest.rows : []
+    ).map((r) =>
+      sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
     );
     let total = 0;
-    for (const r of mergedSnap) {
+    for (const r of snapRowsOut) {
       const p = finiteStoredPct(r.pnl_pct);
       if (p != null) total += p;
     }
-    latest.rows = mergedSnap;
+    latest.rows = snapRowsOut;
     latest.total_unrealized_pnl_pct = Math.round(total * 100) / 100;
-    latest.open_count = mergedSnap.length;
+    latest.open_count = snapRowsOut.length;
     out.pnl_snapshots = { ...snaps, latest };
   }
 

@@ -13,6 +13,7 @@ import {
 } from "../lib/kolvipSigTimeFmt.js";
 import {
   enrichBloggerDetailForDisplay,
+  formatBloggerEntryPx,
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
@@ -458,6 +459,10 @@ export function useKolvipSig() {
     return formatBloggerYieldPct(row);
   }
 
+  function fmtOpenEntryPx(row) {
+    return formatBloggerEntryPx(row, fmtPrice);
+  }
+
   function rowYieldUp(row) {
     const y = rowDisplayYieldPct(row);
     return y != null && Number.isFinite(y) && y > 0.01;
@@ -609,6 +614,7 @@ export function useKolvipSig() {
     fmtR,
     fmtPct,
     fmtRowYield,
+    fmtOpenEntryPx,
     rowYieldUp,
     rowYieldDn,
     sideLabel,

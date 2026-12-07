@@ -11,7 +11,6 @@ import { createLogger } from "./logger.js";
 import {
   enrichCopyCardsOpenSnapshots,
   isCopySettlementOpen,
-  resolveCopyOpenMarkInputs,
 } from "./binance-copy-open-snapshot.js";
 import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
 import { BINANCE_COPY_SIG_DATA_DIR } from "./binance-copy-sig-store.js";
@@ -39,18 +38,21 @@ export function buildCopyPnlSnapshotPayload(openCards, overlays, snapshotAtMs = 
   for (const card of openCards || []) {
     if (!isCopySettlementOpen(card)) continue;
     const name = String(card?.author || "").trim() || "–";
-    const row = cardToHistoryRow(card, overlays[copyCardRowId(card)] ?? null);
-    const inputs = resolveCopyOpenMarkInputs(card);
+    const overlay = overlays[copyCardRowId(card)] ?? null;
+    const row = cardToHistoryRow(card, overlay);
     /** @type {Record<string, unknown>} */
     const snapRow = {
       id: row.id,
       coin: row.coin,
       symbol: row.symbol,
       side: row.side,
-      entry_px: row.entry_px ?? inputs?.entry ?? null,
-      mark_price: overlays[row.id]?.mark_price ?? row.mark_price ?? null,
-      pnl_pct: row.pnl_pct ?? overlays[row.id]?.pnl_pct ?? null,
+      entry_px: row.entry_px ?? null,
+      ref_entry_px: row.ref_entry_px ?? null,
+      entry_px_kind: row.entry_px_kind ?? null,
+      mark_price: overlay?.mark_price ?? row.mark_price ?? null,
+      pnl_pct: row.pnl_pct ?? overlay?.pnl_pct ?? null,
       open_time: row.open_time,
+      snapshot_error: overlay?.snapshot_error ?? null,
     };
     let bucket = byLead.get(name);
     if (!bucket) {
