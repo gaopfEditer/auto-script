@@ -211,6 +211,108 @@ def scan_c22(
     return out
 
 
+def scan_c23(df: pd.DataFrame, strategy_id: str = "C23", *, symbol: str = "BTCUSDT") -> list[Signal]:
+    """pullback_engine 简化：上升趋势 + RSI 回调贴近 EMA21。"""
+    from strategy_research_lab.registry.asset_class import get_asset_profile, rsi_oversold_hit
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        if not bool(row.get("regime_trend_up")):
+            continue
+        rsi = float(row.get("rsi14") or 50)
+        pct = row.get("rsi_pctile_180d")
+        pct_f = float(pct) if pct is not None else None
+        if not rsi_oversold_hit(rsi, pct_f, profile):
+            continue
+        ema = float(row.get("ema21") or row["close"])
+        close = float(row["close"])
+        if ema <= 0 or close < ema * 0.992:
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "pullback ema21", stop, tp, 48))
+    return out
+
+
+def scan_c24(df: pd.DataFrame, strategy_id: str = "C24", *, symbol: str = "SOLUSDT") -> list[Signal]:
+    from strategy_research_lab.strategies.blocks import s08_false_break_long_setup, sweep_pinbar_at
+
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        ok, _ = s08_false_break_long_setup(df, i, lookback=18)
+        if not ok or not sweep_pinbar_at(df, i, "long"):
+            continue
+        row = df.iloc[i]
+        atr = _atr(row)
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long")
+        out.append(Signal(i, "long", strategy_id, "s08+sweep", stop, tp, 32))
+    return out
+
+
+def scan_c25(df: pd.DataFrame, strategy_id: str = "C25", *, symbol: str = "QQQUSDT") -> list[Signal]:
+    """us_equity_perps：更紧 VWAP 拉伸 + reclaim。"""
+    from strategy_research_lab.registry.asset_class import get_asset_profile, scaled_max_hold
+    from strategy_research_lab.strategies.blocks import vwap_reclaim_bull_at, vwap_stretch_below_at
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        if not vwap_stretch_below_at(row, df, i, pct=0.65):
+            continue
+        if not vwap_reclaim_bull_at(df, i):
+            continue
+        if not bool(row.get("regime_range")) and not bool(row.get("regime_trend_up")):
+            continue
+        atr = _atr(row)
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "us vwap tight reclaim", stop, tp, scaled_max_hold(28, profile)))
+    return out
+
+
+def scan_c26(df: pd.DataFrame, strategy_id: str = "C26", *, symbol: str = "NVDAUSDT") -> list[Signal]:
+    from strategy_research_lab.registry.asset_class import get_asset_profile, scaled_max_hold
+    from strategy_research_lab.strategies.blocks import ma_volume_cross_at
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        if not bool(row.get("regime_trend_up")):
+            continue
+        if not ma_volume_cross_at(df, i):
+            continue
+        atr = _atr(row)
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "us sequoia ma_vol", stop, tp, scaled_max_hold(36, profile)))
+    return out
+
+
+def scan_c27(df: pd.DataFrame, strategy_id: str = "C27") -> list[Signal]:
+    from strategy_research_lab.strategies.blocks import s07_fail_short_setup
+
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        ok, level = s07_fail_short_setup(df, i)
+        if not ok:
+            continue
+        row = df.iloc[i]
+        if not bool(row.get("regime_range")):
+            continue
+        atr = _atr(row)
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "short")
+        out.append(Signal(i, "short", strategy_id, f"s07 fail lvl={level:.2f}", stop, tp, 40))
+    return out
+
+
 COMBO_HANDLERS: dict[str, callable] = {
     "C13": scan_c13,
     "C14": scan_c14,
@@ -221,4 +323,9 @@ COMBO_HANDLERS: dict[str, callable] = {
     "C19": scan_c19,
     "C20": scan_c20,
     "C21": scan_c21,
+    "C23": scan_c23,
+    "C24": scan_c24,
+    "C25": scan_c25,
+    "C26": scan_c26,
+    "C27": scan_c27,
 }

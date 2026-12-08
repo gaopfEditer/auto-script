@@ -12,7 +12,9 @@ from strategy_research_lab.backtest.audit import append_experiment_log, trial_co
 from strategy_research_lab.backtest.convergence import (
     asset_focus_matches,
     build_convergence_shortlist,
+    build_universe_oos_leaderboard,
 )
+from strategy_research_lab.registry.universes import classify_universe, universe_label
 from strategy_research_lab.backtest.engine import ResearchBacktestEngine
 from strategy_research_lab.backtest.splits import chronological_splits
 from strategy_research_lab.backtest.stats import summarize_trades
@@ -61,15 +63,26 @@ def _write_report(
         by_symbol.setdefault(sym, []).append(r)
 
     by_symbol_ranked = {sym: _rank_rows(sub) for sym, sub in by_symbol.items() if sym != "_meta"}
+    by_universe: dict[str, dict[str, list[dict]]] = {}
+    for sym, sub in by_symbol_ranked.items():
+        uni = classify_universe(sym)
+        by_universe.setdefault(uni, {})[sym] = sub
     convergence = build_convergence_shortlist(rows, registry)
+    universe_leaderboard = build_universe_oos_leaderboard(rows)
     payload = {
         "disclaimer": RESEARCH_DISCLAIMER,
         "status_default": RESEARCH_STATUS_DEFAULT,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "workflow": "wide_search_then_converge",
         "total_experiment_trials": total_trials,
-        "reporting_policy": "按标的分开统计；禁止跨 BTC/ETH/山寨/美股混表作为结论",
+        "reporting_policy": "按 universe（crypto_majors/crypto_alts/us_equity_perps）与标的分表；永久禁止混排",
+        "universes": {
+            uid: {"label": universe_label(uid), "symbols_in_run": list(by_universe.get(uid, {}).keys())}
+            for uid in ("crypto_majors", "crypto_alts", "us_equity_perps")
+        },
+        "by_universe": by_universe,
         "by_symbol": by_symbol_ranked,
+        "universe_oos_leaderboard": universe_leaderboard,
         "convergence_candidates_by_symbol": convergence,
         "skipped": [r for r in rows if r.get("skipped_reason")],
     }
@@ -86,38 +99,46 @@ def _write_report(
         "**工作流**：宽搜 — 默认并行跑完全部注册假设（见 `--strategies`）；收敛短名单见各标的 §收敛候选。",
         f"**本 run 实验次数**：{total_trials}（见 `experiment_log.jsonl`，防过拟合审计）",
         "",
-        "**报告口径**：每个标的单独排名；不产出跨资产总榜结论。",
+        "**报告口径**：按宇宙分块 → 宇宙内按标的排名；**无**跨 crypto/us 总榜。",
         "",
     ]
-    for sym in sorted(by_symbol_ranked.keys()):
-        prof = get_asset_profile(sym) if sym.endswith("USDT") else None
-        tier = prof.tier if prof else "n/a"
-        lines.append(f"## 标的 {sym}（资产层 `{tier}`）")
+    for uid in ("crypto_majors", "crypto_alts", "us_equity_perps"):
+        block = by_universe.get(uid) or {}
+        if not block:
+            continue
+        lines.append(f"# 宇宙 `{uid}`（{universe_label(uid)}）")
         lines.append("")
-        lines.append("| 排名 | 策略 | 周期 | 风格 | OOS期望% | OOS胜率 | PF | 回撤% | 笔数 |")
-        lines.append("|------|------|------|------|----------|---------|-----|-------|------|")
-        for i, r in enumerate(by_symbol_ranked[sym][:40], 1):
-            oos = r.get("oos") or {}
-            lines.append(
-                f"| {i} | {r.get('strategy_id')} | {r.get('interval')} | {r.get('style', '—')} "
-                f"| {oos.get('expectancy_pct')} | {oos.get('win_rate')} | {oos.get('profit_factor')} "
-                f"| {oos.get('max_drawdown_pct')} | {oos.get('trade_count')} |"
-            )
-        short = convergence.get(sym) or []
-        lines.append("### 收敛候选（仍默认研究假设；`三段稳健候选` 须人工审核）")
-        lines.append("")
-        if not short:
-            lines.append("_（本标的无条目通过 OOS 闸门，继续宽搜或调假设）_")
-        else:
-            lines.append("| 策略 | 周期 | 侧重匹配 | OOS期望% | 笔数 | 注解 |")
-            lines.append("|------|------|----------|----------|------|------|")
-            for r in short[:12]:
+        for sym in sorted(block.keys()):
+            prof = get_asset_profile(sym)
+            lines.append(f"## 标的 {sym}（tier `{prof.tier}` · universe `{uid}`）")
+            lines.append("")
+            lines.append("| 排名 | 策略 | 周期 | 风格 | OOS期望% | OOS胜率 | PF | 回撤% | 笔数 |")
+            lines.append("|------|------|------|------|----------|---------|-----|-------|------|")
+            for i, r in enumerate(block[sym][:40], 1):
                 oos = r.get("oos") or {}
-                match = "✓" if r.get("asset_focus_match") else "—"
                 lines.append(
-                    f"| {r.get('strategy_id')} | {r.get('interval')} | {match} "
-                    f"| {oos.get('expectancy_pct')} | {oos.get('trade_count')} | {r.get('robustness_label')} |"
+                    f"| {i} | {r.get('strategy_id')} | {r.get('interval')} | {r.get('style', '—')} "
+                    f"| {oos.get('expectancy_pct')} | {oos.get('win_rate')} | {oos.get('profit_factor')} "
+                    f"| {oos.get('max_drawdown_pct')} | {oos.get('trade_count')} |"
                 )
+            short = convergence.get(sym) or []
+            lines.append("### 收敛候选")
+            lines.append("")
+            if not short:
+                lines.append("_（无 OOS 闸门通过项）_")
+            else:
+                lines.append("| 策略 | 周期 | 侧重 | 风格族 | OOS期望% | 笔数 | 注解 |")
+                lines.append("|------|------|------|--------|----------|------|------|")
+                for r in short[:12]:
+                    oos = r.get("oos") or {}
+                    focus = "✓" if r.get("asset_focus_match") else "—"
+                    style_ok = "✓" if r.get("universe_style_match") else "—"
+                    lines.append(
+                        f"| {r.get('strategy_id')} | {r.get('interval')} | {focus} | {style_ok} "
+                        f"| {oos.get('expectancy_pct')} | {oos.get('trade_count')} | {r.get('robustness_label')} |"
+                    )
+            lines.append("")
+        lines.append("---")
         lines.append("")
 
     lines.extend(["## 失败/缺口", ""])
@@ -225,9 +246,11 @@ def main() -> int:
                     "strategy_id": sid,
                     "symbol": symbol,
                     "interval": interval,
+                    "universe": classify_universe(symbol),
                     "asset_tier": profile.tier,
                     "asset_focus_match": asset_focus_matches(symbol, reg),
                     "asset_focus": reg.get("asset_focus"),
+                    "target_universes": reg.get("target_universes"),
                     "style": reg.get("style"),
                     "status": RESEARCH_STATUS_DEFAULT,
                     "data_source": meta.get("source"),

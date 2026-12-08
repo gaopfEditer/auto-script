@@ -8,6 +8,8 @@ from typing import Any
 
 import yaml
 
+from strategy_research_lab.registry.universes import classify_universe, universe_definitions
+
 _TIERS_PATH = Path(__file__).resolve().parent / "asset_tiers.yaml"
 
 MAJOR_SYMBOLS = frozenset({"BTCUSDT", "ETHUSDT", "BTC", "ETH"})
@@ -34,7 +36,15 @@ class AssetProfile:
 
 
 def classify_symbol(symbol: str) -> str:
+    """符号 → 资产层 tier（与 universes.yaml 的 asset_tier 对齐）。"""
     s = str(symbol or "").upper().replace("/", "")
+    uni = classify_universe(s)
+    if uni == "us_equity_spot":
+        return "us_equity"
+    defn = universe_definitions().get(uni) or {}
+    tier = defn.get("asset_tier")
+    if tier:
+        return str(tier)
     if s in MAJOR_SYMBOLS:
         return "major_crypto"
     if s.endswith("USDT") or s.endswith("USDC"):
@@ -73,7 +83,12 @@ def get_asset_profile(symbol: str) -> AssetProfile:
 
 
 def strategy_applies_to(strategy: dict[str, Any], symbol: str) -> tuple[bool, str | None]:
+    from strategy_research_lab.registry.universes import strategy_applies_to_universe
+
     sym = symbol.upper()
+    ok_uni, uni_reason = strategy_applies_to_universe(strategy, sym)
+    if not ok_uni:
+        return False, uni_reason
     tier = classify_symbol(sym)
     excluded = {x.upper() for x in (strategy.get("excluded_assets") or [])}
     if sym in excluded:
@@ -89,7 +104,8 @@ def strategy_applies_to(strategy: dict[str, Any], symbol: str) -> tuple[bool, st
         allow = {x.upper() for x in applicable}
         if sym not in allow:
             return False, "not_in_applicable_assets"
-    if tier == "us_equity" and get_asset_profile(sym).data_status == "not_in_batch1":
+    ds = get_asset_profile(sym).data_status
+    if tier == "us_equity" and ds == "not_in_batch1":
         return False, "us_equity_not_in_batch"
     return True, None
 

@@ -1,7 +1,7 @@
 # 策略注册表 — 默认 status: 研究假设
 # 资产分层 + asset_focus（侧重/推荐与不推荐资产）由 registry/strategy_defaults.py 合并；
 # 宽搜默认跑全表假设；收敛见 run_batch1 → convergence_candidates.json
-version: "0.3"
+version: "0.4"
 strategies:
   - strategy_id: S01
     name: RSI极端 + 布林带外侧
@@ -134,3 +134,59 @@ strategies:
     status: 研究假设
     source_modules: [signals.S11, pattern_detector 倒锤子/布林]
     intervals: [15m, 1h, 4h]
+  - strategy_id: S13
+    name: 美股perp VWAP拉伸+Reclaim
+    status: 研究假设
+    universe: us_equity_perps
+    source_modules: [pa.vwap_sessions]
+    intervals: [15m, 1h]
+  - strategy_id: S14
+    name: 山寨小级别假跌破
+    status: 研究假设
+    universe: crypto_alts
+    source_modules: [strategy.short_term_v2.s06_small_fake_break]
+    intervals: [15m, 1h]
+  - strategy_id: S15
+    name: 山寨扫荡+ATR扩张
+    status: 研究假设
+    universe: crypto_alts
+    source_modules: [strategy.sweep_momentum]
+    intervals: [15m, 1h]
+  - strategy_id: S16
+    name: 主流EMA21趋势回踩
+    status: 研究假设
+    universe: crypto_majors
+    source_modules: [strategy.tight_sl_15m]
+    intervals: [15m, 1h, 4h]
+  - strategy_id: S17
+    name: 山寨区间极端放量 fade
+    status: 研究假设
+    universe: crypto_alts
+    source_modules: [range_extreme_volume]
+    intervals: [15m, 1h]
+  - strategy_id: C23
+    name: 上升趋势Pullback+RSI
+    status: 研究假设
+    universe: crypto_majors
+    source_modules: [strategy.pullback_engine]
+    intervals: [1h, 4h]
+  - strategy_id: C24
+    name: S08假跌破+扫荡确认
+    status: 研究假设
+    universe: crypto_alts
+    source_modules: [signals.S08, sweep_momentum]
+  - strategy_id: C25
+    name: 美股perp紧VWAP Reclaim
+    status: 研究假设
+    universe: us_equity_perps
+    source_modules: [pa.vwap_sessions]
+  - strategy_id: C26
+    name: 美股perp Sequoia金叉放量
+    status: 研究假设
+    universe: us_equity_perps
+    source_modules: [strategy_sequoia.ma_volume]
+  - strategy_id: C27
+    name: S07失败+震荡过滤
+    status: 研究假设
+    universe: crypto_majors
+    source_modules: [signals.S07, regime_range]

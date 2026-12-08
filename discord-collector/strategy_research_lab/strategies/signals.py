@@ -373,6 +373,118 @@ def scan_p0_ema_dev(df: pd.DataFrame, strategy_id: str = "P0-EMA-DEV") -> list[S
     return out
 
 
+def scan_s13(df: pd.DataFrame, strategy_id: str = "S13", *, symbol: str = "QQQUSDT") -> list[Signal]:
+    """us_equity_perps：VWAP 拉伸 + reclaim（oi_mornitor/pa/vwap_sessions）。"""
+    from strategy_research_lab.strategies.blocks import vwap_reclaim_bull_at, vwap_stretch_below_at
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        if not vwap_stretch_below_at(row, df, i, pct=0.45):
+            continue
+        if not vwap_reclaim_bull_at(df, i):
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "us vwap reclaim", stop, tp, scaled_max_hold(32, profile)))
+    return out
+
+
+def scan_s14(df: pd.DataFrame, strategy_id: str = "S14", *, symbol: str = "SOLUSDT") -> list[Signal]:
+    """crypto_alts：小级别假跌破（STV2 s06_small_fake_break 简化）。"""
+    from strategy_research_lab.strategies.blocks import s08_false_break_long_setup
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        ok, lvl = s08_false_break_long_setup(df, i, lookback=12)
+        if not ok:
+            continue
+        row = df.iloc[i]
+        vol = float(row.get("volume") or 0)
+        vma = float(row.get("vol_sma20") or vol or 1)
+        if vol < 1.05 * vma:
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, f"small 2b lvl={lvl:.2f}", stop, tp, scaled_max_hold(28, profile)))
+    return out
+
+
+def scan_s15(df: pd.DataFrame, strategy_id: str = "S15", *, symbol: str = "SOLUSDT") -> list[Signal]:
+    """crypto_alts：扫荡看涨 + 波动扩张（sweep_momentum）。"""
+    from strategy_research_lab.strategies.blocks import atr_expanding, sweep_pinbar_at
+
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        if not sweep_pinbar_at(df, i, "long"):
+            continue
+        if not atr_expanding(df, i):
+            continue
+        row = df.iloc[i]
+        if bool(row.get("regime_trend_down")):
+            continue
+        atr = _atr(row)
+        close = float(row["close"])
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "sweep+atr_expand", stop, tp, scaled_max_hold(24, profile)))
+    return out
+
+
+def scan_s16(df: pd.DataFrame, strategy_id: str = "S16", *, symbol: str = "BTCUSDT") -> list[Signal]:
+    """crypto_majors：EMA21 趋势带回踩（tight_sl_15m 思路）。"""
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        if not bool(row.get("regime_trend_up")):
+            continue
+        ema = float(row.get("ema21") or row["close"])
+        close = float(row["close"])
+        if ema <= 0 or abs(close - ema) / ema > 0.004:
+            continue
+        rsi = float(row.get("rsi14") or 50)
+        if rsi < 36 or rsi > 52:
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        stop, tp = _long_sl_tp(close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "long", strategy_id, "ema21 pullback", stop, tp, scaled_max_hold(40, profile)))
+    return out
+
+
+def scan_s17(df: pd.DataFrame, strategy_id: str = "S17", *, symbol: str = "DOGEUSDT") -> list[Signal]:
+    """crypto_alts：区间极端放量反转（range_extreme_volume 简化）。"""
+    profile = get_asset_profile(symbol)
+    out: list[Signal] = []
+    for i in range(WARMUP, len(df) - 2):
+        row = df.iloc[i]
+        vp = row.get("volume_pctile_180d")
+        if vp is None or float(vp) < 92:
+            continue
+        if not bool(row.get("regime_range")):
+            continue
+        bb_u = float(row.get("bb_upper") or 0)
+        close = float(row["close"])
+        if bb_u <= 0 or close < bb_u:
+            continue
+        atr = _atr(row)
+        if atr <= 0:
+            continue
+        stop, tp = _long_sl_tp(close, atr, "short", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r)
+        out.append(Signal(i, "short", strategy_id, "range vol spike fade", stop, tp, scaled_max_hold(20, profile)))
+    return out
+
+
 SCAN_HANDLERS: dict[str, Handler] = {
     "S01": scan_s01,
     "S02": scan_s02,
@@ -382,6 +494,11 @@ SCAN_HANDLERS: dict[str, Handler] = {
     "S07": scan_s07,
     "S08": scan_s08,
     "S09": scan_s09,
+    "S13": scan_s13,
+    "S14": scan_s14,
+    "S15": scan_s15,
+    "S16": scan_s16,
+    "S17": scan_s17,
     "P0-RSI": scan_p0_rsi,
     "P0-CCI": scan_p0_cci,
     "P0-STOCH": scan_p0_stoch,

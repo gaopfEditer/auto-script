@@ -11,6 +11,7 @@ def test_classify_major_vs_alt_vs_equity():
     assert classify_symbol("BTCUSDT") == "major_crypto"
     assert classify_symbol("SOLUSDT") == "high_vol_alt"
     assert classify_symbol("SPY") == "us_equity"
+    assert classify_symbol("QQQUSDT") == "us_equity_perp"
 
 
 def test_major_vs_alt_rsi_thresholds_differ():

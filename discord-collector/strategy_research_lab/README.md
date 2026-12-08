@@ -10,11 +10,12 @@
 # 单元测试（含合成 K 线，无需外网）
 PYTHONPATH=. oi_mornitor/venv/bin/python -m pytest strategy_research_lab/tests -q
 
-# 第一批实验（优先读本地 BacktestKlineStore；无数据则拉 Binance 公开 K 线）
+# 宽搜批跑：默认注册表全部假设 × 标的 × 周期（之后报告内给收敛短名单）
 PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_batch1 \
   --symbols BTCUSDT,ETHUSDT \
   --intervals 15m,1h,4h \
   --days 365
+# 产物：by_symbol 全量表、convergence_candidates.json、experiment_log.jsonl
 
 # S01 RSI 超卖反转 · 增量实验 A–E
 PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_s01_ablation \

@@ -5,6 +5,8 @@ from typing import Any
 
 from strategy_research_lab import RESEARCH_STATUS_DEFAULT
 from strategy_research_lab.registry.asset_class import classify_symbol
+from strategy_research_lab.registry.strategy_family import convergence_sort_key, style_matches_universe
+from strategy_research_lab.registry.universes import classify_universe, universe_label
 
 # 收敛闸门（保守；不满足仍保留在全量结果中）
 MIN_OOS_TRADES = 5
@@ -17,6 +19,9 @@ MAX_OOS_DRAWDOWN = 35.0
 def asset_focus_matches(symbol: str, reg: dict[str, Any]) -> bool:
     focus = reg.get("asset_focus") or {}
     tier = classify_symbol(symbol)
+    if focus.get("primary_tier") == "us_equity_perp":
+        tier_map = {"us_equity_perp": "us_equity_perp", "us_equity": "us_equity_perp"}
+        tier = tier_map.get(tier, tier)
     primary = focus.get("primary_tier")
     if primary and str(primary) != tier:
         return False
@@ -106,10 +111,13 @@ def build_convergence_shortlist(
         if not ok:
             continue
         oos = rec.get("oos") or {}
+        uni = classify_universe(sym)
         item = {
             **rec,
+            "universe": uni,
             "convergence_gates": gates,
             "asset_focus_match": asset_focus_matches(sym, reg),
+            "universe_style_match": style_matches_universe(uni, reg),
             "robustness_label": classify_robustness(rec),
             "report_status": RESEARCH_STATUS_DEFAULT,
         }
@@ -119,13 +127,50 @@ def build_convergence_shortlist(
 
     out: dict[str, list[dict[str, Any]]] = {}
     for sym, items in by_sym.items():
+        uni = classify_universe(sym)
+
+        def _key(r: dict[str, Any]) -> tuple:
+            sid = str(r.get("strategy_id") or "")
+            reg = registry.get(sid, {})
+            return convergence_sort_key(uni, reg, r)
+
+        items.sort(key=_key, reverse=True)
+        out[sym] = items[:per_symbol_limit]
+    return out
+
+
+def build_universe_oos_leaderboard(
+    rows: list[dict[str, Any]],
+    *,
+    per_universe_limit: int = 30,
+) -> dict[str, list[dict[str, Any]]]:
+    """同一宇宙内按 OOS 期望排序；**禁止**跨 crypto / us 混表。"""
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for rec in rows:
+        if rec.get("skipped_reason"):
+            continue
+        sym = str(rec.get("symbol") or "")
+        if not sym:
+            continue
+        uni = classify_universe(sym)
+        oos = rec.get("oos") or {}
+        if oos.get("trade_count") in (None, 0):
+            continue
+        buckets.setdefault(uni, []).append({
+            "universe": uni,
+            "universe_label": universe_label(uni),
+            "symbol": sym,
+            "strategy_id": rec.get("strategy_id"),
+            "interval": rec.get("interval"),
+            "style": rec.get("style"),
+            "oos_expectancy_pct": oos.get("expectancy_pct"),
+            "oos_trade_count": oos.get("trade_count"),
+        })
+    out: dict[str, list[dict[str, Any]]] = {}
+    for uni, items in buckets.items():
         items.sort(
-            key=lambda r: (
-                bool(r.get("asset_focus_match")),
-                _exp(r.get("oos")) or -999,
-                _trades(r.get("oos")),
-            ),
+            key=lambda r: (r.get("oos_expectancy_pct") is not None, r.get("oos_expectancy_pct") or -999),
             reverse=True,
         )
-        out[sym] = items[:per_symbol_limit]
+        out[uni] = items[:per_universe_limit]
     return out

@@ -2,19 +2,39 @@
 from __future__ import annotations
 
 _MAJOR = {
+    "target_universes": ["crypto_majors"],
     "asset_tiers": ["major_crypto"],
     "applicable_assets": ["BTCUSDT", "ETHUSDT"],
     "excluded_assets": [],
-    "not_applicable_tiers": ["us_equity"],
-    "not_applicable_notes": "禁止与美股/ETF 混合统计；山寨需改用 high_vol_alt 阈值",
+    "not_applicable_tiers": ["us_equity", "us_equity_perp"],
+    "not_applicable_notes": "禁止与 us_equity_perps 宇宙混表；山寨用 crypto_alts 宇宙",
 }
 
 _ALT_OK = {
+    "target_universes": ["crypto_majors", "crypto_alts"],
     "asset_tiers": ["major_crypto", "high_vol_alt"],
-    "applicable_assets": ["BTCUSDT", "ETHUSDT"],
+    "applicable_assets": [],
     "excluded_assets": [],
-    "not_applicable_tiers": ["us_equity"],
-    "not_applicable_notes": "山寨默认可跑但须独立阈值；与 BTC 不可混表",
+    "not_applicable_tiers": ["us_equity", "us_equity_perp"],
+    "not_applicable_notes": "山寨须在 crypto_alts 分表；与 BTC 不可混排",
+}
+
+_ALT_ONLY = {
+    "target_universes": ["crypto_alts"],
+    "asset_tiers": ["high_vol_alt"],
+    "applicable_assets": [],
+    "excluded_assets": [],
+    "not_applicable_tiers": ["us_equity", "us_equity_perp", "major_crypto"],
+    "not_applicable_notes": "仅 crypto_alts 宇宙（热点/新上/高波动）",
+}
+
+_US_PERP = {
+    "target_universes": ["us_equity_perps"],
+    "asset_tiers": ["us_equity_perp"],
+    "applicable_assets": [],
+    "excluded_assets": ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    "not_applicable_tiers": ["major_crypto", "high_vol_alt"],
+    "not_applicable_notes": "仅 us_equity_perps；与 crypto_* 永久分表",
 }
 
 _FOCUS_MAJOR_MTF = {
@@ -50,9 +70,9 @@ _FOCUS_ALT_VOL = {
 }
 
 _FOCUS_US = {
-    "primary_tier": "us_equity",
-    "summary": "美股/ETF：会话/VWAP/缺口；本批无数据不与加密混表",
-    "recommended_assets": ["SPY", "QQQ"],
+    "primary_tier": "us_equity_perp",
+    "summary": "us_equity_perps：会话/VWAP/缺口；与 crypto 宇宙永不同表",
+    "recommended_assets": ["QQQUSDT", "SPYUSDT", "AAPLUSDT", "NVDAUSDT"],
     "not_recommended_assets": ["BTCUSDT", "ETHUSDT"],
     "not_recommended_primary_for_tiers": ["major_crypto", "high_vol_alt"],
 }
@@ -117,6 +137,67 @@ REGISTRY_ENRICHMENT: dict[str, dict] = {
         },
     },
     "C22": {**_MAJOR, "style": "trend_continuation", "intervals_recommended": ["15m", "1h", "4h"], "asset_focus": _FOCUS_MAJOR_MTF},
+  # —— S13+ / C23+：对接 oi_mornitor 模块的研究假设（仅 OHLCV 或未伪造 OI）——
+    "S13": {
+        **_US_PERP,
+        "style": "vwap_session",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": {**_FOCUS_US, "summary": "VWAP 下方拉伸 + reclaim（pa/vwap_sessions）"},
+    },
+    "S14": {
+        **_ALT_ONLY,
+        "style": "fake_breakout",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": {**_FOCUS_ALT_VOL, "summary": "小级别假跌破（STV2 s06 简化）"},
+    },
+    "S15": {
+        **_ALT_ONLY,
+        "style": "volatility_reversal",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": _FOCUS_ALT_VOL,
+    },
+    "S16": {
+        **_MAJOR,
+        "style": "trend_continuation",
+        "intervals_recommended": ["15m", "1h", "4h"],
+        "asset_focus": {**_FOCUS_MAJOR_MTF, "summary": "EMA21 趋势回踩（tight_sl_15m 思路简化）"},
+    },
+    "S17": {
+        **_ALT_ONLY,
+        "style": "volatility_reversal",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": {**_FOCUS_ALT_VOL, "summary": "区间极端放量（range_extreme_volume 简化）"},
+    },
+    "C23": {
+        **_MAJOR,
+        "style": "trend_continuation",
+        "intervals_recommended": ["1h", "4h"],
+        "asset_focus": {**_FOCUS_MAJOR_MTF, "summary": "pullback_engine：上升趋势 RSI 回调至 EMA21 带"},
+    },
+    "C24": {
+        **_ALT_ONLY,
+        "style": "fake_breakout",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": _FOCUS_ALT_VOL,
+    },
+    "C25": {
+        **_US_PERP,
+        "style": "mean_reversion_session",
+        "intervals_recommended": ["15m", "1h"],
+        "asset_focus": _FOCUS_US,
+    },
+    "C26": {
+        **_US_PERP,
+        "style": "trend_continuation",
+        "intervals_recommended": ["1h", "4h"],
+        "asset_focus": {**_FOCUS_US, "summary": "Sequoia 均线金叉放量（美股 perp OHLCV 版）"},
+    },
+    "C27": {
+        **_MAJOR,
+        "style": "fake_breakout",
+        "intervals_recommended": ["1h", "4h"],
+        "asset_focus": _FOCUS_MAJOR_FB,
+    },
 }
 
 
