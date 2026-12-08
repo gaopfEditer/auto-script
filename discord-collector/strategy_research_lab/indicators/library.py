@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 from oi_mornitor.pattern_detector import enrich_indicators
+from strategy_research_lab.indicators.daily_vwap import attach_daily_vwap
 from strategy_research_lab.indicators.thresholds import lookback_bars_for_days, percentile_rank
 
 
@@ -133,6 +134,8 @@ def enrich_research_df(
     out["regime_trend_up"] = (close > out["ema21"]) & (out["ema21_slope"] > slope_thr)
     out["regime_trend_down"] = (close < out["ema21"]) & (out["ema21_slope"] < -slope_thr)
     out["regime_range"] = ~(out["regime_trend_up"] | out["regime_trend_down"])
+
+    attach_daily_vwap(out)
 
     out.attrs["research_interval"] = interval
     out.attrs["percentile_lookback_bars"] = lb

@@ -7,9 +7,12 @@ import numpy as np
 import pandas as pd
 
 from oi_mornitor.pa.swings import detect_structure
-from oi_mornitor.pa.vwap_sessions import compute_vwap, detect_vwap_reclaim
 from oi_mornitor.strategy.sweep_momentum import evaluate_sweep_momentum
 from oi_mornitor.strategy_sequoia.strategies import detect_ma_volume, detect_turtle_trade
+
+from strategy_research_lab.indicators.daily_vwap import attach_daily_vwap, vwap_reclaim_above_at
+
+_ATTR_MA_VOLUME_BARS = "_lab_ma_volume_bar_indices"
 
 
 def ms_to_sec(open_time: int) -> int:
@@ -75,23 +78,32 @@ def sweep_pinbar_at(df: pd.DataFrame, idx: int, side: str) -> bool:
     return bool(ev.get("is_bearish_sweep")) and float(ev.get("vol_ratio") or 0) >= 1.5
 
 
+def _ensure_daily_vwap(df: pd.DataFrame) -> None:
+    attach_daily_vwap(df)
+
+
 def vwap_reclaim_bull_at(df: pd.DataFrame, idx: int) -> bool:
-    if idx < 3:
-        return False
-    candles = row_candles(df, idx)
-    vwap = compute_vwap(candles)
-    pts = vwap.get("points") or []
-    return detect_vwap_reclaim(candles, pts) == "reclaim_above"
+    _ensure_daily_vwap(df)
+    return vwap_reclaim_above_at(df, idx)
 
 
 def vwap_stretch_below_at(row: pd.Series, df: pd.DataFrame, idx: int, pct: float = 0.8) -> bool:
-    candles = row_candles(df, idx)
-    vwap = compute_vwap(candles)
-    v = vwap.get("current")
-    if v is None:
+    _ensure_daily_vwap(df)
+    v = df.iloc[idx].get("daily_vwap")
+    if v is None or (isinstance(v, float) and np.isnan(v)):
         return False
     close = float(row["close"])
     return close < float(v) * (1 - pct / 100.0)
+
+
+def _ma_volume_bar_indices(df: pd.DataFrame) -> frozenset[int]:
+    cached = df.attrs.get(_ATTR_MA_VOLUME_BARS)
+    if cached is not None:
+        return cached
+    hits = detect_ma_volume(df)
+    bars = frozenset(int(h["bar_index"]) for h in hits)
+    df.attrs[_ATTR_MA_VOLUME_BARS] = bars
+    return bars
 
 
 def choch_bullish_at(df: pd.DataFrame, idx: int) -> bool:
@@ -143,8 +155,7 @@ def inverted_hammer_bb_at(row: pd.Series) -> bool:
 
 
 def ma_volume_cross_at(df: pd.DataFrame, idx: int) -> bool:
-    hits = detect_ma_volume(df.iloc[: idx + 1].copy())
-    return bool(hits) and int(hits[-1]["bar_index"]) == idx
+    return idx in _ma_volume_bar_indices(df)
 
 
 def turtle_breakout_at(df: pd.DataFrame, idx: int) -> bool:

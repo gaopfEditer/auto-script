@@ -78,7 +78,7 @@
 | `pattern_detector` enrich + 影线规则 | `shooting_star_bb_at`、`inverted_hammer_bb_at` | C19、C22 |
 | `pattern_mtf_resonance` | 多周期对齐思路（实验室用 S11/C22 时间指针实现，非 Toast 共振计数） | S11、C22 |
 | `pa/swings.detect_structure` | `choch_bullish_at`（BOS/CHoCH 事件） | C20 |
-| `pa/vwap_sessions` | `vwap_stretch_below_at`、`vwap_reclaim_bull_at` | C21 |
+| `pa/vwap_sessions` | `daily_vwap` 列（`indicators/daily_vwap.py`，UTC 日重置同 `compute_vwap`）+ O(1) reclaim/stretch | S13、C21、C25 |
 | `pa/obfvg`（缺口语义） | `bullish_fvg_unfilled_at`（OHLCV 简化 FVG） | C20 |
 | `pa/research_strategies` | 只读登记思路；组合实验走独立发单假设 C*，非二次匹配 | — |
 | `strategy/sweep_momentum` | `sweep_pinbar_at`（无 OI 版 scoring） | C16、C19 |
