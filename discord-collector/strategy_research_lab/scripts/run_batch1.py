@@ -15,12 +15,14 @@ from strategy_research_lab.backtest.stats import summarize_trades
 from strategy_research_lab.data.loader import load_ohlcv_for_symbol
 from strategy_research_lab.indicators.library import enrich_research_df
 from strategy_research_lab.registry.loader import load_registry
+from strategy_research_lab.strategies.combos import COMBO_HANDLERS, scan_c22
 from strategy_research_lab.strategies.signals import SCAN_HANDLERS, scan_s11
 
 _PKG = Path(__file__).resolve().parents[1]
 _DEFAULT_IDS = [
-    "S01", "S02", "S04", "S05", "S06", "S07", "S08", "S09",
+    "S01", "S02", "S04", "S05", "S06", "S07", "S08", "S09", "S11",
     "P0-RSI", "P0-CCI", "P0-STOCH", "P0-MACD-HIST", "P0-EMA-DEV",
+    "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22",
 ]
 
 
@@ -116,7 +118,7 @@ def main() -> int:
                     })
                     continue
 
-                if sid == "S11":
+                if sid in ("S11", "C22"):
                     if interval != "15m":
                         continue
                     df_1h, _ = frames_cache.get((symbol, "1h")) or (None, None)
@@ -129,7 +131,12 @@ def main() -> int:
                         df_4h, m4 = load_ohlcv_for_symbol(symbol, "4h", days=args.days)
                         df_4h = enrich_research_df(df_4h, interval="4h") if not df_4h.empty else None
                         frames_cache[(symbol, "4h")] = (df_4h, m4)
-                    signals = scan_s11(enriched, df_1h, df_4h, sid)
+                    if sid == "C22":
+                        signals = scan_c22(enriched, df_1h, df_4h, sid)
+                    else:
+                        signals = scan_s11(enriched, df_1h, df_4h, sid)
+                elif sid in COMBO_HANDLERS:
+                    signals = COMBO_HANDLERS[sid](enriched, sid)
                 else:
                     handler = SCAN_HANDLERS.get(sid)
                     if handler is None:

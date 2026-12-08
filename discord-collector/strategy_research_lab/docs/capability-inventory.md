@@ -71,6 +71,27 @@
 
 研究实验室使用 **独立** `registry/strategies.yaml`，`status: 研究假设`，与 PA `backtestStatus: planned_p1` 并列、不互相覆盖。
 
+## 仓库策略资产 → 可组合特征（实验室 `strategies/blocks.py`）
+
+| 来源模块 | 提炼的条件块 | 已组合进 |
+|----------|----------------|----------|
+| `pattern_detector` enrich + 影线规则 | `shooting_star_bb_at`、`inverted_hammer_bb_at` | C19、C22 |
+| `pattern_mtf_resonance` | 多周期对齐思路（实验室用 S11/C22 时间指针实现，非 Toast 共振计数） | S11、C22 |
+| `pa/swings.detect_structure` | `choch_bullish_at`（BOS/CHoCH 事件） | C20 |
+| `pa/vwap_sessions` | `vwap_stretch_below_at`、`vwap_reclaim_bull_at` | C21 |
+| `pa/obfvg`（缺口语义） | `bullish_fvg_unfilled_at`（OHLCV 简化 FVG） | C20 |
+| `pa/research_strategies` | 只读登记思路；组合实验走独立发单假设 C*，非二次匹配 | — |
+| `strategy/sweep_momentum` | `sweep_pinbar_at`（无 OI 版 scoring） | C16、C19 |
+| `strategy/candle_signals` | 倒锤子/射击之星阈值对齐 BB | C19、C22 |
+| `strategy/structure_signals` | 前高/低点、突破失败（**S07/S08 窗口已修正**） | S07–S08、C13–C15 |
+| `strategy/pullback` | 未整包迁入；S11/C22 覆盖「趋势内回调」 | S11、C22 |
+| `strategy_sequoia/strategies` | `ma_volume_cross_at`、`turtle_breakout_at`（`high_tight_flag`/`limit_up` 不适用于加密永续） | C17、C18 |
+| `backtest/strategies` CostDefense | 实验室引擎用固定 SL/TP；成本防守可二期对齐 | — |
+| `volume_price` | 量价反转/延续 gate 未默认接入；可走 CSV+oi 列扩展 | 下一轮 |
+| 实验室 S01–S11 / P0 | RSI/布林/背离/MTF 基线 | 与 C13+ 对照 |
+
+**组合假设 C13–C22**（均 `研究假设`）见 `registry/strategies.yaml`；实现于 `strategies/combos.py`，通过 `run_batch1` 默认跑批。
+
 ## 缺口小结（第一批）
 
 1. **S09**（OI 暴增 + 价格停滞 + CVD 背离）：缺 CVD 与可靠 OI 历史 → 跑批输出 `data_gap` 记录。

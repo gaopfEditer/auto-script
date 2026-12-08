@@ -16,6 +16,13 @@ from strategy_research_lab.indicators.library import enrich_research_df
 
 _PKG = Path(__file__).resolve().parents[1]
 VARIANTS = ("A", "B", "C", "D", "E")
+DESCRIPTIONS = {
+    "A": "RSI≤cap（仅市场状态过滤）",
+    "B": "A + 布林下轨",
+    "C": "B + MACD 柱缩短",
+    "D": "C + 成交量分位≥P80",
+    "E": "D + 止跌结构（阳/斜率）",
+}
 
 
 def main() -> int:
@@ -35,23 +42,22 @@ def main() -> int:
     engine = ResearchBacktestEngine()
 
     rows = []
-    for v in VARIANTS:
-        signals = scan_s01_variant(enriched, v)
-        trades = engine.run(enriched, signals, symbol=args.symbol, interval=args.interval, split=split)
-        rows.append({
-            "variant": v,
-            "description": {
-                "A": "单 RSI<=30",
-                "B": "+ 布林下轨",
-                "C": "+ MACD 柱缩短",
-                "D": "+ 成交量分位>=P80",
-                "E": "+ 多周期止跌(阳线/斜率)",
-            }[v],
-            "train": summarize_trades(trades, segment="train"),
-            "validation": summarize_trades(trades, segment="validation"),
-            "oos": summarize_trades(trades, segment="oos"),
-            "all": summarize_trades(trades),
-        })
+    for rsi_cap in (30.0, 20.0):
+        for v in VARIANTS:
+            signals = scan_s01_variant(enriched, v, rsi_cap=rsi_cap)
+            trades = engine.run(enriched, signals, symbol=args.symbol, interval=args.interval, split=split)
+            label = v if rsi_cap >= 29 else f"{v}-rsi20"
+            rows.append({
+                "variant": label,
+                "rsi_cap": rsi_cap,
+                "signal_count": len(signals),
+                "description": DESCRIPTIONS[v],
+                "nested": True,
+                "train": summarize_trades(trades, segment="train"),
+                "validation": summarize_trades(trades, segment="validation"),
+                "oos": summarize_trades(trades, segment="oos"),
+                "all": summarize_trades(trades),
+            })
 
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     dest = args.out or (_PKG / "reports" / f"s01-ablation-{stamp}")

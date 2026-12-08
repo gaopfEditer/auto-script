@@ -159,23 +159,13 @@ def scan_s06(df: pd.DataFrame, strategy_id: str = "S06") -> list[Signal]:
 
 
 def scan_s07(df: pd.DataFrame, strategy_id: str = "S07") -> list[Signal]:
+    from strategy_research_lab.strategies.blocks import s07_fail_short_setup
+
     lookback = 20 * 24 if "4h" in str(df.attrs.get("research_interval", "1h")) else 20
     out: list[Signal] = []
-    high = df["high"].astype(float)
-    for i in range(max(WARMUP, lookback + 5), len(df) - 2):
-        level = float(high.iloc[i - lookback : i].max())
-        broke = False
-        break_i = None
-        for j in range(i - 3, i):
-            if j < 1:
-                continue
-            if float(df.iloc[j]["close"]) > level:
-                broke = True
-                break_i = j
-                break
-        if not broke or break_i is None:
-            continue
-        if float(df.iloc[i]["close"]) >= level:
+    for i in range(max(WARMUP, lookback + 6), len(df) - 2):
+        ok, level = s07_fail_short_setup(df, i, lookback=lookback)
+        if not ok:
             continue
         atr = _atr(df.iloc[i])
         close = float(df.iloc[i]["close"])
@@ -186,22 +176,16 @@ def scan_s07(df: pd.DataFrame, strategy_id: str = "S07") -> list[Signal]:
 
 
 def scan_s08(df: pd.DataFrame, strategy_id: str = "S08") -> list[Signal]:
+    from strategy_research_lab.strategies.blocks import s08_false_break_long_setup
+
     lookback = 20
     out: list[Signal] = []
-    low = df["low"].astype(float)
     for i in range(WARMUP, len(df) - 2):
-        lvl = float(low.iloc[i - lookback : i].min())
+        ok, _lvl = s08_false_break_long_setup(df, i, lookback=lookback)
+        if not ok:
+            continue
         prow = df.iloc[i - 1]
-        if float(prow["low"]) >= lvl:
-            continue
-        if float(prow["close"]) < lvl:
-            continue
-        vol_ma = float(prow.get("vol_sma20") or 0)
-        if vol_ma > 0 and float(prow["volume"]) < 1.2 * vol_ma:
-            continue
         row = df.iloc[i]
-        if float(row["close"]) <= lvl:
-            continue
         atr = _atr(row)
         close = float(row["close"])
         stop = float(prow["low"]) - atr

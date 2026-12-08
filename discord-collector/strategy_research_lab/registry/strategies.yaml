@@ -82,3 +82,53 @@ strategies:
   - strategy_id: P0-EMA-DEV
     name: 均线偏离对照
     status: 研究假设
+  - strategy_id: C13
+    name: S07突破失败 + ATR扩张
+    status: 研究假设
+    source_modules: [signals.S07, blocks.atr_expanding]
+    intervals: [1h, 4h]
+    entry: 修正版 S07 空头 + ATR 扩张 + 非 regime_trend_up
+    exit: 同 S07
+    hypothesis: 波动放大时的假突破失败更可搏空均值回归
+  - strategy_id: C14
+    name: S08假跌破 + RSI超卖
+    status: 研究假设
+    source_modules: [signals.S08, indicators.rsi14]
+    intervals: [15m, 1h]
+    entry: 修正 S08 + RSI≤35
+  - strategy_id: C15
+    name: S07失败 + 震荡市 + 高量能分位
+    status: 研究假设
+    source_modules: [signals.S07, indicators.regime_range, volume_pctile]
+  - strategy_id: C16
+    name: Sweep看涨Pinbar + 放量
+    status: 研究假设
+    source_modules: [strategy.sweep_momentum]
+    intervals: [15m, 1h]
+    entry: evaluate_sweep_momentum 看涨扫荡 + vol_ratio≥1.5（无 OI）
+  - strategy_id: C17
+    name: Sequoia均线金叉放量 + 趋势过滤
+    status: 研究假设
+    source_modules: [strategy_sequoia.ma_volume, indicators.regime_trend_up]
+  - strategy_id: C18
+    name: Sequoia Turtle突破 + EMA21
+    status: 研究假设
+    source_modules: [strategy_sequoia.turtle_trade]
+    notes: 美股涨停逻辑不适用；此为加密永续 OHLCV 版
+  - strategy_id: C19
+    name: 布林射击之星 + Sweep看跌
+    status: 研究假设
+    source_modules: [pattern_detector BB wick, sweep_momentum]
+  - strategy_id: C20
+    name: 看涨FVG + CHoCH
+    status: 研究假设
+    source_modules: [pa.obfvg 简化, pa.swings]
+  - strategy_id: C21
+    name: VWAP下方拉伸 + Reclaim
+    status: 研究假设
+    source_modules: [pa.vwap_sessions]
+  - strategy_id: C22
+    name: S11 MTF回调 + 15m蜡烛反转
+    status: 研究假设
+    source_modules: [signals.S11, pattern_detector 倒锤子/布林]
+    intervals: [15m, 1h, 4h]

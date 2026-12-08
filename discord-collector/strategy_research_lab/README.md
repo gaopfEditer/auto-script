@@ -32,7 +32,7 @@ PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_s0
 | `indicators/` | 研究用指标库（原始值、分位、极端持续、背离等） |
 | `registry/` | 策略注册表（YAML + 加载器） |
 | `backtest/` | 轻量回测引擎与统计（复用 OI 费率默认，不接 V1 形态扫描任务） |
-| `strategies/` | S01–S11 与 P0 对照实验的信号实现 |
+| `strategies/` | S01–S11、**C13–C22 组合假设**（`blocks.py` + `combos.py`）与 P0 对照 |
 | `experiments/` | 实验定义与跑批脚本 |
 | `scripts/` | CLI 入口 |
 | `data/fixtures/` | 可复现合成样例 |
