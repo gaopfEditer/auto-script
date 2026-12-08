@@ -1,7 +1,7 @@
 # 策略注册表 — 默认 status: 研究假设
-# 资产分层字段（asset_tiers / applicable_assets / style 等）由 registry/strategy_defaults.py 合并；
-# 阈值口径见 registry/asset_tiers.yaml（禁止跨资产共用极端阈值）。
-version: "0.2"
+# 资产分层 + asset_focus（侧重/推荐与不推荐资产）由 registry/strategy_defaults.py 合并；
+# 宽搜默认跑全表假设；收敛见 run_batch1 → convergence_candidates.json
+version: "0.3"
 strategies:
   - strategy_id: S01
     name: RSI极端 + 布林带外侧

@@ -8,6 +8,12 @@ import yaml
 _REGISTRY = Path(__file__).resolve().parent / "strategies.yaml"
 
 
+def default_wide_search_ids() -> list[str]:
+    from strategy_research_lab.registry.strategy_defaults import all_strategy_ids
+
+    return all_strategy_ids()
+
+
 def load_registry(path: Path | None = None) -> list[dict[str, Any]]:
     from strategy_research_lab.registry.strategy_defaults import REGISTRY_ENRICHMENT
 

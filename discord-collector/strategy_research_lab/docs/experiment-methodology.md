@@ -1,5 +1,12 @@
 # 实验跑法与统计审计
 
+## 宽搜 → 收敛（可多策略并行）
+
+1. **宽搜**：`run_batch1` 默认对注册表内 **全部** 假设做笛卡尔积（策略 × `--symbols` × `--intervals`），不因事先猜测砍掉只剩两三个。每次 combo 写入 `experiment_log.jsonl`，`total_experiment_trials` 记入 `summary.json`。
+2. **按资产分块报告**：`by_symbol` 全量排名；**禁止**跨 BTC/ETH/山寨/美股混表下结论。
+3. **收敛短名单**：`convergence_candidates_by_symbol` / `convergence_candidates.json` — OOS 期望>0、最小样本、回撤闸门；优先 `asset_focus_match` 的假设。**默认仍标研究假设**；仅当 Train/Val/OOS 期望均为正时注解为「三段稳健候选」，**不**自动改注册表为已验证。
+4. **收敛标准**（不单看胜率）：三段稳定性、扣费后 OOS 净期望、PF/回撤、交易频率、资产侧重是否匹配；宽搜阶段保留全部结果供复查。
+
 ## 时间切分（强制时间顺序）
 
 默认按比例切分（可调）：
