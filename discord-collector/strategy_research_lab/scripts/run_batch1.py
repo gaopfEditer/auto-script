@@ -14,11 +14,19 @@ from strategy_research_lab.backtest.splits import chronological_splits
 from strategy_research_lab.backtest.stats import summarize_trades
 from strategy_research_lab.data.loader import load_ohlcv_for_symbol
 from strategy_research_lab.indicators.library import enrich_research_df
+from strategy_research_lab.registry.asset_class import get_asset_profile, strategy_applies_to
 from strategy_research_lab.registry.loader import load_registry
 from strategy_research_lab.strategies.combos import COMBO_HANDLERS, scan_c22
 from strategy_research_lab.strategies.signals import SCAN_HANDLERS, scan_s11
 
 _PKG = Path(__file__).resolve().parents[1]
+
+
+def _invoke_scan(handler, df, strategy_id: str, symbol: str):
+    try:
+        return handler(df, strategy_id, symbol=symbol)
+    except TypeError:
+        return handler(df, strategy_id)
 _DEFAULT_IDS = [
     "S01", "S02", "S04", "S05", "S06", "S07", "S08", "S09", "S11",
     "P0-RSI", "P0-CCI", "P0-STOCH", "P0-MACD-HIST", "P0-EMA-DEV",
@@ -26,9 +34,8 @@ _DEFAULT_IDS = [
 ]
 
 
-def _write_report(dest: Path, rows: list[dict]) -> None:
-    dest.mkdir(parents=True, exist_ok=True)
-    ranked = sorted(
+def _rank_rows(rows: list[dict]) -> list[dict]:
+    return sorted(
         rows,
         key=lambda r: (
             r.get("oos", {}).get("expectancy_pct") is not None,
@@ -36,32 +43,56 @@ def _write_report(dest: Path, rows: list[dict]) -> None:
         ),
         reverse=True,
     )
+
+
+def _write_report(dest: Path, rows: list[dict]) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    by_symbol: dict[str, list[dict]] = {}
+    for r in rows:
+        sym = str(r.get("symbol") or "_meta")
+        by_symbol.setdefault(sym, []).append(r)
+
+    by_symbol_ranked = {sym: _rank_rows(sub) for sym, sub in by_symbol.items() if sym != "_meta"}
     payload = {
         "disclaimer": RESEARCH_DISCLAIMER,
         "status_default": RESEARCH_STATUS_DEFAULT,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "results": ranked,
+        "reporting_policy": "按标的分开统计；禁止跨 BTC/ETH/山寨/美股混表作为结论",
+        "by_symbol": by_symbol_ranked,
+        "skipped": [r for r in rows if r.get("skipped_reason")],
     }
     (dest / "summary.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
     lines = [
         "# 策略研究实验室 · 第一批回测摘要",
         "",
         f"> {RESEARCH_DISCLAIMER}",
         "",
-        "| 排名 | 策略 | 标的 | 周期 | OOS期望% | OOS胜率 | PF | 回撤% | 笔数 | 数据源 |",
-        "|------|------|------|------|----------|---------|-----|-------|------|--------|",
+        "**报告口径**：每个标的单独排名；不产出跨资产总榜结论。阈值与 regime 按 `asset_tiers.yaml` 分层。",
+        "",
     ]
-    for i, r in enumerate(ranked[:30], 1):
-        oos = r.get("oos") or {}
-        lines.append(
-            f"| {i} | {r.get('strategy_id')} | {r.get('symbol')} | {r.get('interval')} "
-            f"| {oos.get('expectancy_pct')} | {oos.get('win_rate')} | {oos.get('profit_factor')} "
-            f"| {oos.get('max_drawdown_pct')} | {oos.get('trade_count')} | {r.get('data_source')} |"
-        )
-    lines.extend(["", "## 失败/缺口", ""])
-    for r in ranked:
+    for sym in sorted(by_symbol_ranked.keys()):
+        prof = get_asset_profile(sym) if sym.endswith("USDT") else None
+        tier = prof.tier if prof else "n/a"
+        lines.append(f"## 标的 {sym}（资产层 `{tier}`）")
+        lines.append("")
+        lines.append("| 排名 | 策略 | 周期 | 风格 | OOS期望% | OOS胜率 | PF | 回撤% | 笔数 |")
+        lines.append("|------|------|------|------|----------|---------|-----|-------|------|")
+        for i, r in enumerate(by_symbol_ranked[sym][:40], 1):
+            oos = r.get("oos") or {}
+            lines.append(
+                f"| {i} | {r.get('strategy_id')} | {r.get('interval')} | {r.get('style', '—')} "
+                f"| {oos.get('expectancy_pct')} | {oos.get('win_rate')} | {oos.get('profit_factor')} "
+                f"| {oos.get('max_drawdown_pct')} | {oos.get('trade_count')} |"
+            )
+        lines.append("")
+
+    lines.extend(["## 失败/缺口", ""])
+    for r in rows:
         if r.get("skipped_reason"):
-            lines.append(f"- **{r['strategy_id']}** {r.get('symbol')} {r.get('interval')}: {r['skipped_reason']}")
+            lines.append(
+                f"- **{r.get('strategy_id')}** {r.get('symbol')} {r.get('interval')}: {r['skipped_reason']}"
+            )
     (dest / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -102,12 +133,23 @@ def main() -> int:
                         "data_source": meta.get("source"),
                     })
                 continue
-            enriched = enrich_research_df(df, interval=interval)
+            enriched = enrich_research_df(df, interval=interval, symbol=symbol)
+            profile = get_asset_profile(symbol)
             frames_cache[(symbol, interval)] = (enriched, meta)
             split = chronological_splits(len(enriched))
 
             for sid in strategy_ids:
                 reg = registry.get(sid, {})
+                ok, skip = strategy_applies_to(reg, symbol)
+                if not ok:
+                    results.append({
+                        "strategy_id": sid,
+                        "symbol": symbol,
+                        "interval": interval,
+                        "asset_tier": profile.tier,
+                        "skipped_reason": skip,
+                    })
+                    continue
                 if reg.get("skip_without_data") and sid == "S09":
                     results.append({
                         "strategy_id": sid,
@@ -125,29 +167,31 @@ def main() -> int:
                     df_4h, _ = frames_cache.get((symbol, "4h")) or (None, None)
                     if df_1h is None:
                         df_1h, m1 = load_ohlcv_for_symbol(symbol, "1h", days=args.days)
-                        df_1h = enrich_research_df(df_1h, interval="1h") if not df_1h.empty else None
+                        df_1h = enrich_research_df(df_1h, interval="1h", symbol=symbol) if not df_1h.empty else None
                         frames_cache[(symbol, "1h")] = (df_1h, m1)
                     if df_4h is None:
                         df_4h, m4 = load_ohlcv_for_symbol(symbol, "4h", days=args.days)
-                        df_4h = enrich_research_df(df_4h, interval="4h") if not df_4h.empty else None
+                        df_4h = enrich_research_df(df_4h, interval="4h", symbol=symbol) if not df_4h.empty else None
                         frames_cache[(symbol, "4h")] = (df_4h, m4)
                     if sid == "C22":
                         signals = scan_c22(enriched, df_1h, df_4h, sid)
                     else:
                         signals = scan_s11(enriched, df_1h, df_4h, sid)
                 elif sid in COMBO_HANDLERS:
-                    signals = COMBO_HANDLERS[sid](enriched, sid)
+                    signals = _invoke_scan(COMBO_HANDLERS[sid], enriched, sid, symbol)
                 else:
                     handler = SCAN_HANDLERS.get(sid)
                     if handler is None:
                         continue
-                    signals = handler(enriched, sid)
+                    signals = _invoke_scan(handler, enriched, sid, symbol)
 
                 trades = engine.run(enriched, signals, symbol=symbol, interval=interval, split=split)
                 rec = {
                     "strategy_id": sid,
                     "symbol": symbol,
                     "interval": interval,
+                    "asset_tier": profile.tier,
+                    "style": reg.get("style"),
                     "status": RESEARCH_STATUS_DEFAULT,
                     "data_source": meta.get("source"),
                     "bars": len(enriched),

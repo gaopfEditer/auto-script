@@ -6,14 +6,23 @@ from typing import Literal
 import pandas as pd
 
 from strategy_research_lab.backtest.engine import Signal
+from strategy_research_lab.registry.asset_class import get_asset_profile, rsi_oversold_hit, scaled_max_hold
 from strategy_research_lab.strategies.blocks import market_filter_long
 from strategy_research_lab.strategies.signals import WARMUP, _atr, _long_sl_tp
 
 Variant = Literal["A", "B", "C", "D", "E"]
 
 
-def _rsi_ok(row: pd.Series, rsi_cap: float) -> bool:
-    return float(row.get("rsi14") or 50) <= rsi_cap
+def _rsi_ok(row: pd.Series, rsi_cap: float, profile) -> bool:
+    rsi = float(row.get("rsi14") or 50)
+    pct = row.get("rsi_pctile_180d")
+    try:
+        pct_f = float(pct) if pct is not None and float(pct) == float(pct) else None
+    except (TypeError, ValueError):
+        pct_f = None
+    if rsi_cap <= profile.rsi_oversold_strict_fixed + 0.5:
+        return rsi_oversold_hit(rsi, pct_f, profile, strict=True)
+    return rsi <= rsi_cap and rsi_oversold_hit(rsi, pct_f, profile)
 
 
 def _bb_lower_ok(row: pd.Series) -> bool:
@@ -47,25 +56,29 @@ def scan_s01_variant(
     variant: Variant,
     strategy_id: str = "S01",
     *,
-    rsi_cap: float = 30.0,
+    rsi_cap: float | None = None,
+    symbol: str = "BTCUSDT",
 ) -> list[Signal]:
-    """嵌套：B 在 A 上追加条件，直至 E。共用 market_filter_long。"""
+    """嵌套：B 在 A 上追加条件，直至 E。共用 market_filter_long（按资产层）。"""
+    profile = get_asset_profile(symbol)
+    cap = float(rsi_cap if rsi_cap is not None else profile.rsi_oversold_fixed)
+    vol_pct_min = 80.0 if profile.tier == "major_crypto" else 90.0
     out: list[Signal] = []
     need = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}[variant]
 
     for i in range(WARMUP, len(df) - 2):
         row = df.iloc[i]
         rsi = float(row.get("rsi14") or 50)
-        if not _rsi_ok(row, rsi_cap):
+        if not _rsi_ok(row, cap, profile):
             continue
-        if not market_filter_long(row, rsi):
+        if not market_filter_long(row, rsi, profile=profile):
             continue
 
         layers = [
             True,
             _bb_lower_ok(row),
             _macd_hist_shrinking(row, df, i),
-            _volume_anomaly_ok(row),
+            (row.get("volume_pctile_180d") is not None and float(row["volume_pctile_180d"]) >= vol_pct_min),
             _stop_structure_ok(row, df, i),
         ]
         if not all(layers[: need + 1]):
@@ -75,8 +88,10 @@ def scan_s01_variant(
         if atr <= 0:
             continue
         close = float(row["close"])
-        stop, tp = _long_sl_tp(close, atr, "long")
-        suffix = f"{variant}" if rsi_cap >= 29 else f"{variant}-rsi{int(rsi_cap)}"
+        stop, tp = _long_sl_tp(
+            close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r,
+        )
+        suffix = f"{variant}" if cap >= profile.rsi_oversold_strict_fixed + 1 else f"{variant}-rsi{int(cap)}"
         out.append(
             Signal(
                 bar_idx=i,
@@ -85,7 +100,7 @@ def scan_s01_variant(
                 reason=f"nested {suffix} rsi={rsi:.1f}",
                 stop_price=stop,
                 take_profit_price=tp,
-                max_hold_bars=48,
+                max_hold_bars=scaled_max_hold(48, profile),
             )
         )
     return out

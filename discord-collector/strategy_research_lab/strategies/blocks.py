@@ -32,9 +32,18 @@ def row_candles(df: pd.DataFrame, end_idx: int) -> list[dict[str, Any]]:
     return out
 
 
-def market_filter_long(row: pd.Series, rsi: float, *, rsi_trend_floor: float = 20.0) -> bool:
-    """S01 等共用：强下跌趋势中不做温和超卖抄底。"""
-    if bool(row.get("regime_trend_down")) and rsi > rsi_trend_floor:
+def market_filter_long(
+    row: pd.Series,
+    rsi: float,
+    *,
+    rsi_trend_floor: float = 20.0,
+    profile: object | None = None,
+) -> bool:
+    """S01 等共用：强下跌趋势中不做温和超卖抄底（阈值按资产层）。"""
+    floor = rsi_trend_floor
+    if profile is not None:
+        floor = float(getattr(profile, "trend_filter_rsi_floor", floor))
+    if bool(row.get("regime_trend_down")) and rsi > floor:
         return False
     return True
 

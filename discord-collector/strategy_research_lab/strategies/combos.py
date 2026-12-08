@@ -1,6 +1,7 @@
 """仓库策略资产组合出的新研究假设（C13+）。"""
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from strategy_research_lab.backtest.engine import Signal
@@ -19,6 +20,7 @@ from strategy_research_lab.strategies.blocks import (
     vwap_reclaim_bull_at,
     vwap_stretch_below_at,
 )
+from strategy_research_lab.registry.asset_class import get_asset_profile, rsi_oversold_hit
 from strategy_research_lab.strategies.signals import WARMUP, _atr, _long_sl_tp, scan_s11
 
 
@@ -54,18 +56,22 @@ def scan_c13(df: pd.DataFrame, strategy_id: str = "C13") -> list[Signal]:
     return out
 
 
-def scan_c14(df: pd.DataFrame, strategy_id: str = "C14") -> list[Signal]:
-    """S08 假跌破 + RSI 超卖区（<=35）。"""
+def scan_c14(df: pd.DataFrame, strategy_id: str = "C14", *, symbol: str = "BTCUSDT") -> list[Signal]:
+    """S08 假跌破 + RSI 超卖（按资产层固定/分位，不跨资产共用）。"""
+    profile = get_asset_profile(symbol)
     lookback = 20
     out: list[Signal] = []
     for i in range(WARMUP, len(df) - 2):
         ok, _ = s08_false_break_long_setup(df, i, lookback)
         if not ok:
             continue
-        rsi = float(df.iloc[i].get("rsi14") or 50)
-        if rsi > 35:
+        row = df.iloc[i]
+        rsi = float(row.get("rsi14") or 50)
+        pct = row.get("rsi_pctile_180d")
+        pct_f = float(pct) if pct is not None and np.isfinite(float(pct)) else None
+        if not rsi_oversold_hit(rsi, pct_f, profile):
             continue
-        out.append(_long_from_s08(df, i, strategy_id, "s08+rsi_os"))
+        out.append(_long_from_s08(df, i, strategy_id, f"s08+rsi_os tier={profile.tier}"))
     return out
 
 

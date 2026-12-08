@@ -49,6 +49,20 @@
 4. MFE/MAE、交易频率
 5. 参数敏感性（S01 ablation 变体对比）
 
+## 资产分层与操作风格
+
+三类资产 **分开统计、分开阈值**，禁止混表下结论（`run_batch1` → `summary.json` 的 `by_symbol`）：
+
+| 层级 | 代号 | 本批跑批 | 阈值与风格 |
+|------|------|----------|------------|
+| 高流动性大市值加密 | `major_crypto` | BTC/ETH | 固定 RSI + 180 日分位并用；ATR 止损；均值回归/趋势中继/假突破均可 |
+| 高波动山寨 | `high_vol_alt` | 默认不跑，口径预留 | **优先分位数**；更短 `max_hold`、更紧止损；禁止默认 RSI≤30 套用 |
+| 美股/ETF | `us_equity` | **不跑** | 缺口/VWAP/会话；成本与隔夜风险独立建模；与加密 **禁止** 混合统计 |
+
+实现：`registry/asset_tiers.yaml`、`registry/asset_class.py`；指标 `enrich_research_df(..., symbol=)` 在同一标的序列上估计分位（不跨资产）。
+
+每条假设的 `asset_tiers` / `applicable_assets` / `style` 由 `strategy_defaults.py` 合并进注册表；`strategy_applies_to()` 在跑批前过滤不适配标的。
+
 ## 第一批实验 ID
 
-见 `registry/strategies.yaml`：`S01`–`S11`、`P0-*`。`S09` 在缺数据时仅输出 `skipped_reason`。
+见 `registry/strategies.yaml`：`S01`–`S11`、`P0-*`、`C13`–`C22`。`S09` 在缺数据时仅输出 `skipped_reason`。

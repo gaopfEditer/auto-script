@@ -63,10 +63,14 @@ def enrich_research_df(
     *,
     interval: str = "1h",
     percentile_days: int = 180,
+    symbol: str | None = None,
 ) -> pd.DataFrame:
-    """因果指标 enrichment；pivot 类仅用于图表的 center=True 列不用于信号。"""
+    """因果指标 enrichment；分位数与 regime 按 symbol 所属资产层口径（不跨资产共用阈值）。"""
     if df is None or df.empty:
         return df
+    from strategy_research_lab.registry.asset_class import get_asset_profile
+
+    profile = get_asset_profile(symbol or "BTCUSDT")
     out = enrich_indicators(df)
     close = out["close"].astype(float)
     high = out["high"].astype(float)
@@ -124,13 +128,16 @@ def enrich_research_df(
     out["rsi_ob_streak"] = _consecutive_true(out["rsi_extreme_ob"])
 
     # 简易趋势：EMA21 斜率 + 价格相对 EMA
+    slope_thr = float(profile.regime_trend_slope_pct)
     out["ema21_slope"] = out["ema21"].pct_change(5) * 100.0
-    out["regime_trend_up"] = (close > out["ema21"]) & (out["ema21_slope"] > 0.05)
-    out["regime_trend_down"] = (close < out["ema21"]) & (out["ema21_slope"] < -0.05)
+    out["regime_trend_up"] = (close > out["ema21"]) & (out["ema21_slope"] > slope_thr)
+    out["regime_trend_down"] = (close < out["ema21"]) & (out["ema21_slope"] < -slope_thr)
     out["regime_range"] = ~(out["regime_trend_up"] | out["regime_trend_down"])
 
     out.attrs["research_interval"] = interval
     out.attrs["percentile_lookback_bars"] = lb
+    out.attrs["asset_tier"] = profile.tier
+    out.attrs["symbol"] = symbol
     return out
 
 

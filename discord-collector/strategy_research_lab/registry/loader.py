@@ -9,11 +9,18 @@ _REGISTRY = Path(__file__).resolve().parent / "strategies.yaml"
 
 
 def load_registry(path: Path | None = None) -> list[dict[str, Any]]:
+    from strategy_research_lab.registry.strategy_defaults import REGISTRY_ENRICHMENT
+
     p = path or _REGISTRY
     raw = yaml.safe_load(p.read_text(encoding="utf-8"))
     strategies = list(raw.get("strategies") or [])
     for s in strategies:
         s.setdefault("status", "研究假设")
+        sid = str(s.get("strategy_id") or "")
+        extra = REGISTRY_ENRICHMENT.get(sid)
+        if extra:
+            for key, val in extra.items():
+                s.setdefault(key, val)
     return strategies
 
 

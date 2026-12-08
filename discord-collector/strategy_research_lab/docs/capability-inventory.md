@@ -92,6 +92,16 @@
 
 **组合假设 C13–C22**（均 `研究假设`）见 `registry/strategies.yaml`；实现于 `strategies/combos.py`，通过 `run_batch1` 默认跑批。
 
+## 资产分层与操作风格
+
+详见 [`experiment-methodology.md` §资产分层](experiment-methodology.md#资产分层与操作风格) 与 [`registry/asset_tiers.yaml`](../registry/asset_tiers.yaml)。
+
+- **BTC/ETH**：多周期结构、均值回归、趋势中继、假突破；`major_crypto` 阈值（如 RSI 30 + P10）。
+- **山寨**：设计已预留 `high_vol_alt`（分位优先、短持仓）；本批跑 BTC/ETH 时 **不得** 把结果外推为山寨默认参数。
+- **美股/ETF**：仅 `us_equity` 框架（缺口/VWAP/会话）；无数据、禁止与加密混合回测。
+
+报告：`summary.md` **按标的分节排名**，无跨资产总榜。
+
 ## 缺口小结（第一批）
 
 1. **S09**（OI 暴增 + 价格停滞 + CVD 背离）：缺 CVD 与可靠 OI 历史 → 跑批输出 `data_gap` 记录。

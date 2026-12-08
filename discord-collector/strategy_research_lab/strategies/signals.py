@@ -7,6 +7,11 @@ import numpy as np
 import pandas as pd
 
 from strategy_research_lab.backtest.engine import Signal
+from strategy_research_lab.registry.asset_class import (
+    get_asset_profile,
+    rsi_oversold_hit,
+    scaled_max_hold,
+)
 from strategy_research_lab.indicators.library import (
     detect_bearish_rsi_divergence,
     detect_bullish_macd_div,
@@ -27,29 +32,38 @@ def _atr(row: pd.Series) -> float:
         return 0.0
 
 
-def _long_sl_tp(close: float, atr: float, side: str) -> tuple[float, float]:
+def _long_sl_tp(
+    close: float,
+    atr: float,
+    side: str,
+    *,
+    stop_atr_mult: float = 1.5,
+    reward_r: float = 2.0,
+) -> tuple[float, float]:
     if side == "long":
-        stop = close - 1.5 * atr
+        stop = close - stop_atr_mult * atr
         risk = close - stop
-        tp = close + 2.0 * risk
+        tp = close + reward_r * risk
     else:
-        stop = close + 1.5 * atr
+        stop = close + stop_atr_mult * atr
         risk = stop - close
-        tp = close - 2.0 * risk
+        tp = close - reward_r * risk
     return stop, tp
 
 
-def scan_s01(df: pd.DataFrame, strategy_id: str = "S01") -> list[Signal]:
+def scan_s01(df: pd.DataFrame, strategy_id: str = "S01", *, symbol: str = "BTCUSDT") -> list[Signal]:
+    profile = get_asset_profile(symbol)
     out: list[Signal] = []
     for i in range(WARMUP, len(df) - 2):
         row = df.iloc[i]
         rsi = float(row.get("rsi14") or 50)
         pct = row.get("rsi_pctile_180d")
         pct_f = float(pct) if pct is not None and np.isfinite(float(pct)) else None
-        os_hit = rsi <= 30 or (pct_f is not None and pct_f <= 10)
-        if not os_hit:
+        if not rsi_oversold_hit(rsi, pct_f, profile):
             continue
-        if bool(row.get("regime_trend_down")) and rsi > 20:
+        from strategy_research_lab.strategies.blocks import market_filter_long
+
+        if not market_filter_long(row, rsi, profile=profile):
             continue
         close = float(row["close"])
         bb_lo = float(row.get("bb_lower") or close)
@@ -58,10 +72,12 @@ def scan_s01(df: pd.DataFrame, strategy_id: str = "S01") -> list[Signal]:
         atr = _atr(row)
         if atr <= 0:
             continue
-        stop, tp = _long_sl_tp(close, atr, "long")
+        stop, tp = _long_sl_tp(
+            close, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r,
+        )
         out.append(Signal(bar_idx=i, side="long", strategy_id=strategy_id,
-                          reason=f"RSI={rsi:.1f} bb_outside", stop_price=stop,
-                          take_profit_price=tp, max_hold_bars=48))
+                          reason=f"RSI={rsi:.1f} bb_outside tier={profile.tier}", stop_price=stop,
+                          take_profit_price=tp, max_hold_bars=scaled_max_hold(48, profile)))
     return out
 
 
@@ -248,22 +264,33 @@ def scan_s11(
     return out
 
 
-def scan_p0_rsi(df: pd.DataFrame, strategy_id: str = "P0-RSI") -> list[Signal]:
+def scan_p0_rsi(df: pd.DataFrame, strategy_id: str = "P0-RSI", *, symbol: str = "BTCUSDT") -> list[Signal]:
+    profile = get_asset_profile(symbol)
     out: list[Signal] = []
     for i in range(WARMUP, len(df) - 2):
         row = df.iloc[i]
         rsi = float(row.get("rsi14") or 50)
+        pct = row.get("rsi_pctile_180d")
+        pct_f = float(pct) if pct is not None and np.isfinite(float(pct)) else None
         atr = _atr(row)
         if atr <= 0:
             continue
-        if rsi <= 25:
+        if rsi_oversold_hit(rsi, pct_f, profile, strict=True):
             c = float(row["close"])
-            stop, tp = _long_sl_tp(c, atr, "long")
-            out.append(Signal(i, "long", strategy_id, "rsi os", stop, tp, 36))
-        if rsi >= 75 and bool(row.get("regime_range")):
+            stop, tp = _long_sl_tp(
+                c, atr, "long", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r,
+            )
+            hold = scaled_max_hold(36, profile)
+            out.append(Signal(i, "long", strategy_id, f"rsi os tier={profile.tier}", stop, tp, hold))
+        ob = rsi >= profile.rsi_overbought_fixed or (
+            pct_f is not None and pct_f >= profile.rsi_overbought_pct_min
+        )
+        if ob and bool(row.get("regime_range")):
             c = float(row["close"])
-            stop, tp = _long_sl_tp(c, atr, "short")
-            out.append(Signal(i, "short", strategy_id, "rsi ob range", stop, tp, 36))
+            stop, tp = _long_sl_tp(
+                c, atr, "short", stop_atr_mult=profile.stop_atr_mult, reward_r=profile.reward_r,
+            )
+            out.append(Signal(i, "short", strategy_id, "rsi ob range", stop, tp, scaled_max_hold(36, profile)))
     return out
 
 
