@@ -15,7 +15,8 @@ PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_ba
   --symbols BTCUSDT,ETHUSDT \
   --intervals 15m,1h,4h \
   --days 365
-# 产物：by_symbol 全量表、convergence_candidates.json、experiment_log.jsonl
+# 产物：by_universe / by_symbol 分表、convergence_candidates.json、experiment_log.jsonl
+# 宇宙与 gpf K 线：docs/kline-universes.md
 
 # S01 RSI 超卖反转 · 增量实验 A–E
 PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_s01_ablation \
@@ -33,7 +34,9 @@ PYTHONPATH=. oi_mornitor/venv/bin/python -m strategy_research_lab.scripts.run_s0
 | `indicators/` | 研究用指标库（原始值、分位、极端持续、背离等） |
 | `registry/` | 策略注册表（YAML + 加载器） |
 | `backtest/` | 轻量回测引擎与统计（复用 OI 费率默认，不接 V1 形态扫描任务） |
-| `strategies/` | S01–S11、**C13–C22 组合假设**（`blocks.py` + `combos.py`）与 P0 对照 |
+| `registry/universes.yaml` | `crypto_majors` / `crypto_alts` / `us_equity_perps`（永不同表） |
+| `strategies/` | S01–S17、**C13–C27**（`blocks.py` + `combos.py`）与 P0 对照 |
+| `docs/hypotheses-s13-inventory.md` | oi_mornitor 模块 → S13+/C23+ 假设路线图 |
 | `experiments/` | 实验定义与跑批脚本 |
 | `scripts/` | CLI 入口 |
 | `data/fixtures/` | 可复现合成样例 |
