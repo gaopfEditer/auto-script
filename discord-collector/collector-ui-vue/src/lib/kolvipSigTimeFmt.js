@@ -141,6 +141,8 @@ function historyTimeNeedsSeconds(parsed) {
 function firstParsedTime(fields, opts = {}) {
   for (const f of fields) {
     if (f == null || f === "") continue;
+    // kolvip 未入场（noentry / cancel / wait）写 entry_time: 0，不能当成 1970-01-01
+    if ((typeof f === "number" && f === 0) || String(f).trim() === "0") continue;
     const ms = parseKolvipSigTimeMs(f, opts);
     if (Number.isFinite(ms)) {
       return { ms, raw: String(f).trim() };

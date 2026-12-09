@@ -9,6 +9,16 @@ function positiveFinite(raw) {
 }
 
 /**
+ * 币安带单卡片正文里的「入场：123.45 USDT」。 「入场：市价」返回 null。
+ * @param {unknown} text
+ */
+export function entryPxFromCopyText(text) {
+  const m = String(text ?? "").match(/入场[:：]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/);
+  if (!m) return null;
+  return positiveFinite(m[1].replace(/,/g, ""));
+}
+
+/**
  * @param {unknown} card
  */
 export function resolveCopyCardEntryFields(card) {
@@ -35,6 +45,10 @@ export function resolveCopyCardEntryFields(card) {
 
   let fillEntry = positiveFinite(sig.entry);
   if (fillEntry == null) fillEntry = positiveFinite(entries[0]);
+  if (fillEntry == null) {
+    // 卡片正文「入场：<价格> USDT」有成交价、但 signal.entry 为空（早期回填只改了正文）
+    fillEntry = entryPxFromCopyText(c.text) ?? entryPxFromCopyText(sig.summary);
+  }
   if (fillEntry == null) {
     fillEntry = positiveFinite(
       legs.open_entry_px ?? legs.entry_px ?? legs.fill_entry_px ?? st.entry_px ?? path.entry,

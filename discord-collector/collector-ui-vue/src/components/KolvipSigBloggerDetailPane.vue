@@ -89,21 +89,6 @@ function openRowStatus(r) {
   return st || "进行中";
 }
 
-/** @param {unknown} v */
-function fmtPathPct(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return "–";
-  const sign = n > 0 ? "+" : "";
-  return `${sign}${n.toFixed(2)}%`;
-}
-
-/** @param {unknown} v */
-function fmtCapture(v) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return "–";
-  return `${Math.round(n * 100)}%`;
-}
-
 </script>
 
 <template>
@@ -135,13 +120,7 @@ function fmtCapture(v) {
       <p class="kolvip-sig-detail-muted">在榜单或左侧频道选一位博主</p>
     </template>
     <template v-else>
-      <div class="kolvip-sig-detail-body" :class="{ 'is-switching': sig.bloggerSwitching }">
-        <div v-if="sig.bloggerSwitching" class="kolvip-sig-detail-loading" aria-live="polite">
-          <span class="kv-sig-spinner" aria-hidden="true" />
-          加载明细…
-        </div>
       <h2 class="kolvip-sig-detail-name">{{ displayBloggerName }}</h2>
-      <p v-if="sig.rangeLabels[sig.range]" class="kolvip-sig-win-label">{{ sig.rangeLabels[sig.range] }} · 榜单与明细联动</p>
       <p v-if="coverageLine" class="kolvip-sig-cover">{{ coverageLine }}</p>
       <p v-if="dedupeNote" class="kolvip-sig-dedupe">{{ dedupeNote }}</p>
 
@@ -176,29 +155,21 @@ function fmtCapture(v) {
           <small>最大连亏</small>
         </div>
       </div>
-      <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
+        <p v-if="winsLossesNote" class="kolvip-sig-wl-note">{{ winsLossesNote }}</p>
 
       <div
-        v-if="sig.openNotionalMeanSample"
-        class="kolvip-sig-notional-band"
-        aria-label="开单规模汇总"
+        v-if="sig.windowOpenNotionalTotalU != null"
+        class="kv-open-notional-window"
+        aria-label="当前窗口开单总规模"
       >
-        <div>
-          <b>{{ sig.fmtOpenNotionalU(sig.openNotionalTotalU) }}</b>
-          <small>开单总规模</small>
-        </div>
-        <div>
-          <b>{{ sig.fmtOpenNotionalU(sig.openNotionalAvgU) }}</b>
-          <small>平均开仓价值（默认上月 30 天均值）</small>
-        </div>
-        <p class="kolvip-sig-notional-band-note">
-          当前窗口可识别 {{ sig.openNotionalWindowSample ?? sig.openNotionalMeanSample }} 笔 · 开单总规模为本窗口合计 · 「倍数」= 单笔 ÷ 下方均值
-        </p>
+        <span>开单总规模</span>
+        <b class="n">{{ sig.windowOpenNotionalTotalU }} USDT</b>
+        <small>（当前窗口可识别开仓价值合计，含未平）</small>
       </div>
 
       <div class="kv-open-notional-mean" aria-label="开仓价值均值设定">
         <label class="kv-mean-label">
-          <span>开仓价值均值（U）</span>
+          <span>平均开仓价值（USDT）</span>
           <input
             v-model="meanInputDraft"
             class="kv-mean-inp"
@@ -206,7 +177,7 @@ function fmtCapture(v) {
             min="0"
             step="0.1"
             placeholder="–"
-            title="5x 跟单保证金 U 等；用于「倍数」列 = 单笔开仓价值 ÷ 均值"
+            title="开仓腿名义 USDT；倍数 = 单笔开仓价值 ÷ 均值"
             @change="commitOpenNotionalMean"
             @keydown.enter.prevent="commitOpenNotionalMean"
           />
@@ -220,13 +191,14 @@ function fmtCapture(v) {
           恢复推算
         </button>
         <p class="kv-mean-hint">
-          <template v-if="sig.openNotionalMeanSample">
-            默认均值 {{ sig.defaultOpenNotionalMean }}U（上月可识别 {{ sig.openNotionalMeanSample }} 笔）
+          <template v-if="sig.openNotionalMeanSample && sig.defaultOpenNotionalMean != null">
+            默认 {{ sig.openNotionalMeanBasisLabel }} {{ sig.openNotionalMeanSample }} 笔均值
+            {{ sig.defaultOpenNotionalMean }} USDT
           </template>
           <template v-else-if="sig.defaultOpenNotionalMean != null">
-            画像默认 {{ sig.defaultOpenNotionalMean }}U
+            画像默认 {{ sig.defaultOpenNotionalMean }} USDT
           </template>
-          <template v-else>本地无开单价值字段时可手动填入均值</template>
+          <template v-else>本地无开仓名义时可手动填入均值</template>
           · 倍数 = 单笔开仓价值 ÷ 均值（非 R、非 %）
         </p>
       </div>
@@ -240,8 +212,8 @@ function fmtCapture(v) {
               <small
                 v-if="openFloatingSummary.snapshotAt"
                 class="kv-time"
-                :title="sig.fmtSnapshotAtTitle(openFloatingSummary.snapshotAt)"
-              >{{ sig.fmtSnapshotAt(openFloatingSummary.snapshotAt) }}</small>
+                :title="sig.fmtOpenTimeTitle({ at: openFloatingSummary.snapshotAt })"
+              >{{ sig.fmtOpenTime({ at: openFloatingSummary.snapshotAt }) }}</small>
             </h3>
             <p v-if="openFloatingSummary.count" class="kolvip-sig-detail-muted kv-snap-sum">
               合计
@@ -267,6 +239,7 @@ function fmtCapture(v) {
                     <th>备注</th>
                     <th>结果</th>
                     <th>收益</th>
+                    <th>开仓价值</th>
                     <th>倍数</th>
                     <th>开单时间</th>
                     <th>开仓价</th>
@@ -293,9 +266,10 @@ function fmtCapture(v) {
                     >
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtRowYieldRealtime(s) : sig.fmtRowYield(s) }}
                     </td>
+                    <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                     <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-                    <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
+                    <td class="n">{{ sig.fmtOpenEntryPx(s) }}</td>
                     <td class="kv-muted">–</td>
                     <td class="n">
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtOpenRowExitPrice(s) : "–" }}
@@ -318,10 +292,8 @@ function fmtCapture(v) {
                   <th>备注</th>
                   <th>结果</th>
                   <th>收益</th>
+                  <th>开仓价值</th>
                   <th>倍数</th>
-                  <th title="持仓内最有利波动 %">MFE</th>
-                  <th title="持仓内最不利波动 %">MAE</th>
-                  <th title="平仓盈亏÷MFE">捕获</th>
                   <th>开单时间</th>
                   <th>开仓价</th>
                   <th>平仓时间</th>
@@ -347,12 +319,10 @@ function fmtCapture(v) {
                   >
                     {{ sig.fmtRowYield(s) }}
                   </td>
+                  <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                   <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
-                  <td class="n" :class="s.mfe_pct > 0 ? 'up' : ''">{{ fmtPathPct(s.mfe_pct) }}</td>
-                  <td class="n" :class="s.mae_pct < 0 ? 'dn' : ''">{{ fmtPathPct(s.mae_pct) }}</td>
-                  <td class="n">{{ fmtCapture(s.capture_ratio) }}</td>
                   <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-                  <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
+                  <td class="n">{{ sig.fmtOpenEntryPx(s) }}</td>
                   <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
                   <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
                 </tr>
@@ -360,7 +330,6 @@ function fmtCapture(v) {
             </table>
           </div>
         </section>
-      </div>
       </div>
     </template>
   </aside>
@@ -376,47 +345,6 @@ function fmtCapture(v) {
   overflow: hidden;
   color: #dbdee1;
   font-size: 0.8rem;
-}
-.kolvip-sig-detail-body {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.kolvip-sig-detail-body.is-switching > :not(.kolvip-sig-detail-loading) {
-  opacity: 0.45;
-  pointer-events: none;
-  user-select: none;
-}
-.kolvip-sig-detail-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 3rem;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  pointer-events: none;
-}
-.kv-sig-spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid #5865f266;
-  border-top-color: #5865f2;
-  border-radius: 50%;
-  animation: kv-sig-spin 0.65s linear infinite;
-  flex-shrink: 0;
-  margin-top: 0.1rem;
-}
-@keyframes kv-sig-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .kolvip-sig-detail-head {
   padding: 0.55rem 0.65rem;
@@ -492,39 +420,6 @@ function fmtCapture(v) {
   margin: 0.55rem 0 0.35rem;
   font-size: 0.9rem;
 }
-.kolvip-sig-win-label {
-  margin: 0 0 0.25rem;
-  font-size: 0.68rem;
-  color: #aeb4ff;
-  font-weight: 600;
-}
-.kolvip-sig-notional-band {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem 1.1rem;
-  align-items: flex-end;
-  margin: 0.5rem 0 0.65rem;
-  padding: 0.5rem 0.6rem;
-  border-radius: 8px;
-  border: 1px solid #404249;
-  background: rgba(88, 101, 242, 0.06);
-}
-.kolvip-sig-notional-band b {
-  display: block;
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
-}
-.kolvip-sig-notional-band small {
-  color: #949ba4;
-  font-size: 0.62rem;
-}
-.kolvip-sig-notional-band-note {
-  flex: 1 1 100%;
-  margin: 0;
-  font-size: 0.65rem;
-  color: #72767d;
-  line-height: 1.35;
-}
 .kolvip-sig-cover {
   margin: 0 0 0.35rem;
   font-size: 0.68rem;
@@ -559,6 +454,15 @@ function fmtCapture(v) {
 .kv-wl-note {
   color: #f0b232;
   margin-left: 0.15rem;
+}
+.kv-open-notional-window {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: #9aa0a6;
+}
+.kv-open-notional-window b {
+  margin: 0 0.35rem;
+  color: #e8eaed;
 }
 .kv-open-notional-mean {
   margin: 0 0 0.5rem;

@@ -7,14 +7,8 @@ import {
   augmentCopyStatFromLeadRow,
   floorCopyStatWith30dLeadRow,
 } from "./binance-copy-stat-augment.js";
+import { openNotionalUsdtFromCard, roundOpenNotionalU } from "./binance-copy-open-notional.js";
 import { CARD_ARCHIVE_TZ, shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
-import {
-  filterCopyCardsPriorCalendarMonth,
-  isCopyCardEligibleForOpenNotional,
-  meanOpenNotionalUFromCopyCards,
-  openNotionalUFromCopyCard,
-} from "./binance-copy-open-notional.js";
-import { leadIdFromCard } from "./binance-copy-sig-range.js";
 
 /** @type {readonly string[]} */
 export const COPY_LEAD_SCALE_KEYS = Object.freeze([
@@ -152,10 +146,8 @@ function isLongSide(side) {
  * @param {Record<string, unknown>} card
  */
 function notionalUFromCard(card) {
-  if (!isCopyCardEligibleForOpenNotional(/** @type {Record<string, unknown>} */ (card))) {
-    return null;
-  }
-  return openNotionalUFromCopyCard(/** @type {Record<string, unknown>} */ (card));
+  const usdt = openNotionalUsdtFromCard(card);
+  return usdt != null ? roundOpenNotionalU(usdt) : null;
 }
 
 /**
@@ -261,13 +253,13 @@ export function buildCopyLeadPortrait(input) {
   const hasConfigScale =
     scale?.value != null &&
     Number.isFinite(Number(scale.value)) &&
-    scale?.source !== "cards.net_u_5 均值" &&
-    scale?.field !== "net_u_5";
+    scale?.source !== "cards.open_notional_usdt 均值" &&
+    scale?.field !== "open_notional_usdt";
   if (hasConfigScale) {
     const v = Math.round(Number(scale.value) * 10) / 10;
     clauses.push(`资产规模约 ${v >= 10000 ? Math.round(v) : v} U`);
-  } else if (scale?.value != null && scale?.field === "net_u_5") {
-    clauses.push(`开单保证金均值约 ${Math.round(Number(scale.value) * 10) / 10} U（非带单总 AUM）`);
+  } else if (scale?.value != null && scale?.field === "open_notional_usdt") {
+    clauses.push(`开仓名义均值约 ${Math.round(Number(scale.value) * 10) / 10} USDT（非带单总 AUM）`);
   } else {
     let scaleClause = "配置未提供带单资产规模";
     const hint = extractScaleHintFromTip1(input.tip1 ?? "");
@@ -313,8 +305,6 @@ export function buildCopyLeadPortrait(input) {
  *   leadConfig?: Record<string, unknown>|null,
  *   syncedAt?: string,
  *   window?: Record<string, unknown>|null,
- *   allCardsPool?: unknown[],
- *   bloggerLeadId?: string,
  * }} input
  */
 export function buildCopyLeadProfile(input) {
@@ -431,28 +421,14 @@ export function buildCopyLeadProfile(input) {
     typicalNotional = sorted[Math.floor(sorted.length / 2)];
   }
 
-  const pool = Array.isArray(input.allCardsPool) ? input.allCardsPool : input.cards || [];
-  const leadId = String(input.bloggerLeadId ?? "").trim();
-  const belongs = (card) => {
-    if (!leadId) return true;
-    return leadIdFromCard(card) === leadId;
-  };
-  const priorMonthCards = filterCopyCardsPriorCalendarMonth(pool, belongs);
-  const priorMonth = meanOpenNotionalUFromCopyCards(priorMonthCards);
-  const defaultMeanU =
-    priorMonth.mean != null && priorMonth.sampleSize >= 1
-      ? priorMonth.mean
-      : avgNotional;
-  const defaultMeanSample = priorMonth.sampleSize > 0 ? priorMonth.sampleSize : notionals.length;
-
   const scaleDisplay =
     scale ??
     (avgNotional != null
       ? {
           value: avgNotional,
-          field: "net_u_5",
-          source: "cards.net_u_5 均值",
-          label: "开单价值（5x 保证金 U）",
+          field: "open_notional_usdt",
+          source: "cards.open_notional_usdt 均值",
+          label: "开仓名义（USDT）",
         }
       : null);
 
@@ -585,13 +561,9 @@ export function buildCopyLeadProfile(input) {
             ? `${longCount}:0`
             : "–",
       avg_hold_hours: avgHoldHours,
-      avg_open_notional_u: defaultMeanU,
+      avg_open_notional_u: avgNotional,
       typical_open_notional_u: typicalNotional,
-      notional_sample_size: defaultMeanSample,
-      window_avg_open_notional_u: avgNotional,
-      window_notional_sample_size: notionals.length,
-      prior_month_avg_open_notional_u: priorMonth.mean,
-      prior_month_notional_sample_size: priorMonth.sampleSize,
+      notional_sample_size: notionals.length,
     },
     sources: {
       cards: "GET /api/signals/cards?source_mode=binance_copy_trading",
@@ -652,15 +624,11 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
   });
 
   const names = new Set(out.map((r) => String(r.name ?? "").trim()).filter(Boolean));
-  const leadIds = new Set(
-    out.map((r) => String(r.leadId ?? "").trim()).filter(Boolean),
-  );
   for (const lead of enabledLeads || []) {
     if (lead?.enabled === false) continue;
     const lid = String(lead.id ?? "").trim();
     if (!lid) continue;
     const name = String(lead.name ?? idToName[lid] ?? "").trim() || lid;
-    if (leadIds.has(lid)) continue;
     if (names.has(name)) continue;
     const lr = byLead?.[lid];
     const stub = {
@@ -682,7 +650,6 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
     );
     out.push(merged);
     names.add(name);
-    leadIds.add(lid);
   }
   return out;
 }

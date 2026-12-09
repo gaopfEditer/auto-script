@@ -72,7 +72,19 @@ function evalItemsToHistory(items) {
     pnl_pct: it.pnlPct,
     at: it.signalAt,
     text: "",
+    entry_px: numericEntryPx(it.entry),
   }));
+}
+
+/**
+ * Telegram 卡片 execution.planned.entryPrice：「市价」或空 → null，数字 → 数字。
+ * @param {unknown} raw
+ */
+function numericEntryPx(raw) {
+  const m = String(raw ?? "").trim().match(/^([0-9][0-9,]*(?:\.[0-9]+)?)/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ""));
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /**
