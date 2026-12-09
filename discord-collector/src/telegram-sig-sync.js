@@ -8,6 +8,13 @@ import {
   classifyCardEval,
   resolveTelegramGroupEvalWindows,
 } from "./card-eval-api.js";
+import {
+  isCardEnteredForEval,
+  isSignalCardActiveClient,
+  resolveCardEvalOutcome,
+} from "./card-eval-outcome.js";
+import { parseProgressJson } from "./card-level-progress.js";
+import { normalizeExecution } from "./discord-signal-execution.js";
 import { createLogger } from "./logger.js";
 import {
   normalizeTelegramChatIdKey,
@@ -52,28 +59,74 @@ function filterCardsForChat(cards, chatId) {
 }
 
 /**
+ * @param {Record<string, unknown>|null|undefined} prog
+ */
+function telegramProgressClose(prog) {
+  if (!prog || typeof prog !== "object") return { closeAt: "", exitPx: null };
+  if (prog.slHitAt) {
+    const px = Number(prog.slPrice ?? prog.lastPrice);
+    return {
+      closeAt: String(prog.slHitAt),
+      exitPx: Number.isFinite(px) && px > 0 ? px : null,
+    };
+  }
+  const hits = Array.isArray(prog.tpHits) ? prog.tpHits : [];
+  if (hits.length) {
+    let last = hits[0];
+    for (const h of hits) {
+      const t = Date.parse(String(h?.hitAt ?? ""));
+      const lt = Date.parse(String(last?.hitAt ?? ""));
+      if (Number.isFinite(t) && (!Number.isFinite(lt) || t >= lt)) last = h;
+    }
+    const px = Number(last?.price);
+    return {
+      closeAt: last?.hitAt ? String(last.hitAt) : "",
+      exitPx: Number.isFinite(px) && px > 0 ? px : null,
+    };
+  }
+  if (prog.lastPrice != null && Number.isFinite(Number(prog.lastPrice))) {
+    return {
+      closeAt: prog.lastCheckAt ? String(prog.lastCheckAt) : "",
+      exitPx: Number(prog.lastPrice),
+    };
+  }
+  return { closeAt: "", exitPx: null };
+}
+
+/**
  * @param {ReturnType<typeof buildEvalCardListItems>} items
  */
 function evalItemsToHistory(items) {
-  return items.map((it) => ({
-    id: String(it.id ?? ""),
-    coin: String(it.symbol ?? "")
-      .replace(/USDT.*$/i, "")
-      .trim(),
-    symbol: it.symbol,
-    side: it.direction,
-    status:
-      it.outcome === "take_profit" || it.outcome === "stop_loss"
-        ? "done"
-        : it.entered
-          ? "open"
-          : "signal",
-    r: null,
-    pnl_pct: it.pnlPct,
-    at: it.signalAt,
-    text: "",
-    entry_px: numericEntryPx(it.entry),
-  }));
+  return items.map((it) => {
+    const prog =
+      it.progress && typeof it.progress === "object"
+        ? /** @type {Record<string, unknown>} */ (it.progress)
+        : null;
+    const openTime = prog?.entryHitAt ?? it.signalAt ?? "";
+    const { closeAt, exitPx } = telegramProgressClose(prog);
+    const done =
+      it.outcome === "take_profit" || it.outcome === "stop_loss";
+    /** @type {Record<string, unknown>} */
+    const row = {
+      id: String(it.id ?? ""),
+      coin: String(it.symbol ?? "")
+        .replace(/USDT.*$/i, "")
+        .trim(),
+      symbol: it.symbol,
+      side: it.direction,
+      status: done ? "done" : it.entered ? "open" : "signal",
+      r: null,
+      pnl_pct: it.pnlPct,
+      at: it.signalAt,
+      open_time: openTime ? String(openTime) : "",
+      close_time: closeAt,
+      text: "",
+      entry_px: numericEntryPx(it.entry),
+      exit_px: exitPx,
+      settled: done,
+    };
+    return row;
+  });
 }
 
 /**
@@ -91,6 +144,77 @@ function numericEntryPx(raw) {
  * @param {ReturnType<typeof aggregateMetrics>} m
  * @param {string} name
  */
+/**
+ * /cards 有效 TG 卡：有方向+入场价且未结案 → 计入 show/rank 未平（与 eval 已入场行去重）。
+ * @param {ReturnType<typeof archiveCardToClient>} card
+ */
+export function cardToShowRankOpenRow(card) {
+  if (!isSignalCardActiveClient(card)) return null;
+  const progress = parseProgressJson(card.progress);
+  if (String(progress?.status ?? "") === "not_entered") return null;
+  if (isCardEnteredForEval(card)) return null;
+
+  const outcome = resolveCardEvalOutcome(card);
+  if (outcome === "take_profit" || outcome === "stop_loss" || outcome === "cancelled") {
+    return null;
+  }
+
+  const ex = normalizeExecution(card.execution, card.parsedJson);
+  if (ex.outcome === "cancelled") return null;
+  const parsed =
+    card.parsedJson && typeof card.parsedJson === "object"
+      ? /** @type {Record<string, unknown>} */ (card.parsedJson)
+      : null;
+  const entry =
+    numericEntryPx(ex.planned?.entryPrice) ??
+    numericEntryPx(parsed?.entryPrice) ??
+    numericEntryPx(parsed?.entry);
+  const side = String(ex.direction ?? parsed?.direction ?? "").trim();
+  const sym = String(card.symbol ?? parsed?.symbol ?? "").trim();
+  if (!entry || !side || !sym) return null;
+
+  const openTime = card.signalAt ?? card.createdAt ?? "";
+  return {
+    id: String(card.id ?? ""),
+    coin: sym.replace(/USDT.*$/i, "").trim() || sym,
+    symbol: sym.endsWith("USDT") ? sym : `${sym.replace(/USDT$/i, "")}USDT`,
+    side,
+    status: "open",
+    settlement_state: "unsettled",
+    pnl_kind: "snapshot",
+    r: null,
+    pnl_pct: null,
+    at: openTime,
+    open_time: openTime ? String(openTime) : "",
+    close_time: "",
+    text: String(card.body ?? "").slice(0, 200),
+    entry_px: entry,
+    exit_px: null,
+    settled: false,
+    source: "card-store/active",
+  };
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} evalOpen
+ * @param {ReturnType<typeof archiveCardToClient>[]} cards
+ */
+function mergeShowRankOpenRows(evalOpen, cards) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const byId = new Map();
+  for (const r of evalOpen) {
+    const id = String(r?.id ?? "").trim();
+    if (id) byId.set(id, r);
+  }
+  for (const card of cards) {
+    const row = cardToShowRankOpenRow(card);
+    if (!row) continue;
+    const id = String(row.id);
+    if (!byId.has(id)) byId.set(id, row);
+  }
+  return [...byId.values()];
+}
+
 function metricsToRankRow(m, name) {
   const decided = (m.winCount || 0) + (m.lossCount || 0);
   const count = decided || m.cardCount || 0;
@@ -116,7 +240,10 @@ function buildBloggerPayload(cards, name) {
   const items = buildEvalCardListItems(cards);
   const history = evalItemsToHistory(items);
   const decided = history.filter((h) => h.status === "done");
-  const open = history.filter((h) => h.status === "open");
+  const open = mergeShowRankOpenRows(
+    history.filter((h) => h.status === "open"),
+    cards,
+  );
   const wins = decided.filter((h) => (Number(h.pnl_pct) || 0) > 0.01).length;
   const count = decided.length;
   return {

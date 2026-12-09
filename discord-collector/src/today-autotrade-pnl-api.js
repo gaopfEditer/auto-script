@@ -24,6 +24,7 @@ import {
 } from "./today-autotrade-pnl-copy.js";
 import {
   dedupeTodayPnlTrades,
+  filterTodayPnlListTrades,
   resolveCardAlignedDisplayOutcome,
   resolveCardAlignedDisplayPnl,
   resolveTodayPnlCloseDisplay,
@@ -33,6 +34,7 @@ import {
   sanitizeDisplayTpsl,
   TODAY_PNL_SIGNAL_DEDUPE_MS,
 } from "./today-autotrade-pnl-display.js";
+import { enrichTodayPnlTradesTimePrices } from "./today-autotrade-pnl-time-prices.js";
 import {
   qualifiesTodayPnlSettlementCard,
   resolveTodayPnlSourceBucket,
@@ -41,6 +43,7 @@ import {
 } from "./today-autotrade-pnl-sources.js";
 import { appendTodayPnlCopyTrades } from "./today-autotrade-pnl-copy.js";
 import { parseTodayPnlLeverageInput } from "./today-autotrade-pnl-leverage.js";
+import { parseEntryPrice } from "./card-price-fetch.js";
 
 const SETTLEMENT_SOURCE_TYPES = new Set(["kolvip", "telegram", "binance"]);
 
@@ -395,7 +398,12 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         trades.push(...copyJoin.trades);
       }
 
-      const deduped = dedupeTodayPnlTrades(trades);
+      const deduped = filterTodayPnlListTrades(dedupeTodayPnlTrades(trades));
+      const skipTimePrices =
+        String(req.query?.timePrices ?? "").trim().toLowerCase() === "skip";
+      if (!skipTimePrices) {
+        await enrichTodayPnlTradesTimePrices(deduped);
+      }
 
       let sumPnlUsdt = 0;
       let closedPnl = 0;
@@ -468,7 +476,15 @@ export function registerTodayAutotradePnlRoutes(app, { store }) {
         }
         leverageOverride = levParsed.value;
       }
-      const markOpts = leverageOverride != null ? { leverageOverride } : {};
+      let entryPriceOverride;
+      if (body.entryPrice != null && body.entryPrice !== "") {
+        const ep = parseEntryPrice(body.entryPrice);
+        if (ep != null && Number.isFinite(ep) && ep > 0) entryPriceOverride = ep;
+      }
+      const markOpts = {
+        ...(leverageOverride != null ? { leverageOverride } : {}),
+        ...(entryPriceOverride != null ? { entryPriceOverride } : {}),
+      };
 
       /** @type {Awaited<ReturnType<typeof computeTodayPnlOpenMark>>} */
       let result;

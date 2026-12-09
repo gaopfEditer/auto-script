@@ -537,7 +537,38 @@ export function formatBloggerYieldPct(row, opts = {}) {
   if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
     return `${base}（当时结算盈亏·未平）`;
   }
+  const fill = row?.entry_px ?? row?.entry_price;
+  const refOnly =
+    (fill == null || fill === "" || !Number.isFinite(Number(fill)) || Number(fill) <= 0) &&
+    String(row?.entry_px_kind ?? "") === "mark_at_open" &&
+    row?.ref_entry_px != null &&
+    Number.isFinite(Number(row.ref_entry_px));
+  if (refOnly && !row?.exit_from_kline && !row?.entry_from_kline) {
+    return `${base}（按参考开仓价）`;
+  }
   return base;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @param {(n: number|null|undefined) => string} [fmtPrice]
+ */
+export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) {
+  if (!row || typeof row !== "object") return "–";
+  const fill = row.entry_px ?? row.entry_price;
+  if (fill != null && fill !== "" && Number.isFinite(Number(fill)) && Number(fill) > 0) {
+    return fmtPrice(Number(fill));
+  }
+  const ref = row.ref_entry_px;
+  if (
+    String(row.entry_px_kind ?? "") === "mark_at_open" &&
+    ref != null &&
+    Number.isFinite(Number(ref)) &&
+    Number(ref) > 0
+  ) {
+    return `${fmtPrice(Number(ref))}（参考）`;
+  }
+  return "–";
 }
 
 /**

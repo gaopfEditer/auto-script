@@ -16,6 +16,7 @@ import {
 } from "../../../src/today-autotrade-pnl-leverage.js";
 import {
   buildMtmLockFromMarkResponse,
+  isSaneMtmLockForTrade,
   parseMtmLocksFromCache,
   recomputeLockedMtmPnlPct,
   serializeMtmLocksForCache,
@@ -30,6 +31,7 @@ defineOptions({ name: "TodayAutotradePnlView" });
 const MARGIN_CACHE = "today-pnl-margin-v2";
 const DISPLAY_CACHE = "today-pnl-display-v1";
 const SOURCE_FILTER_CACHE = "today-pnl-sources-v1";
+const CHANNEL_EXCLUDE_CACHE = "today-pnl-channels-exclude-v1";
 
 /** @type {{ id: string, label: string }[]} */
 const SOURCE_OPTIONS = [
@@ -57,7 +59,9 @@ const publishMessage = ref("");
 const hideSource = ref(false);
 const hideChannel = ref(false);
 /** @type {import('vue').Ref<Set<string>>} */
-const selectedSourceBuckets = ref(new Set(["kolvip"]));
+const selectedSourceBuckets = ref(new Set(["kolvip", "copy_trading", "telegram"]));
+/** @type {import('vue').Ref<Set<string>>} 点击后从列表隐藏对应频道 */
+const excludedChannelKeys = ref(new Set());
 /** @type {import('vue').Ref<Record<number, { status: string, locked?: boolean, pnlPct?: number, markError?: string, markPrice?: number, entryPrice?: number, isShort?: boolean, settledAt?: string }>>} */
 const mtmByCardId = ref({});
 const mtmSweepActive = ref(false);
@@ -116,6 +120,29 @@ function persistSourceFilterPrefs() {
   }
 }
 
+function loadChannelExcludePrefs() {
+  try {
+    const raw = localStorage.getItem(CHANNEL_EXCLUDE_CACHE);
+    if (!raw) return;
+    const j = JSON.parse(raw);
+    const arr = Array.isArray(j?.keys) ? j.keys.map((x) => String(x)) : [];
+    if (arr.length) excludedChannelKeys.value = new Set(arr);
+  } catch {
+    /* ignore */
+  }
+}
+
+function persistChannelExcludePrefs() {
+  try {
+    localStorage.setItem(
+      CHANNEL_EXCLUDE_CACHE,
+      JSON.stringify({ keys: [...excludedChannelKeys.value] }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
 /** @param {string} bucketId */
 function toggleSourceBucket(bucketId) {
   const next = new Set(selectedSourceBuckets.value);
@@ -127,7 +154,33 @@ function toggleSourceBucket(bucketId) {
   }
   selectedSourceBuckets.value = next;
   persistSourceFilterPrefs();
-  void ensureOpenPositionsSettled();
+  pruneSelectedIdsToVisibleRows();
+}
+
+/** @param {Record<string, unknown>} t */
+function channelFilterKey(t) {
+  const id = String(t.channelId ?? "").trim();
+  if (id) return `id:${id}`;
+  const name = String(t.channelName ?? "").trim();
+  return name ? `name:${name}` : "";
+}
+
+/** @param {string} key */
+function toggleChannelExclude(key) {
+  const next = new Set(excludedChannelKeys.value);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  excludedChannelKeys.value = next;
+  persistChannelExcludePrefs();
+  pruneSelectedIdsToVisibleRows();
+}
+
+function pruneSelectedIdsToVisibleRows() {
+  const visible = new Set(rows.value.map((t) => Number(t.cardId)));
+  const next = new Set([...selectedIds.value].filter((id) => visible.has(id)));
+  if (next.size !== selectedIds.value.size || [...next].some((id) => !selectedIds.value.has(id))) {
+    selectedIds.value = next;
+  }
 }
 
 /** @param {Record<string, unknown>} t */
@@ -223,7 +276,6 @@ async function load() {
     if (data.value?.queryDay) selectedDayYmd.value = String(data.value.queryDay);
     restoreMarginCache();
     pruneMtmLocksForTrades();
-    void ensureOpenPositionsSettled();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
     data.value = null;
@@ -278,7 +330,16 @@ function restoreMarginCache() {
     }
     const locks = parseMtmLocksFromCache(j);
     if (Object.keys(locks).length) {
-      mtmByCardId.value = { ...mtmByCardId.value, ...locks };
+      const tradeList = Array.isArray(data.value?.trades) ? data.value.trades : [];
+      /** @type {Record<number, Record<string, unknown>>} */
+      const sane = {};
+      for (const [id, lock] of Object.entries(locks)) {
+        const trade = tradeList.find((t) => Number(t.cardId) === Number(id));
+        if (trade && isSaneMtmLockForTrade(trade, lock)) sane[Number(id)] = lock;
+      }
+      if (Object.keys(sane).length) {
+        mtmByCardId.value = { ...mtmByCardId.value, ...sane };
+      }
     }
   } catch {
     /* ignore */
@@ -330,7 +391,28 @@ function refreshChannelRankSnapshot() {
 
 const trades = computed(() => (Array.isArray(data.value?.trades) ? data.value.trades : []));
 
-const filteredTrades = computed(() => trades.value.filter((t) => tradeInSourceFilter(t)));
+const tradesInSourceFilter = computed(() => trades.value.filter((t) => tradeInSourceFilter(t)));
+
+const filteredTrades = computed(() =>
+  tradesInSourceFilter.value.filter((t) => {
+    const k = channelFilterKey(t);
+    return !k || !excludedChannelKeys.value.has(k);
+  }),
+);
+
+const channelOptions = computed(() => {
+  /** @type {Map<string, string>} */
+  const map = new Map();
+  for (const t of tradesInSourceFilter.value) {
+    const key = channelFilterKey(t);
+    if (!key) continue;
+    const label = String(t.channelName || t.channelId || key).trim() || key;
+    if (!map.has(key)) map.set(key, label);
+  }
+  return [...map.entries()]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "zh-CN"));
+});
 
 function marginFor(t) {
   const id = String(t.cardId);
@@ -404,6 +486,8 @@ function enrichTrade(t) {
 
 const rows = computed(() => filteredTrades.value.map((t) => enrichTrade(t)));
 
+watch(rows, () => pruneSelectedIdsToVisibleRows());
+
 const summary = computed(() => {
   let sumPnlUsdt = 0;
   let closedPnl = 0;
@@ -457,21 +541,25 @@ const pickerSumPnl = computed(() => {
   return Math.round(s * 100) / 100;
 });
 
-function toggleSelectAll() {
-  if (allSelected.value) {
-    selectedIds.value = new Set();
-    return;
-  }
-  selectedIds.value = new Set(rows.value.map((t) => Number(t.cardId)));
+/** @param {Event} ev */
+function onSelectAllChange(ev) {
+  const checked = /** @type {HTMLInputElement} */ (ev.target).checked;
+  selectedIds.value = checked
+    ? new Set(rows.value.map((t) => Number(t.cardId)))
+    : new Set();
 }
 
-/** @param {number} cardId */
-function toggleRow(cardId) {
+/** @param {number} cardId @param {Event} ev */
+function onRowCheckChange(cardId, ev) {
+  const checked = /** @type {HTMLInputElement} */ (ev.target).checked;
   const next = new Set(selectedIds.value);
-  if (next.has(cardId)) next.delete(cardId);
-  else next.add(cardId);
+  if (checked) next.add(cardId);
+  else next.delete(cardId);
   selectedIds.value = next;
 }
+
+/** 批量改保证金/杠杆：当前来源下全部行（含频道隐藏、含实时带单），不受频道筛选影响 */
+const tradesForBatchOverrides = computed(() => tradesInSourceFilter.value);
 
 function applyBatchMargin() {
   const m = Number(batchMarginInput.value);
@@ -481,7 +569,7 @@ function applyBatchMargin() {
   }
   error.value = "";
   const next = { ...marginOverrides.value };
-  for (const t of filteredTrades.value) {
+  for (const t of tradesForBatchOverrides.value) {
     next[String(t.cardId)] = m;
   }
   marginOverrides.value = next;
@@ -495,7 +583,7 @@ function applyBatchLeverage() {
   }
   error.value = "";
   leverageOverrides.value = applyTodayPnlLeverageBatch(
-    filteredTrades.value,
+    tradesForBatchOverrides.value,
     leverageOverrides.value,
     parsed.value,
   );
@@ -582,7 +670,13 @@ function fmtRowPnl(t) {
 
 /** @param {number} cardId @param {{ force?: boolean }} [opts] */
 async function markOneOpenRow(cardId, opts = {}) {
-  if (!opts.force && isMtmLocked(cardId)) return;
+  const existing = mtmByCardId.value[cardId];
+  if (!opts.force && (isMtmLocked(cardId) || existing?.status === "pending")) return;
+  if (opts.force) {
+    const next = { ...mtmByCardId.value };
+    delete next[cardId];
+    mtmByCardId.value = next;
+  }
   mtmInFlight += 1;
   mtmSweepActive.value = true;
   mtmByCardId.value = {
@@ -594,9 +688,13 @@ async function markOneOpenRow(cardId, opts = {}) {
       filteredTrades.value.find((t) => Number(t.cardId) === cardId) ??
       trades.value.find((t) => Number(t.cardId) === cardId);
     const markLev = row ? leverageFor(row) : undefined;
+    const entryHint = row
+      ? row.entryPrice ?? row.entryPriceDisplay
+      : undefined;
     const j = await markTodayPnlOpenCard(cardId, {
       day: selectedDayYmd.value,
       leverage: markLev,
+      entryPrice: entryHint,
     });
     if (j?.skipped) {
       const next = { ...mtmByCardId.value };
@@ -606,6 +704,13 @@ async function markOneOpenRow(cardId, opts = {}) {
     }
     if (j?.ok) {
       const locked = buildMtmLockFromMarkResponse(j, row ?? {});
+      if (locked.status === "error") {
+        mtmByCardId.value = {
+          ...mtmByCardId.value,
+          [cardId]: locked,
+        };
+        return;
+      }
       mtmByCardId.value = {
         ...mtmByCardId.value,
         [cardId]: locked,
@@ -633,22 +738,42 @@ async function markOneOpenRow(cardId, opts = {}) {
   }
 }
 
-function ensureOpenPositionsSettled() {
-  const open = filteredTrades.value.filter((t) => !t.closed);
-  for (const t of open) {
-    void markOneOpenRow(Number(t.cardId));
-  }
-}
+const MTM_MARK_CONCURRENCY = 4;
 
 /** @param {boolean} [force] 手动「统一按现价结算」为 true，会覆盖已锁定结果 */
 async function settleOpenPositions(force = false) {
   const open = filteredTrades.value.filter((t) => !t.closed);
-  await Promise.all(open.map((t) => markOneOpenRow(Number(t.cardId), { force })));
+  if (!open.length) return { total: 0, ok: 0, fail: 0 };
+  let idx = 0;
+  async function worker() {
+    while (idx < open.length) {
+      const t = open[idx++];
+      await markOneOpenRow(Number(t.cardId), { force });
+    }
+  }
+  const workers = Math.min(MTM_MARK_CONCURRENCY, open.length);
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+  let ok = 0;
+  for (const t of open) {
+    const s = mtmByCardId.value[Number(t.cardId)];
+    if (s?.status === "ok" && s?.locked) ok += 1;
+  }
+  return { total: open.length, ok, fail: open.length - ok };
 }
 
 /** 一次性市价结算完成后刷新右侧频道 TOP5 */
 async function onSettleOnceClick() {
-  await settleOpenPositions(true);
+  error.value = "";
+  const open = filteredTrades.value.filter((t) => !t.closed);
+  if (!open.length) {
+    error.value =
+      "当前来源/频道筛选下没有未平仓行，无法按现价结算。请勾选「实时带单」或「telegram」等来源。";
+    return;
+  }
+  const sum = await settleOpenPositions(true);
+  if (sum.fail > 0) {
+    error.value = `现价结算：${sum.ok}/${sum.total} 笔已锁定；${sum.fail} 笔失败（无入场价、币种「待补充」或拉价失败，可看各行盈亏列）。`;
+  }
   refreshChannelRankSnapshot();
 }
 
@@ -723,10 +848,26 @@ function outcomeLabel(t) {
 
 /** @param {Record<string, unknown>} t */
 function fmtMtmSettlePrice(t) {
-  if (t.closed || !t.mtmLocked || t.mtmMarkPrice == null) return "—";
+  if (t.mtmMarkPrice == null) return "—";
   const p = Number(t.mtmMarkPrice);
   if (!Number.isFinite(p)) return "—";
   return String(p);
+}
+
+/** @param {Record<string, unknown>} t */
+function fmtSettlePrice(t) {
+  if (t.mtmLocked && t.mtmMarkPrice != null) return fmtMtmSettlePrice(t);
+  if (!t.closed && t.mtmMarkPrice != null && t.mtmStatus === "ok") return fmtMtmSettlePrice(t);
+  if (t.closed) return fmtPlanPrice(t.exitPriceDisplay);
+  return "—";
+}
+
+/** @param {Record<string, unknown>} t */
+function settlePriceIsMtm(t) {
+  return Boolean(
+    (t.mtmLocked || (!t.closed && t.mtmMarkPrice != null && t.mtmStatus === "ok")) &&
+      t.mtmMarkPrice != null,
+  );
 }
 
 /** @param {string | null | undefined} v */
@@ -774,9 +915,7 @@ function fmtCloseTime(t) {
 
 /** @param {Record<string, unknown>} t */
 function fmtPickerExitPrice(t) {
-  if (t.mtmLocked && t.mtmMarkPrice != null) return fmtMtmSettlePrice(t);
-  if (t.closed) return fmtPlanPrice(t.exitPriceDisplay);
-  return "—";
+  return fmtSettlePrice(t);
 }
 
 function restartAutoRefresh() {
@@ -792,6 +931,7 @@ watch(isViewingToday, () => restartAutoRefresh());
 onMounted(() => {
   loadDisplayPrefs();
   loadSourceFilterPrefs();
+  loadChannelExcludePrefs();
   void load();
   restartAutoRefresh();
 });
@@ -850,37 +990,61 @@ onUnmounted(() => {
           {{ opt.label }}
         </button>
       </div>
-      <div class="toolbar-row">
-        <label class="batch-label">批量保证金 (U)</label>
-        <input
-          v-model="batchMarginInput"
-          type="number"
-          min="0.01"
-          step="0.01"
-          class="margin-inp batch"
-          placeholder="如 100"
-        />
-        <label class="batch-label">批量设置杠杆 (x)</label>
-        <input
-          v-model="batchLeverageInput"
-          type="number"
-          :min="TODAY_PNL_LEVERAGE_MIN"
-          :max="TODAY_PNL_LEVERAGE_MAX"
-          step="1"
-          class="margin-inp batch"
-          placeholder="如 20"
-        />
+      <div
+        v-if="channelOptions.length"
+        class="toolbar-row channel-filter-row"
+        role="group"
+        aria-label="频道筛选"
+      >
+        <span class="batch-label">频道</span>
+        <span class="channel-filter-hint">点亮=展示；点灭=从列表隐藏</span>
         <button
+          v-for="ch in channelOptions"
+          :key="ch.key"
           type="button"
-          class="btn-secondary"
-          title="将杠杆应用到当前来源筛选下全部行"
-          @click="applyBatchLeverage"
+          class="btn-secondary channel-chip"
+          :class="{ on: !excludedChannelKeys.has(ch.key), off: excludedChannelKeys.has(ch.key) }"
+          :title="excludedChannelKeys.has(ch.key) ? '点击恢复展示' : '点击从列表隐藏该频道全部行'"
+          @click="toggleChannelExclude(ch.key)"
         >
-          应用到全部
+          {{ ch.label }}
         </button>
-        <button type="button" class="btn-secondary" @click="resetAllLeverages">恢复默认杠杆</button>
-        <button type="button" class="btn-secondary" @click="applyBatchMargin">应用到全部</button>
-        <button type="button" class="btn-secondary" @click="resetAllMargins">恢复默认基数</button>
+      </div>
+      <div class="toolbar-row batch-tools-row">
+        <div class="batch-field-group">
+          <label class="batch-label">批量保证金 (U)</label>
+          <input
+            v-model="batchMarginInput"
+            type="number"
+            min="0.01"
+            step="0.01"
+            class="margin-inp batch"
+            placeholder="如 100"
+          />
+          <button type="button" class="btn-secondary" @click="applyBatchMargin">应用到全部</button>
+          <button type="button" class="btn-secondary" @click="resetAllMargins">恢复默认基数</button>
+        </div>
+        <div class="batch-field-group">
+          <label class="batch-label">批量杠杆 (x)</label>
+          <input
+            v-model="batchLeverageInput"
+            type="number"
+            :min="TODAY_PNL_LEVERAGE_MIN"
+            :max="TODAY_PNL_LEVERAGE_MAX"
+            step="1"
+            class="margin-inp batch"
+            placeholder="如 20"
+          />
+          <button
+            type="button"
+            class="btn-secondary"
+            title="当前来源下全部行（含频道隐藏与实时带单）"
+            @click="applyBatchLeverage"
+          >
+            应用到全部
+          </button>
+          <button type="button" class="btn-secondary" @click="resetAllLeverages">恢复默认杠杆</button>
+        </div>
         <button
           type="button"
           class="btn-secondary"
@@ -934,7 +1098,7 @@ onUnmounted(() => {
                 :checked="allSelected"
                 :indeterminate="someSelected && !allSelected"
                 aria-label="全选"
-                @change="toggleSelectAll"
+                @change="onSelectAllChange"
               />
             </th>
             <th>来源</th>
@@ -961,7 +1125,7 @@ onUnmounted(() => {
                 type="checkbox"
                 :checked="selectedIds.has(Number(t.cardId))"
                 :aria-label="`选择 ${t.uid}`"
-                @change="toggleRow(Number(t.cardId))"
+                @change="onRowCheckChange(Number(t.cardId), $event)"
               />
             </td>
             <td>
@@ -1058,9 +1222,9 @@ onUnmounted(() => {
                 t.mtmLocked && t.mtmSettledAt ? `锁定于 ${t.mtmSettledAt}` : undefined
               "
             >
-              <template v-if="t.mtmLocked">
-                {{ fmtMtmSettlePrice(t) }}
-                <span class="mtm-settle-tag">（市价结算）</span>
+              <template v-if="fmtSettlePrice(t) !== '—'">
+                {{ fmtSettlePrice(t) }}
+                <span v-if="settlePriceIsMtm(t)" class="mtm-settle-tag">（市价结算）</span>
               </template>
               <span v-else class="muted">—</span>
             </td>
@@ -1068,6 +1232,9 @@ onUnmounted(() => {
         </tbody>
       </table>
     </section>
+    <p v-else-if="!loading && tradesInSourceFilter.length" class="empty">
+      当前筛选下无可展示卡（可恢复上方「频道」或勾选其它「来源」）。
+    </p>
     <p v-else-if="!loading && trades.length" class="empty">
       当前来源筛选下无可展示卡，可勾选「实时带单」或「telegram」。
     </p>
@@ -1445,6 +1612,20 @@ onUnmounted(() => {
   align-items: center;
   gap: 0.5rem;
 }
+.batch-tools-row {
+  align-items: flex-end;
+  gap: 1rem 1.25rem;
+}
+.batch-field-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 10px;
+  background: #232428;
+  border: 1px solid #3d3f45;
+}
 .batch-label {
   font-size: 0.85rem;
   color: #b5bac1;
@@ -1469,10 +1650,25 @@ onUnmounted(() => {
   cursor: default;
 }
 .hide-toggle.on,
-.source-chip.on {
+.source-chip.on,
+.channel-chip.on {
   background: rgba(88, 101, 242, 0.22);
   border-color: rgba(88, 101, 242, 0.55);
   color: #c7ceff;
+}
+.channel-chip.off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.channel-filter-row {
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+}
+.channel-filter-hint {
+  font-size: 0.75rem;
+  color: #72767d;
+  margin-right: 0.25rem;
 }
 .source-filter-row {
   margin-bottom: 0.15rem;

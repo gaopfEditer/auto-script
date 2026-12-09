@@ -15,6 +15,7 @@ import {
 } from "../lib/kolvipSigTimeFmt.js";
 import {
   enrichBloggerDetailForDisplay,
+  formatBloggerEntryPx,
   formatBloggerYieldPct,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
@@ -336,6 +337,7 @@ export function useKolvipSig() {
       if (blogger.value) {
         blogger.value = { ...blogger.value, open: built.open };
       }
+      await loadBlogger();
     } catch (e) {
       realtimeSettleError.value = e instanceof Error ? e.message : String(e);
     } finally {
@@ -604,6 +606,11 @@ export function useKolvipSig() {
     return formatBloggerYieldPct(row);
   }
 
+  /** @param {Record<string, unknown>} row */
+  function fmtEntryPx(row) {
+    return formatBloggerEntryPx(row, fmtPrice);
+  }
+
   function rowYieldUp(row) {
     const y = rowDisplayYieldPct(row);
     return y != null && Number.isFinite(y) && y > 0.01;
@@ -782,6 +789,7 @@ export function useKolvipSig() {
     fmtR,
     fmtPct,
     fmtRowYield,
+    fmtEntryPx,
     rowYieldUp,
     rowYieldDn,
     sideLabel,

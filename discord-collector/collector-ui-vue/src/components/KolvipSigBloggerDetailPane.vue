@@ -305,7 +305,7 @@ function fmtCapture(v) {
                     <td class="n">{{ sig.fmtOpenNotionalU(s) }}</td>
                     <td class="n">{{ sig.fmtOpenNotionalMultiple(s) }}</td>
                     <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-                    <td class="n">{{ sig.fmtPrice(s.entry_px ?? s.entry_price ?? s.mark_price) }}</td>
+                    <td class="n">{{ sig.fmtEntryPx(s) }}</td>
                     <td class="kv-muted">–</td>
                     <td class="n">
                       {{ sig.isRealtimeLockedRow(s) ? sig.fmtOpenRowExitPrice(s) : "–" }}
@@ -364,7 +364,7 @@ function fmtCapture(v) {
                   <td class="n" :class="s.mae_pct < 0 ? 'dn' : ''">{{ fmtPathPct(s.mae_pct) }}</td>
                   <td class="n">{{ fmtCapture(s.capture_ratio) }}</td>
                   <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
-                  <td class="n">{{ sig.fmtPrice(s.entry_px) }}</td>
+                  <td class="n">{{ sig.fmtEntryPx(s) }}</td>
                   <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
                   <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
                 </tr>

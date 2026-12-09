@@ -26,14 +26,15 @@ export async function fetchTodayAutotradePnl(dayYmd) {
  */
 /**
  * @param {number} cardId
- * @param {string | { day?: string, leverage?: number }} [dayOrOpts]
- *   `YYYY-MM-DD` 或 `{ day, leverage }`（实时带单合成 id 定位 / 展示杠杆覆盖）
+ * @param {string | { day?: string, leverage?: number, entryPrice?: string|number }} [dayOrOpts]
+ *   `YYYY-MM-DD` 或 `{ day, leverage, entryPrice }`（实时带单合成 id / 列表入场价覆盖）
  */
 export async function markTodayPnlOpenCard(cardId, dayOrOpts) {
   const opts =
     dayOrOpts != null && typeof dayOrOpts === "object" ? dayOrOpts : { day: dayOrOpts };
   const d = String(opts.day ?? "").trim();
   const lev = Number(opts.leverage);
+  const entryPrice = opts.entryPrice;
   const res = await fetch("/api/local/today-autotrade-pnl/mark-open", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,6 +42,7 @@ export async function markTodayPnlOpenCard(cardId, dayOrOpts) {
       cardId,
       ...(d ? { day: d } : {}),
       ...(Number.isFinite(lev) && lev > 0 ? { leverage: lev } : {}),
+      ...(entryPrice != null && entryPrice !== "" ? { entryPrice } : {}),
     }),
   });
   const j = await res.json().catch(() => ({}));

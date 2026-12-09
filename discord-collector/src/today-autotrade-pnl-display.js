@@ -71,6 +71,21 @@ export function priceSaneForSymbol(symbol, price) {
 }
 
 /**
+ * 按市价结算：现价须合法，且相对已知入场价不能离谱（防错符号/错所兜底价）。
+ * @param {unknown} symbol
+ * @param {number | null | undefined} entry
+ * @param {number | null | undefined} mark
+ */
+export function isPlausibleMarkPriceForEntry(symbol, entry, mark) {
+  const px = Number(mark);
+  if (!Number.isFinite(px) || px <= 0) return false;
+  if (!priceSaneForSymbol(symbol, px)) return false;
+  const ent = Number(entry);
+  if (!Number.isFinite(ent) || ent <= 0) return true;
+  return levelNearAnchor(ent, px, 2.5);
+}
+
+/**
  * @param {number} anchor
  * @param {number} level
  * @param {number} [maxRatio]
@@ -406,6 +421,60 @@ function pickRicherTodayPnlTrade(a, b) {
  * @param {Record<string, unknown>[]} trades
  * @param {number} [windowMs]
  */
+const INVALID_TODAY_PNL_SYMBOL_TEXT = new Set(["待补充", "—", "-", "TBD", "N/A", "待完善"]);
+
+/**
+ * 今日盈亏列表：须为可交易的合约币种（非占位/空）。
+ * @param {unknown} symbol
+ */
+export function isValidTodayPnlListSymbol(symbol) {
+  const raw = String(symbol ?? "").trim();
+  if (!raw || INVALID_TODAY_PNL_SYMBOL_TEXT.has(raw)) return false;
+  const bare = bareTradeSymbol(raw);
+  if (!bare || bare.length < 2 || bare.length > 24) return false;
+  return /^[A-Z0-9]+$/.test(bare);
+}
+
+/** @param {unknown} sl */
+function isTodayPnlPlaceholderSlText(sl) {
+  const s = String(sl ?? "").trim();
+  if (!s) return false;
+  if (/同频道|同頻道|都有啊|频道发|參考上一|参考上一/i.test(s)) return true;
+  return parsePrice(s) == null && !/^\d/.test(s);
+}
+
+/**
+ * 止盈跟进/占位卡/闲聊——不应出现在今日盈亏表。
+ * @param {Record<string, unknown>} t
+ */
+export function isTodayPnlNonTradeListRow(t) {
+  const symOk = isValidTodayPnlListSymbol(t.symbol);
+  const brief = String(t.brief ?? "");
+  const sl = t.stopLossPrice;
+
+  if (!symOk) {
+    if (INVALID_TODAY_PNL_SYMBOL_TEXT.has(String(t.symbol ?? "").trim())) return true;
+    if (isTodayPnlPlaceholderSlText(sl)) return true;
+    if (/tp\d|止盈|留底|倍盈利|手動|手动\s*tp|掛\s*0\.\d+\s*止損/i.test(brief)) return true;
+    return true;
+  }
+
+  if (/你看看你的|哈哈哈哈|@Mikeaster|看看你的多單/i.test(brief)) {
+    const slNum = parsePrice(sl);
+    const tps = Array.isArray(t.takeProfitPrices) ? t.takeProfitPrices : [];
+    if (slNum == null && !tps.length) return true;
+  }
+
+  return false;
+}
+
+/**
+ * @param {Record<string, unknown>[]} trades
+ */
+export function filterTodayPnlListTrades(trades) {
+  return (trades ?? []).filter((t) => !isTodayPnlNonTradeListRow(t));
+}
+
 export function dedupeTodayPnlTrades(trades, windowMs = TODAY_PNL_SIGNAL_DEDUPE_MS) {
   const win = Number(windowMs) > 0 ? Number(windowMs) : TODAY_PNL_SIGNAL_DEDUPE_MS;
   const sorted = [...trades].sort((a, b) => tradeSignalMs(a) - tradeSignalMs(b));

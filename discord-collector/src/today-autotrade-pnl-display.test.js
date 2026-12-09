@@ -15,6 +15,9 @@ import {
   resolveCardAlignedDisplayPnl,
   resolveCardAlignedDisplayOutcome,
   dedupeTodayPnlTrades,
+  filterTodayPnlListTrades,
+  isValidTodayPnlListSymbol,
+  isTodayPnlNonTradeListRow,
   TODAY_PNL_SIGNAL_DEDUPE_MS,
 } from "./today-autotrade-pnl-display.js";
 
@@ -371,6 +374,35 @@ describe("reconcileDisplayOutcome", () => {
 
   it("fixes stop_loss label when pnl is positive", () => {
     assert.equal(reconcileDisplayOutcome("stop_loss", 12.5), "take_profit");
+  });
+});
+
+describe("filterTodayPnlListTrades", () => {
+  it("drops 待补充 and tp follow-ups", () => {
+    assert.equal(isValidTodayPnlListSymbol("待补充"), false);
+    assert.equal(
+      isTodayPnlNonTradeListRow({
+        symbol: "待补充",
+        stopLossPrice: "同频道发的",
+        brief: "tp2止盈   6倍盈利",
+      }),
+      true,
+    );
+    const out = filterTodayPnlListTrades([
+      { symbol: "待补充", brief: "x", stopLossPrice: "同频道发的" },
+      {
+        symbol: "TRUSTUSDT",
+        brief: "#TRUST",
+        stopLossPrice: "0.06415",
+        takeProfitPrices: ["0.08"],
+      },
+      {
+        symbol: "MIKEASTERUSDT",
+        brief: "@Mikeaster 你看看你的多單，哈哈哈哈",
+      },
+    ]);
+    assert.equal(out.length, 1);
+    assert.equal(out[0].symbol, "TRUSTUSDT");
   });
 });
 

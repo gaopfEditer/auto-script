@@ -12,6 +12,10 @@ import {
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
+import {
+  appendMultipleLine,
+  copyOpenNotionalMultipleForCard,
+} from "./taskos-copy-open-notional-multiple.js";
 import { isShortDirection } from "./card-direction.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
@@ -1053,11 +1057,21 @@ export function mapOperateCopyTradeCard(card) {
     if (entry) headline += ` · 入场 ${entry}`;
   }
   const text = headline ? `${headline}\n${clip(baseText, 220)}` : clip(baseText, 240);
+  // 跟单气泡：按 auto-script 博主明细「倍数 = 本笔开仓价值 ÷ 该带单员上月日历月平均开仓价值」补一行
+  let openNotionalMultiple = null;
+  try {
+    openNotionalMultiple = copyOpenNotionalMultipleForCard(card, leadId);
+  } catch {
+    openNotionalMultiple = null;
+  }
+  const textWithMultiple = openNotionalMultiple
+    ? appendMultipleLine(text, openNotionalMultiple.line)
+    : text;
   const payload = {
     symbol,
     direction,
     title: name,
-    text,
+    text: textWithMultiple,
     channel: name,
     cardId: tweetId,
     entry,

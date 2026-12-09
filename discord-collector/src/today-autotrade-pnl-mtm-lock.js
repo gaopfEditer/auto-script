@@ -3,12 +3,15 @@
  */
 import { isShortDirection } from "./card-direction.js";
 import { alignPnlWithOutcome, calcLeveragePnl, parseEntryPrice } from "./card-price-math.js";
+import { isPlausibleMarkPriceForEntry } from "./today-autotrade-pnl-display.js";
 
 /**
  * @param {Record<string, unknown>} trade
  */
 export function resolveTradeMtmEntry(trade) {
-  const fromTrade = parseEntryPrice(trade.entryPrice ?? trade.entryPriceDisplay);
+  const fromTrade = parseEntryPrice(
+    trade.entryPrice ?? trade.entryPriceDisplay ?? trade.entry_price,
+  );
   if (fromTrade != null && Number.isFinite(fromTrade) && fromTrade > 0) return fromTrade;
   return null;
 }
@@ -24,12 +27,32 @@ export function resolveTradeMtmIsShort(trade) {
  * @param {Record<string, unknown>} markJson mark-open 响应
  * @param {Record<string, unknown>} trade
  */
+/**
+ * @param {Record<string, unknown>} trade
+ * @param {{ markPrice?: number, entryPrice?: number }} lock
+ */
+export function isSaneMtmLockForTrade(trade, lock) {
+  const sym = String(trade.symbol ?? "").trim();
+  const entry =
+    lock.entryPrice != null && Number.isFinite(Number(lock.entryPrice))
+      ? Number(lock.entryPrice)
+      : resolveTradeMtmEntry(trade);
+  const mark = Number(lock.markPrice);
+  return isPlausibleMarkPriceForEntry(sym, entry, mark);
+}
+
 export function buildMtmLockFromMarkResponse(markJson, trade) {
   const markPrice = Number(markJson.markPrice);
   const entryRaw = markJson.entryPrice != null ? Number(markJson.entryPrice) : resolveTradeMtmEntry(trade);
   const isShort =
     markJson.isShort != null ? Boolean(markJson.isShort) : resolveTradeMtmIsShort(trade);
   const pnlPct = Number(markJson.pnlPct);
+  if (!isSaneMtmLockForTrade(trade, { markPrice, entryPrice: entryRaw })) {
+    return {
+      status: "error",
+      markError: "现价与入场价不匹配，未锁定",
+    };
+  }
   return {
     status: "ok",
     locked: true,

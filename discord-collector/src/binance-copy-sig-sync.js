@@ -16,6 +16,7 @@ import {
   enrichCopyCardsOpenSnapshots,
   isCopySettlementOpen,
 } from "./binance-copy-open-snapshot.js";
+import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
 import {
   buildCopyLeadProfile,
   mergeEnabledCopyLeadsIntoRankList,
@@ -207,6 +208,14 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
       row.open_notional_usdt = openNotionalUsdt;
       row.notional = displayU;
     }
+  }
+  const pricing = resolveCopyCardEntryFields(card);
+  if (pricing.fillEntry != null) {
+    row.entry_px = pricing.fillEntry;
+    if (pricing.entry_px_kind) row.entry_px_kind = pricing.entry_px_kind;
+  } else if (pricing.refEntry != null) {
+    row.ref_entry_px = pricing.refEntry;
+    row.entry_px_kind = pricing.entry_px_kind ?? "mark_at_open";
   }
   if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
   return row;

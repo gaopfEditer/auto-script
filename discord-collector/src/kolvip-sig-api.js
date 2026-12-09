@@ -25,6 +25,7 @@ import {
   enrichBloggerDetailForDisplay,
 } from "./kolvip-sig-blogger-display.js";
 import { fetchKolvipRealtimePrices } from "./kolvip-sig-realtime-prices.js";
+import { enrichBloggerDetailTimePrices } from "./kolvip-sig-blogger-time-prices.js";
 import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
 import { createLogger } from "./logger.js";
 
@@ -398,9 +399,23 @@ export function registerKolvipSigRoutes(app, cardStore) {
           enrichCopyBloggerMissingCoins(name, /** @type {Record<string, unknown>} */ (detail)),
         );
       }
-      const displayReady = enrichBloggerDetailForDisplay(
+      let displayReady = enrichBloggerDetailForDisplay(
         /** @type {Record<string, unknown>} */ (detail),
       );
+      const skipTimePrices = String(req.query.timePrices ?? "").toLowerCase() === "skip";
+      if (!skipTimePrices) {
+        try {
+          displayReady = await enrichBloggerDetailTimePrices(
+            /** @type {Record<string, unknown>} */ (displayReady),
+            { maxRows: 80 },
+          );
+          displayReady = enrichBloggerDetailForDisplay(
+            /** @type {Record<string, unknown>} */ (displayReady),
+          );
+        } catch (e) {
+          log.warn(`time-prices enrich: ${/** @type {Error} */ (e).message}`);
+        }
+      }
       res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...displayReady });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });

@@ -15,8 +15,13 @@ import {
 } from "./card-price-fetch.js";
 import {
   resolveMarkEntryPriceForDisplay,
+  resolveTodayPnlEntryDisplay,
   resolveTodayPnlMarkContext,
+  resolveTodayPnlOpenAt,
+  isPlausibleMarkPriceForEntry,
 } from "./today-autotrade-pnl-display.js";
+import { fetchKlinesForCard } from "./card-price-fetch.js";
+import { klineOpenAtTime } from "./kolvip-sig-blogger-time-prices.js";
 
 /** @param {string} code */
 export function markOpenUserMessage(code) {
@@ -42,17 +47,52 @@ export function resolveMarkEntryPrice(card) {
 }
 
 /**
+ * 按现价结算用入场价：执行锚点 → 展示字段 → 发单时刻 1m K 线开盘。
+ * @param {Record<string, unknown>} card
+ */
+export async function resolveMarkEntryPriceAsync(card) {
+  const anchor = resolveMarkEntryPrice(card);
+  if (anchor != null && Number.isFinite(anchor) && anchor > 0) return anchor;
+  const disp = resolveTodayPnlEntryDisplay(card);
+  const fromNum = parseEntryPrice(disp.entryPrice);
+  if (fromNum != null && fromNum > 0) return fromNum;
+  const fromText = parseEntryPrice(disp.entryPriceDisplay);
+  if (fromText != null && fromText > 0) return fromText;
+  const sym = String(card.symbol ?? "").trim();
+  if (!sym || sym === "待补充") return null;
+  const openAt = resolveTodayPnlOpenAt(card, {});
+  const ms = Date.parse(String(openAt ?? card.signalAt ?? ""));
+  if (!Number.isFinite(ms)) return null;
+  try {
+    const klines = await fetchKlinesForCard(
+      sym,
+      "crypto",
+      ms - 5 * 60_000,
+      ms + 5 * 60_000,
+      "1m",
+    );
+    const px = klineOpenAtTime(klines, ms);
+    return px != null && px > 0 ? px : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 已入场：复用评估强制现价逻辑；未入场：计划入场价 × 现价。
  * @param {ReturnType<typeof import("./card-archive-service.js").archiveCardToClient>} card
  */
 /**
  * @param {Record<string, unknown>} card
- * @param {{ leverageOverride?: number }} [opts]
+ * @param {{ leverageOverride?: number, entryPriceOverride?: number }} [opts]
  */
 export async function computeTodayPnlOpenMark(card, opts = {}) {
   const levRaw = Number(opts.leverageOverride);
   const leverageOverride =
     Number.isFinite(levRaw) && levRaw > 0 ? levRaw : undefined;
+  const entryOvRaw = Number(opts.entryPriceOverride);
+  const entryPriceOverride =
+    Number.isFinite(entryOvRaw) && entryOvRaw > 0 ? entryOvRaw : undefined;
   if (isProgressTerminal(card.progress)) {
     return { ok: false, skip: true, reason: "closed" };
   }
@@ -82,7 +122,9 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
     };
   }
 
-  const entry = resolveMarkEntryPrice(card);
+  const entry =
+    entryPriceOverride ??
+    (await resolveMarkEntryPriceAsync(card));
   if (entry == null || !Number.isFinite(entry) || entry <= 0) {
     return { ok: false, error: "no_entry", markError: markOpenUserMessage("no_entry") };
   }
@@ -95,6 +137,13 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
     const px = Number(tick?.price);
     if (!Number.isFinite(px) || px <= 0) {
       return { ok: false, error: "price_invalid", markError: markOpenUserMessage("price_invalid") };
+    }
+    if (!isPlausibleMarkPriceForEntry(sym, entry, px)) {
+      return {
+        ok: false,
+        error: "price_invalid",
+        markError: "现价与入场价不匹配，已拒绝结算",
+      };
     }
     const pnl = calcLeveragePnl(entry, px, isShort, effectiveLev);
     const raw = pnl ? Math.round(pnl.pnlPctOnMargin * 100) / 100 : 0;
@@ -122,7 +171,7 @@ export async function computeTodayPnlOpenMark(card, opts = {}) {
 /**
  * 实时带单合成行：按 entry × 现价 × 杠杆浮盈（不写库）。
  * @param {Record<string, unknown>} trade today-pnl 行（historyRowToTodayPnlCopyTrade）
- * @param {{ leverageOverride?: number }} [opts]
+ * @param {{ leverageOverride?: number, entryPriceOverride?: number }} [opts]
  */
 export async function computeTodayPnlCopyOpenMark(trade, opts = {}) {
   const levOverrideRaw = Number(opts.leverageOverride);
@@ -136,7 +185,32 @@ export async function computeTodayPnlCopyOpenMark(trade, opts = {}) {
     return { ok: false, error: "no_symbol", markError: markOpenUserMessage("no_symbol") };
   }
 
-  const entry = parseEntryPrice(trade.entryPrice);
+  const entryOvRaw = Number(opts.entryPriceOverride);
+  const entryOverride =
+    Number.isFinite(entryOvRaw) && entryOvRaw > 0 ? entryOvRaw : undefined;
+  let entry =
+    entryOverride ??
+    parseEntryPrice(trade.entryPrice) ??
+    parseEntryPrice(trade.entryPriceDisplay);
+  if (entry == null || !Number.isFinite(entry) || entry <= 0) {
+    const sym = String(trade.symbol ?? "").trim();
+    const ms = Date.parse(String(trade.openAt ?? trade.orderAt ?? trade.signalAt ?? ""));
+    if (sym && Number.isFinite(ms)) {
+      try {
+        const klines = await fetchKlinesForCard(
+          sym,
+          "crypto",
+          ms - 5 * 60_000,
+          ms + 5 * 60_000,
+          "1m",
+        );
+        const px = klineOpenAtTime(klines, ms);
+        if (px != null && px > 0) entry = px;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   if (entry == null || !Number.isFinite(entry) || entry <= 0) {
     return { ok: false, error: "no_entry", markError: markOpenUserMessage("no_entry") };
   }
@@ -152,6 +226,13 @@ export async function computeTodayPnlCopyOpenMark(trade, opts = {}) {
     const px = Number(tick?.price);
     if (!Number.isFinite(px) || px <= 0) {
       return { ok: false, error: "price_invalid", markError: markOpenUserMessage("price_invalid") };
+    }
+    if (!isPlausibleMarkPriceForEntry(sym, entry, px)) {
+      return {
+        ok: false,
+        error: "price_invalid",
+        markError: "现价与入场价不匹配，已拒绝结算",
+      };
     }
     const pnl = calcLeveragePnl(entry, px, isShort, lev);
     const raw = pnl ? Math.round(pnl.pnlPctOnMargin * 100) / 100 : 0;
