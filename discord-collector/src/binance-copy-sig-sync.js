@@ -3,12 +3,6 @@
  */
 import { createLogger } from "./logger.js";
 import { config } from "./config.js";
-import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
-import {
-  buildOpenNotionalMeta,
-  openNotionalUsdtFromCard,
-  roundOpenNotionalU,
-} from "./binance-copy-open-notional.js";
 import {
   BINANCE_COPY_SIG_RANGES,
   saveBinanceCopySigBlogger,
@@ -49,6 +43,12 @@ import {
   resolveCopyTradeSymbol,
   shortCoinLabel,
 } from "./binance-copy-trade-symbol.js";
+import { bloggerCumulativeReturnPct } from "./kolvip-sig-blogger-display.js";
+import {
+  buildOpenNotionalMeta,
+  openNotionalUsdtFromCard,
+  roundOpenNotionalU,
+} from "./binance-copy-open-notional.js";
 
 export { augmentCopyStatFromLeadRow } from "./binance-copy-stat-augment.js";
 
@@ -140,6 +140,9 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
   const sig = card?.signal && typeof card.signal === "object" ? card.signal : {};
   const st = sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
   const path = sig.copy_path && typeof sig.copy_path === "object" ? sig.copy_path : {};
+  const excursion =
+    (path.excursion && typeof path.excursion === "object" ? path.excursion : null) ||
+    (sig.path_excursion && typeof sig.path_excursion === "object" ? sig.path_excursion : null);
   const rt = sig.round_trip && typeof sig.round_trip === "object" ? sig.round_trip : {};
   const legs =
     sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
@@ -157,13 +160,18 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     card.created_at ??
     "";
   const closeTime = st.close_time ?? rt.close_time ?? legs.close_time ?? st.settled_at ?? "";
+  const entryRaw = legs.open_entry_px ?? legs.entry_px ?? st.entry_px ?? sig.entry ?? path.entry;
   const exitRaw = legs.close_exit_px ?? st.exit_px ?? rt.exit_px ?? legs.exit_px ?? path.exit;
-  const pricing = resolveCopyCardEntryFields(card);
-  const entry = pricing.fillEntry;
+  const entry = entryRaw != null ? Number(entryRaw) : null;
   const exitPx = exitRaw != null ? Number(exitRaw) : null;
-  const nuRaw = st.net_u_5 ?? path.net_u_5margin ?? legs.net_u_5;
+  const nuRaw =
+    st.net_u_5 ??
+    path.net_u_5margin ??
+    legs.net_u_5;
   const netU5 = nuRaw != null ? Number(nuRaw) : null;
-  const openNotionalUsdt = openNotionalUsdtFromCard(card);
+  const openNotionalUsdt = openNotionalUsdtFromCard(
+    /** @type {Record<string, unknown>} */ (card),
+  );
   /** @type {Record<string, unknown>} */
   const row = {
     id: rowIdFromCard(card),
@@ -173,9 +181,7 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     status: st.status === "settled" ? "done" : st.status === "open" ? "open" : "signal",
     r: Number.isFinite(r) ? r : null,
     pnl_pct: Number.isFinite(pnl) ? pnl : null,
-    entry_px: entry,
-    ref_entry_px: pricing.refEntry,
-    entry_px_kind: pricing.entry_px_kind,
+    entry_px: Number.isFinite(entry) && entry > 0 ? entry : null,
     exit_px: Number.isFinite(exitPx) && exitPx > 0 ? exitPx : null,
     open_time: String(openTime || ""),
     close_time: String(closeTime || ""),
@@ -184,6 +190,13 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     settled: st.status === "settled",
     lead_id: leadIdFromCard(card),
   };
+  if (excursion && typeof excursion === "object" && excursion.ok) {
+    row.mfe_pct = excursion.mfe_pct;
+    row.mae_pct = excursion.mae_pct;
+    row.giveback_pct = excursion.giveback_pct;
+    row.capture_ratio = excursion.capture_ratio;
+    row.path_accurate = excursion.accurate_exit_heuristic;
+  }
   if (Number.isFinite(netU5) && netU5 > 0) {
     row.net_u_5 = Math.round(netU5 * 10) / 10;
   }
@@ -222,6 +235,7 @@ function buildRankPayload(cards, leadNames, extras = {}) {
     const pay = buildBloggerPayload(name, leadCards, null, {}, {}, { sigRange, leadId: lid });
     const s = pay.stat;
     const count = Number(s.count) || 0;
+    const total_pnl_pct = bloggerCumulativeReturnPct(pay);
     return {
       name,
       leadId: lid,
@@ -231,6 +245,7 @@ function buildRankPayload(cards, leadNames, extras = {}) {
       win_rate: s.win_rate,
       r: s.r,
       pl: s.pl ?? "–",
+      total_pnl_pct,
       ranked: count >= minCount,
     };
   });
@@ -508,7 +523,7 @@ export async function syncBinanceCopySigLocal(opts = {}) {
     if (range === "7" && Object.keys(byLead).length) lastByLead7 = byLead;
     for (const c of cards) {
       const lid = leadIdFromCard(c);
-      if (lid && c?.author) leadNames[lid] = String(c.author);
+      if (lid && c?.author && !leadNames[lid]) leadNames[lid] = String(c.author);
     }
 
     /** @type {Record<string, Record<string, unknown>>} */
@@ -603,6 +618,8 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         leadConfig: leadConfig ? sanitizeCopyLeadConfig(leadConfig) : null,
         syncedAt,
         window: blogger.window,
+        allCardsPool: mergedPool,
+        bloggerLeadId,
       });
       await saveBinanceCopySigBlogger(name, range, blogger);
       bloggersDone += 1;
@@ -645,26 +662,56 @@ export async function syncBinanceCopySigLocal(opts = {}) {
 export function enrichCopyBloggerMissingCoins(name, detail, cards = null) {
   if (!detail || typeof detail !== "object") return detail;
   const bloggerName = String(name || "").trim();
+  const profile =
+    detail.profile && typeof detail.profile === "object"
+      ? /** @type {Record<string, unknown>} */ (detail.profile)
+      : {};
+  const bloggerLeadId = String(profile.lead_id ?? profile.leadId ?? "").trim();
   let pool = cards;
   if (!pool) {
-    pool = loadOperateCopyCardsFromLocalDb().filter((c) => String(c?.author || "").trim() === bloggerName);
+    pool = loadOperateCopyCardsFromLocalDb().filter((c) =>
+      cardBelongsToCopyBlogger(c, bloggerName, bloggerLeadId),
+    );
   }
   if (!Array.isArray(pool) || !pool.length) return hydrateCopyBloggerTradeCoins(detail);
   /** @type {Map<string, { coin: string, symbol: string }>} */
   const byId = new Map();
+  /** @type {Map<string, Record<string, unknown>>} */
+  const pathMetricsById = new Map();
   for (const c of pool) {
     const row = cardToHistoryRow(c);
-    if (!row.id || shortCoinLabel(row) === "–") continue;
-    byId.set(String(row.id), { coin: String(row.coin), symbol: String(row.symbol) });
+    if (!row.id) continue;
+    const id = String(row.id);
+    if (shortCoinLabel(row) !== "–") {
+      byId.set(id, { coin: String(row.coin), symbol: String(row.symbol) });
+    }
+    if (row.mfe_pct != null) {
+      pathMetricsById.set(id, {
+        mfe_pct: row.mfe_pct,
+        mae_pct: row.mae_pct,
+        giveback_pct: row.giveback_pct,
+        capture_ratio: row.capture_ratio,
+        path_accurate: row.path_accurate,
+      });
+    }
   }
   const patchRow = (row) => {
     if (!row || typeof row !== "object") return row;
     const r = /** @type {Record<string, unknown>} */ (row);
-    if (shortCoinLabel(r) !== "–") return ensureRowCoinFields(r);
     const id = String(r.id ?? "").trim();
-    const hit = id ? byId.get(id) : null;
-    if (hit) return { ...r, coin: hit.coin, symbol: hit.symbol };
-    return ensureRowCoinFields(r);
+    const pathHit = id ? pathMetricsById.get(id) : null;
+    let next = r;
+    if (shortCoinLabel(r) === "–") {
+      const hit = id ? byId.get(id) : null;
+      if (hit) next = { ...next, coin: hit.coin, symbol: hit.symbol };
+      else next = ensureRowCoinFields(next);
+    } else {
+      next = ensureRowCoinFields(next);
+    }
+    if (pathHit && next.mfe_pct == null) {
+      next = { ...next, ...pathHit };
+    }
+    return next;
   };
   const patchList = (list) => (Array.isArray(list) ? list.map(patchRow) : list);
   /** @type {Record<string, unknown>} */

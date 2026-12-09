@@ -7,8 +7,13 @@ import {
   augmentCopyStatFromLeadRow,
   floorCopyStatWith30dLeadRow,
 } from "./binance-copy-stat-augment.js";
-import { openNotionalUsdtFromCard, roundOpenNotionalU } from "./binance-copy-open-notional.js";
 import { CARD_ARCHIVE_TZ, shanghaiYmdFromMs } from "./card-archive-mysql-time.js";
+import {
+  openNotionalUsdtFromCard,
+  priorCalendarMonthBoundsMs,
+  roundOpenNotionalU,
+} from "./binance-copy-open-notional.js";
+import { leadIdFromCard } from "./binance-copy-sig-range.js";
 
 /** @type {readonly string[]} */
 export const COPY_LEAD_SCALE_KEYS = Object.freeze([
@@ -305,6 +310,8 @@ export function buildCopyLeadPortrait(input) {
  *   leadConfig?: Record<string, unknown>|null,
  *   syncedAt?: string,
  *   window?: Record<string, unknown>|null,
+ *   allCardsPool?: unknown[],
+ *   bloggerLeadId?: string,
  * }} input
  */
 export function buildCopyLeadProfile(input) {
@@ -420,6 +427,44 @@ export function buildCopyLeadProfile(input) {
     const sorted = [...notionals].sort((a, b) => a - b);
     typicalNotional = sorted[Math.floor(sorted.length / 2)];
   }
+
+  const pool = Array.isArray(input.allCardsPool) ? input.allCardsPool : input.cards || [];
+  const leadId = String(input.bloggerLeadId ?? "").trim();
+  const belongs = (card) => {
+    if (!leadId) return true;
+    return leadIdFromCard(card) === leadId;
+  };
+  const { startMs, endMs } = priorCalendarMonthBoundsMs();
+  /** @type {number[]} */
+  const priorVals = [];
+  for (const c of pool) {
+    if (!c || typeof c !== "object") continue;
+    if (!belongs(c)) continue;
+    const card = /** @type {Record<string, unknown>} */ (c);
+    const sig = card.signal && typeof card.signal === "object" ? card.signal : {};
+    const st =
+      sig.copy_settlement && typeof sig.copy_settlement === "object" ? sig.copy_settlement : {};
+    const legs =
+      sig.copy_round_legs && typeof sig.copy_round_legs === "object" ? sig.copy_round_legs : {};
+    const ms = parseTradeTimeMs(
+      legs.open_time ?? st.open_time ?? card.created_at ?? card.display_time,
+    );
+    if (!Number.isFinite(ms) || ms < startMs || ms >= endMs) continue;
+    const nu = notionalUFromCard(card);
+    if (nu != null && nu > 0) priorVals.push(nu);
+  }
+  const priorMonth = {
+    mean:
+      priorVals.length > 0
+        ? roundOpenNotionalU(priorVals.reduce((a, b) => a + b, 0) / priorVals.length)
+        : null,
+    sampleSize: priorVals.length,
+  };
+  const defaultMeanU =
+    priorMonth.mean != null && priorMonth.sampleSize >= 1
+      ? priorMonth.mean
+      : avgNotional;
+  const defaultMeanSample = priorMonth.sampleSize > 0 ? priorMonth.sampleSize : notionals.length;
 
   const scaleDisplay =
     scale ??
@@ -561,9 +606,13 @@ export function buildCopyLeadProfile(input) {
             ? `${longCount}:0`
             : "–",
       avg_hold_hours: avgHoldHours,
-      avg_open_notional_u: avgNotional,
+      avg_open_notional_u: defaultMeanU,
       typical_open_notional_u: typicalNotional,
-      notional_sample_size: notionals.length,
+      notional_sample_size: defaultMeanSample,
+      window_avg_open_notional_u: avgNotional,
+      window_notional_sample_size: notionals.length,
+      prior_month_avg_open_notional_u: priorMonth.mean,
+      prior_month_notional_sample_size: priorMonth.sampleSize,
     },
     sources: {
       cards: "GET /api/signals/cards?source_mode=binance_copy_trading",
@@ -624,11 +673,15 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
   });
 
   const names = new Set(out.map((r) => String(r.name ?? "").trim()).filter(Boolean));
+  const leadIds = new Set(
+    out.map((r) => String(r.leadId ?? "").trim()).filter(Boolean),
+  );
   for (const lead of enabledLeads || []) {
     if (lead?.enabled === false) continue;
     const lid = String(lead.id ?? "").trim();
     if (!lid) continue;
     const name = String(lead.name ?? idToName[lid] ?? "").trim() || lid;
+    if (leadIds.has(lid)) continue;
     if (names.has(name)) continue;
     const lr = byLead?.[lid];
     const stub = {
@@ -650,6 +703,7 @@ export function mergeEnabledCopyLeadsIntoRankList(list, enabledLeads, byLead, id
     );
     out.push(merged);
     names.add(name);
+    leadIds.add(lid);
   }
   return out;
 }
