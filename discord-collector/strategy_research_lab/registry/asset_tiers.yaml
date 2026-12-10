@@ -1,0 +1,75 @@
+# 资产分层 — 阈值与风格口径（禁止跨资产共用极端阈值当结论）
+version: "0.1"
+
+tiers:
+  major_crypto:
+    label: 高流动性大市值加密（BTC/ETH 等）
+    example_symbols: [BTCUSDT, ETHUSDT]
+    operation_styles: [mean_reversion, trend_continuation, fake_breakout, mtf_structure]
+    intervals_recommended: [15m, 1h, 4h]
+    thresholds:
+      rsi_oversold_fixed: 30
+      rsi_oversold_strict_fixed: 20
+      rsi_oversold_pct_max: 10
+      rsi_overbought_fixed: 70
+      rsi_overbought_pct_min: 90
+      regime_trend_slope_pct: 0.05
+      trend_filter_rsi_floor: 20
+      stop_atr_mult: 1.5
+      reward_r: 2.0
+      max_hold_bars_scale: 1.0
+      prefer_percentile: false
+    cost_notes: 合约双边费+滑点敏感；ATR 止损需扣费后仍为正期望
+    regime_notes: 震荡市均值回归；强趋势中 RSI 极端超买不默认做空
+
+  high_vol_alt:
+    label: 高波动山寨永续（本批可不跑，参数独立预留）
+    example_symbols: [SOLUSDT, DOGEUSDT]
+    operation_styles: [fake_breakout, volatility_breakout, short_hold_reversion]
+    intervals_recommended: [15m, 1h]
+    thresholds:
+      rsi_oversold_fixed: 25
+      rsi_oversold_strict_fixed: 15
+      rsi_oversold_pct_max: 5
+      rsi_overbought_fixed: 75
+      rsi_overbought_pct_min: 95
+      regime_trend_slope_pct: 0.08
+      trend_filter_rsi_floor: 15
+      stop_atr_mult: 1.2
+      reward_r: 1.5
+      max_hold_bars_scale: 0.65
+      prefer_percentile: true
+    cost_notes: 单笔风险更小、持仓更短；固定 RSI 易失真，优先 180 日分位
+    regime_notes: 更依赖 ATR/量能分位与假突破；禁止套用 BTC 的 RSI≤30 当山寨默认
+
+  us_equity:
+    label: 美股现货/指数符号（无永续后缀；仅框架占位）
+    example_symbols: [SPY, QQQ, AAPL]
+    operation_styles: [gap, vwap_session, opening_range]
+    intervals_recommended: [5m, 15m, 1h]
+    thresholds:
+      prefer_percentile: true
+    cost_notes: 佣金/印花税/隔夜与永续不同；禁止与加密混合统计
+    regime_notes: 交易时段/跳空/VWAP 会话；回测需独立成本模型
+    data_status: not_in_batch1
+
+  us_equity_perp:
+    label: 美股相关永续（QQQUSDT/SPYUSDT/单名科技等）
+    example_symbols: [QQQUSDT, SPYUSDT, AAPLUSDT, NVDAUSDT]
+    operation_styles: [vwap_session, gap, opening_range, mean_reversion_session]
+    intervals_recommended: [15m, 1h, 4h]
+    thresholds:
+      rsi_oversold_fixed: 28
+      rsi_oversold_strict_fixed: 18
+      rsi_oversold_pct_max: 8
+      rsi_overbought_fixed: 72
+      rsi_overbought_pct_min: 92
+      regime_trend_slope_pct: 0.04
+      trend_filter_rsi_floor: 25
+      stop_atr_mult: 1.3
+      reward_r: 1.8
+      max_hold_bars_scale: 0.85
+      prefer_percentile: true
+    cost_notes: 与 crypto_majors/crypto_alts 分宇宙报告；成本模型仍须独立校准
+    regime_notes: 会话 VWAP / 缺口失败；依赖 gpf BacktestKlineStore 回填深度（曾 ~180–210d）
+    data_status: partial_backfill

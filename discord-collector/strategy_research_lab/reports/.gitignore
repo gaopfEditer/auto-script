@@ -1,0 +1,5 @@
+batch1-[0-9]*
+s01-ablation-[0-9]*
+!batch1-sample/
+!batch1-sample-LIMITATIONS.md
+!s01-ablation-sample.json

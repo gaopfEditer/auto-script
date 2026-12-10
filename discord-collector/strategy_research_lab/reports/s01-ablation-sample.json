@@ -1,0 +1,228 @@
+{
+  "symbol": "BTCUSDT",
+  "interval": "1h",
+  "data_source": "synthetic_fixture",
+  "variants": [
+    {
+      "variant": "A",
+      "description": "单 RSI<=30",
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      }
+    },
+    {
+      "variant": "B",
+      "description": "+ 布林下轨",
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      }
+    },
+    {
+      "variant": "C",
+      "description": "+ MACD 柱缩短",
+      "train": {
+        "segment": "train",
+        "trade_count": 1,
+        "win_rate": 1.0,
+        "expectancy_pct": 1.1646,
+        "profit_factor": null,
+        "max_drawdown_pct": 0.0,
+        "avg_mae_pct": -0.0488,
+        "avg_mfe_pct": 1.355
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 1,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.9117,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 0.9117,
+        "avg_mae_pct": -0.9141,
+        "avg_mfe_pct": 0.9566
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 2,
+        "win_rate": 0.5,
+        "expectancy_pct": 0.1265,
+        "profit_factor": 1.2775,
+        "max_drawdown_pct": 0.9117,
+        "avg_mae_pct": -0.4815,
+        "avg_mfe_pct": 1.1558
+      }
+    },
+    {
+      "variant": "D",
+      "description": "+ 成交量分位>=P80",
+      "train": {
+        "segment": "train",
+        "trade_count": 1,
+        "win_rate": 1.0,
+        "expectancy_pct": 0.9453,
+        "profit_factor": null,
+        "max_drawdown_pct": 0.0,
+        "avg_mae_pct": -0.2608,
+        "avg_mfe_pct": 1.1994
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 1,
+        "win_rate": 1.0,
+        "expectancy_pct": 0.9453,
+        "profit_factor": null,
+        "max_drawdown_pct": 0.0,
+        "avg_mae_pct": -0.2608,
+        "avg_mfe_pct": 1.1994
+      }
+    },
+    {
+      "variant": "E",
+      "description": "+ 多周期止跌(阳线/斜率)",
+      "train": {
+        "segment": "train",
+        "trade_count": 4,
+        "win_rate": 0.25,
+        "expectancy_pct": -0.4441,
+        "profit_factor": 0.3229,
+        "max_drawdown_pct": 2.6012,
+        "avg_mae_pct": -0.7361,
+        "avg_mfe_pct": 0.6195
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 1,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.6057,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 0.6057,
+        "avg_mae_pct": -0.67,
+        "avg_mfe_pct": 1.2053
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 3,
+        "win_rate": 0.3333,
+        "expectancy_pct": -0.1184,
+        "profit_factor": 0.7245,
+        "max_drawdown_pct": 1.2851,
+        "avg_mae_pct": -0.6073,
+        "avg_mfe_pct": 0.7868
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 8,
+        "win_rate": 0.25,
+        "expectancy_pct": -0.3422,
+        "profit_factor": 0.3942,
+        "max_drawdown_pct": 2.7255,
+        "avg_mae_pct": -0.6795,
+        "avg_mfe_pct": 0.7555
+      }
+    }
+  ],
+  "note": "不允许仅因过滤后胜率提高就认定改善；请同时看 OOS 期望与交易次数。"
+}

@@ -8,3 +8,5 @@
 - **信号与决策权威说明**：[discord-collector/oi_mornitor/docs/signals-and-decision-logic.md](discord-collector/oi_mornitor/docs/signals-and-decision-logic.md)
 
 其它目录（`stream-collector`、`telegram`、`youtube-fetch`、`workflow` 等）是独立工具，**未点名不要改**。
+
+- **策略研究实验室**（仅回测/假设，不接实盘）：[`discord-collector/strategy_research_lab/README.md`](discord-collector/strategy_research_lab/README.md)
