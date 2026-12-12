@@ -18,6 +18,13 @@ import {
   rowOpenNotionalU,
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
+import { formatBloggerSideLabel } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
+
+test("formatBloggerSideLabel treats Chinese direction labels correctly", () => {
+  assert.equal(formatBloggerSideLabel("多"), "多");
+  assert.equal(formatBloggerSideLabel("空"), "空");
+  assert.equal(formatBloggerSideLabel("long"), "多");
+});
 
 test("rowOpenNotionalU uses open notional fields only", () => {
   assert.equal(rowOpenNotionalU({ open_notional_u: 2635.6, net_u_5: 120 }), 2635.6);
@@ -251,6 +258,36 @@ test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
   assert.equal(cluster.merge_tag, MERGE_TAG_ADD);
   assert.ok(Math.abs(Number(cluster.pnl_pct)) < 0.05);
   assert.notEqual(Number(cluster.pnl_pct), 2.5);
+});
+
+test("merge does not average distinct TP close legs", () => {
+  const openIso = "2026-12-11T06:40:28.000Z";
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "tag-tp1",
+      coin: "TAG",
+      side: "空",
+      status: "done",
+      open_time: openIso,
+      close_time: "2026-12-11T07:52:37.000Z",
+      entry_px: 0.000844,
+      exit_px: 0.0007905,
+      pnl_pct: 6.3,
+    },
+    {
+      id: "tag-tp2",
+      coin: "TAG",
+      side: "空",
+      status: "done",
+      open_time: openIso,
+      close_time: "2026-12-11T09:09:02.000Z",
+      entry_px: 0.000844,
+      exit_px: 0.0007005,
+      pnl_pct: 17,
+    },
+  ]);
+  assert.equal(merged.length, 2);
+  assert.ok(!merged.some((r) => r.merge_tag));
 });
 
 test("merge same-direction cluster recomputes one price-move pnl not sum", () => {

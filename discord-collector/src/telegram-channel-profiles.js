@@ -108,6 +108,50 @@ function isChannelProfileEntry(raw) {
  *   channels: Array<{ chatId: string, name: string, avatar: string, main: string }>,
  * }}
  */
+/**
+ * @param {string} [profilesFile]
+ * @returns {Record<string, unknown>|null}
+ */
+function readTelegramChannelProfilesRaw(profilesFile = CHANNEL_PROFILES_FILE) {
+  const file = String(profilesFile || CHANNEL_PROFILES_FILE);
+  try {
+    if (!fs.existsSync(file)) return null;
+    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    return /** @type {Record<string, unknown>} */ (raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 单频道配置（含 favorite、evalSideDefault 等扩展字段）。
+ * @param {unknown} chatId
+ * @param {string} [profilesFile]
+ */
+export function readTelegramChannelProfileByChatId(chatId, profilesFile = CHANNEL_PROFILES_FILE) {
+  const id = normalizeTelegramChatIdKey(chatId);
+  if (!id) return null;
+  const raw = readTelegramChannelProfilesRaw(profilesFile);
+  if (!raw) return null;
+  for (const [key, meta] of Object.entries(raw)) {
+    if (CHANNEL_PROFILE_RESERVED_KEYS.has(key) || key.startsWith("_comment")) continue;
+    if (!isChannelProfileEntry(meta)) continue;
+    const kid = normalizeTelegramChatIdKey(key);
+    if (!telegramChatIdsMatch(kid, id)) continue;
+    const m = /** @type {Record<string, unknown>} */ (meta);
+    return {
+      chatId: kid,
+      name: String(m.name ?? m.channelName ?? kid).trim() || kid,
+      avatar: String(m.avatar ?? m.channelAvatar ?? "").trim(),
+      favorite: m.favorite === true,
+      evalSideDefault: String(m.evalSideDefault ?? "").trim().toLowerCase() || "",
+      raw: m,
+    };
+  }
+  return null;
+}
+
 export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE) {
   const file = String(profilesFile || CHANNEL_PROFILES_FILE);
   /** @type {Array<{ chatId: string, name: string, avatar: string, main: string }>} */
@@ -124,9 +168,8 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
     channels,
   });
   try {
-    if (!fs.existsSync(file)) return fail("channel_profiles.json 不存在");
-    const raw = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail("profiles 格式无效");
+    const raw = readTelegramChannelProfilesRaw(file);
+    if (!raw) return fail("channel_profiles.json 不存在");
 
     const sendChatIds = parseChatIdList(/** @type {Record<string, unknown>} */ (raw).send, "send");
     const placeAnOrderChatIds = parseChatIdList(

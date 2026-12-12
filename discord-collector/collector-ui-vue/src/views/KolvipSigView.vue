@@ -6,6 +6,7 @@ import {
   fetchKolvipSigRank,
   syncKolvipSigLocal,
 } from "../lib/kolvipSigApi.js";
+import { formatBloggerSideLabel } from "../lib/kolvipSigBloggerRows.js";
 
 defineOptions({ name: "KolvipSigView" });
 
@@ -121,7 +122,7 @@ function fmtR(r) {
 }
 
 function sideLabel(s) {
-  return Number(s) > 0 ? "多" : "空";
+  return formatBloggerSideLabel(s);
 }
 
 /** @param {Record<string, unknown>} row */

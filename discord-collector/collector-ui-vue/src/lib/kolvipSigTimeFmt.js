@@ -117,7 +117,29 @@ function parseOpenCloseTimes(row) {
   if (closeRaw == null || closeRaw === "") {
     return { open: openParsed, close: { ms: NaN, raw: "" } };
   }
-  const closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  let closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  const hasExit = (() => {
+    const exit = Number(row?.exit_px ?? row?.exit_price);
+    return Number.isFinite(exit) && exit > 0;
+  })();
+  const closeRawStr = String(closeRaw ?? "").trim();
+  const openMs = openParsed.ms;
+  const closeBeforeOpen =
+    hasExit &&
+    Number.isFinite(openMs) &&
+    Number.isFinite(closeParsed.ms) &&
+    closeParsed.ms < openMs - 60_000;
+  const skewedBacktestClock =
+    closeBeforeOpen &&
+    Number.isFinite(Date.parse(closeRawStr)) &&
+    /T\d{2}:\d{2}:\d{2}\.\d{3}Z$/i.test(closeRawStr) &&
+    closeParsed.ms < openMs - 7 * MS_HOUR;
+  if (skewedBacktestClock) {
+    const shifted = closeParsed.ms + 8 * MS_HOUR;
+    if (shifted >= openMs - 60_000) {
+      closeParsed = { ms: shifted, raw: new Date(shifted).toISOString() };
+    }
+  }
   return { open: openParsed, close: closeParsed };
 }
 

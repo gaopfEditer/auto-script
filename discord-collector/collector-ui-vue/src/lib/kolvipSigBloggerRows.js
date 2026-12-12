@@ -53,7 +53,22 @@ export function sanitizeHistoryRowCloseFields(row) {
   }
 
   if (isSettled) {
+    if (
+      hasExit &&
+      Number.isFinite(openMs) &&
+      Number.isFinite(closeMs) &&
+      closeMs < openMs - 60_000
+    ) {
+      const aligned = tryAlignCloseMsToOpenTimeline(openMs, closeMs);
+      if (aligned >= openMs - 60_000) {
+        next.close_time = new Date(aligned).toISOString();
+      }
+      return next;
+    }
     if (closeMissing) {
+      if (hasExit) {
+        return next;
+      }
       next.close_time = null;
     } else if (closeLooksCopied && exitLooksCopied) {
       next.close_time = null;
@@ -70,6 +85,16 @@ export function sanitizeHistoryRowCloseFields(row) {
 }
 
 const MS_HOUR = 3_600_000;
+const MS_8H = 8 * MS_HOUR;
+
+/** @param {number} openMs @param {number} closeMs */
+function tryAlignCloseMsToOpenTimeline(openMs, closeMs) {
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs >= openMs - 60_000) {
+    return closeMs;
+  }
+  const shifted = closeMs + MS_8H;
+  return shifted >= openMs - 60_000 ? shifted : closeMs;
+}
 
 export const MERGE_OPEN_WINDOW_MS = MS_HOUR;
 export const MERGE_TAG_ADD = "短期加仓";
@@ -96,12 +121,44 @@ export function rowSymbolKey(row) {
  * @returns {"long"|"short"|"unknown"}
  */
 export function rowSideKind(side) {
-  const raw = String(side ?? "").toLowerCase();
-  if (raw === "long" || raw === "1" || raw === "buy" || raw === "多") return "long";
-  if (raw === "short" || raw === "-1" || raw === "sell" || raw === "空") return "short";
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "long";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "short";
+  const raw = plain.toLowerCase();
+  if (raw === "long" || raw === "1" || raw === "buy") {
+    return "long";
+  }
+  if (raw === "short" || raw === "-1" || raw === "sell") {
+    return "short";
+  }
+  if (/做多|开多|偏多|多单/.test(plain)) return "long";
+  if (/做空|开空|偏空|空单/.test(plain)) return "short";
   const n = Number(side);
   if (Number.isFinite(n)) return n > 0 ? "long" : "short";
   return "unknown";
+}
+
+/** @param {unknown} side */
+export function formatBloggerSideLabel(side) {
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "多";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "空";
+  const raw = plain.toLowerCase();
+  if (raw === "mixed") return "多/空";
+  const kind = rowSideKind(side);
+  if (kind === "long") return "多";
+  if (kind === "short") return "空";
+  return "–";
+}
+
+/** @param {unknown} side */
+export function isBloggerSideLong(side) {
+  const raw = String(side ?? "").trim().toLowerCase();
+  if (raw === "mixed") return true;
+  const kind = rowSideKind(side);
+  if (kind === "long") return true;
+  if (kind === "short") return false;
+  return Number(side) > 0;
 }
 
 /**
@@ -158,6 +215,7 @@ export function reconcileBloggerRowYield(row) {
       next.r = null;
     }
   }
+  next.side_display = formatBloggerSideLabel(next.side);
   return next;
 }
 
@@ -452,6 +510,40 @@ function buildMergedClusterRow(cluster) {
 }
 
 /**
+ * 多笔已平仓且 close_time 不同（如 TP1/TP2/TP3）不得合并为均价腿。
+ * @param {Array<Record<string, unknown>>} cluster
+ */
+function shouldMergeBloggerRowCluster(cluster) {
+  if (!Array.isArray(cluster) || cluster.length <= 1) return false;
+  const doneRows = cluster.filter((r) => String(r.status ?? "") === "done");
+  const openRows = cluster.filter((r) => String(r.status ?? "") === "open");
+  if (openRows.length && doneRows.length) return false;
+  if (doneRows.length > 1) {
+    const closeKeys = new Set(
+      doneRows.map((r) => String(r.close_time ?? "").trim()).filter(Boolean),
+    );
+    if (closeKeys.size > 1) return false;
+    const legKeys = new Set(
+      doneRows.map((r) =>
+        [
+          String(r.close_time ?? "").trim(),
+          String(r.exit_px ?? ""),
+          String(r.settlement_kind ?? ""),
+          String(r.slice_index ?? ""),
+          String(r.settlement_note ?? ""),
+        ].join("|"),
+      ),
+    );
+    if (legKeys.size > 1) return false;
+  }
+  const kinds = new Set(
+    cluster.map((r) => String(r.settlement_kind ?? r.slice_index ?? "").trim()).filter(Boolean),
+  );
+  if (kinds.size > 1) return false;
+  return true;
+}
+
+/**
  * 同 symbol、开仓时间在 1h 窗口内的腿合并展示。
  * @param {Array<Record<string, unknown>>} rows
  * @param {{ windowMs?: number }} [opts]
@@ -478,7 +570,11 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     let clusterStart = NaN;
     const flush = () => {
       if (!cluster.length) return;
-      out.push(cluster.length === 1 ? cluster[0] : buildMergedClusterRow(cluster));
+      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster)) {
+        for (const row of cluster) out.push(row);
+      } else {
+        out.push(buildMergedClusterRow(cluster));
+      }
       cluster = [];
       clusterStart = NaN;
     };
