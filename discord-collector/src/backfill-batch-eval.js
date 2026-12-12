@@ -19,6 +19,9 @@ import {
 } from "./card-batch-backtest-engine.js";
 import { resolveDiscordMessageCreatedAtMs } from "./discord-gateway.js";
 import { normalizeExecution } from "./discord-signal-execution.js";
+import { normalizeBackfillDirection } from "./backfill-direction.js";
+
+export { normalizeBackfillDirection } from "./backfill-direction.js";
 
 /** 回测逻辑或 profile 变更时递增，使磁盘缓存失效 */
 export const BACKFILL_BACKTEST_ENGINE_VERSION = "7";
@@ -100,18 +103,6 @@ function writeBacktestCache(filePath, item) {
   } catch {
     /* ignore cache write errors */
   }
-}
-
-/**
- * @param {unknown} raw
- */
-export function normalizeBackfillDirection(raw) {
-  const s = String(raw ?? "").trim().toLowerCase();
-  if (s === "long" || s === "多" || s === "做多" || s.includes("long")) return "long";
-  if (s === "short" || s === "空" || s === "做空" || s.includes("short")) return "short";
-  if (/做多|开多|多单|偏多/.test(s)) return "long";
-  if (/做空|开空|空单|偏空/.test(s)) return "short";
-  return "";
 }
 
 /**

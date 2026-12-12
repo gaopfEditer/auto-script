@@ -18,6 +18,13 @@ import {
   rowOpenNotionalU,
   sanitizeHistoryRowCloseFields,
 } from "./kolvip-sig-blogger-display.js";
+import { formatBloggerSideLabel } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
+
+test("formatBloggerSideLabel treats Chinese direction labels correctly", () => {
+  assert.equal(formatBloggerSideLabel("多"), "多");
+  assert.equal(formatBloggerSideLabel("空"), "空");
+  assert.equal(formatBloggerSideLabel("long"), "多");
+});
 
 test("rowOpenNotionalU uses open notional fields only", () => {
   assert.equal(rowOpenNotionalU({ open_notional_u: 2635.6, net_u_5: 120 }), 2635.6);

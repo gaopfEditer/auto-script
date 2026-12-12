@@ -14,6 +14,7 @@ import {
   mutateMarketEntryOverrides,
   readMarketEntryOverrides,
 } from "./telegram-backfill-market-entry.js";
+import { publishTelegramBackfillSigFile } from "./telegram-backfill-sig-overlay.js";
 
 const log = createLogger("telegram-backfill");
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -354,6 +355,30 @@ export function registerTelegramBackfillRoutes(app) {
     });
   });
 
+  app.post("/api/local/telegram-backfill/publish-sig", requireLocalRequest, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const period = normalizePeriod(body.period ?? req.query.period);
+      const runId = String(body.runId ?? req.query.runId ?? "").trim();
+      let file = cachePathForPeriod(period);
+      if (runId) file = historyFilePath(period, runId);
+      if (!fs.existsSync(file)) {
+        return res.status(404).json({ ok: false, error: "尚无回溯缓存" });
+      }
+      const chatIds = Array.isArray(body.chatIds)
+        ? body.chatIds.map((x) => String(x ?? "").trim()).filter(Boolean)
+        : undefined;
+      const result = await publishTelegramBackfillSigFile(file, {
+        period,
+        chatIds,
+        favoriteOnly: body.favoriteOnly !== false,
+      });
+      res.json({ ok: true, ...result, file });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: String(/** @type {Error} */ (e).message ?? e) });
+    }
+  });
+
   app.post("/api/local/telegram-backfill/rebacktest", requireLocalRequest, (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const period = normalizePeriod(body.period ?? req.query.period);
@@ -414,6 +439,14 @@ export function registerTelegramBackfillRoutes(app) {
           groupCount: Array.isArray(data?.groups) ? data.groups.length : 0,
           ok: true,
         };
+        try {
+          await publishTelegramBackfillSigFile(file, { period });
+          log.info("回溯盈亏完成后已刷新 telegram-sig（/show/rank）");
+        } catch (pubErr) {
+          log.warn(
+            `telegram-sig 发布跳过: ${String(/** @type {Error} */ (pubErr).message ?? pubErr)}`,
+          );
+        }
       } catch (e) {
         const msg = String(/** @type {Error} */ (e).message ?? e);
         log.warn(`Telegram batch 盈亏失败: ${msg}`);

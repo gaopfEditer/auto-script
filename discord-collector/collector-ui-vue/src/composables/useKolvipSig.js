@@ -16,7 +16,9 @@ import {
 import {
   enrichBloggerDetailForDisplay,
   formatBloggerEntryPx,
+  formatBloggerSideLabel,
   formatBloggerYieldPct,
+  isBloggerSideLong,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
 import {
@@ -622,11 +624,7 @@ export function useKolvipSig() {
   }
 
   function sideLabel(s) {
-    const raw = String(s ?? "").toLowerCase();
-    if (raw === "mixed") return "多/空";
-    if (raw === "long" || raw === "1" || raw === "buy") return "多";
-    if (raw === "short" || raw === "-1" || raw === "sell") return "空";
-    return Number(s) > 0 ? "多" : "空";
+    return formatBloggerSideLabel(s);
   }
 
   /** @param {{ coin?: string, symbol?: string, pair?: string, instId?: string }} row */
@@ -644,12 +642,7 @@ export function useKolvipSig() {
 
   /** @param {{ side?: unknown }} row */
   function rowSideUp(row) {
-    const s = row?.side;
-    const raw = String(s ?? "").toLowerCase();
-    if (raw === "mixed") return true;
-    if (raw === "long" || raw === "1" || raw === "buy") return true;
-    if (raw === "short" || raw === "-1" || raw === "sell") return false;
-    return Number(s) > 0;
+    return isBloggerSideLong(row?.side);
   }
 
   /** @param {{ entry_time?: number, call_time?: number, at?: string }} row */
