@@ -23,6 +23,12 @@ import {
 } from "./telegram-channel-profiles.js";
 import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
 import {
+  computeSignalBacktestOffsetMs,
+  shiftBacktestInstantToSignalTimeline,
+} from "./telegram-backfill-timeline.js";
+import { resolveTelegramSigSideLabel } from "./telegram-sig-side.js";
+import { reconcileBloggerRowYield } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
+import {
   TELEGRAM_SIG_RANGES,
   saveTelegramSigBlogger,
   saveTelegramSigMeta,
@@ -96,16 +102,39 @@ function telegramProgressClose(prog) {
 /**
  * @param {ReturnType<typeof buildEvalCardListItems>} items
  */
-function evalItemsToHistory(items) {
+/**
+ * @param {ReturnType<typeof buildEvalCardListItems>} items
+ * @param {{ evalSideDefault?: string } | null | undefined} channelProfile
+ */
+function evalItemsToHistory(items, channelProfile) {
   return items.map((it) => {
     const prog =
       it.progress && typeof it.progress === "object"
         ? /** @type {Record<string, unknown>} */ (it.progress)
         : null;
-    const openTime = prog?.entryHitAt ?? it.signalAt ?? "";
-    const { closeAt, exitPx } = telegramProgressClose(prog);
+    const signalAt = String(it.signalAt ?? "").trim();
+    const openTime = signalAt || String(prog?.entryHitAt ?? "");
+    const entryHitAt = prog?.entryHitAt ? String(prog.entryHitAt) : "";
+    const offsetMs = computeSignalBacktestOffsetMs(signalAt, entryHitAt || signalAt);
+    let { closeAt, exitPx } = telegramProgressClose(prog);
+    if (closeAt && offsetMs > 0) {
+      closeAt = shiftBacktestInstantToSignalTimeline(closeAt, offsetMs);
+    }
+    const periodicMark = prog?.periodicMark;
+    if (
+      exitPx == null &&
+      periodicMark &&
+      typeof periodicMark === "object" &&
+      Number(/** @type {Record<string, unknown>} */ (periodicMark).price) > 0
+    ) {
+      exitPx = Number(/** @type {Record<string, unknown>} */ (periodicMark).price);
+    }
     const done =
       it.outcome === "take_profit" || it.outcome === "stop_loss";
+    const side = resolveTelegramSigSideLabel({
+      direction: it.direction,
+      evalSideDefault: channelProfile?.evalSideDefault,
+    });
     /** @type {Record<string, unknown>} */
     const row = {
       id: String(it.id ?? ""),
@@ -113,7 +142,8 @@ function evalItemsToHistory(items) {
         .replace(/USDT.*$/i, "")
         .trim(),
       symbol: it.symbol,
-      side: it.direction,
+      side,
+      side_locked: true,
       status: done ? "done" : it.entered ? "open" : "signal",
       r: null,
       pnl_pct: it.pnlPct,
@@ -125,7 +155,7 @@ function evalItemsToHistory(items) {
       exit_px: exitPx,
       settled: done,
     };
-    return row;
+    return reconcileBloggerRowYield(row);
   });
 }
 
@@ -235,10 +265,10 @@ function metricsToRankRow(m, name) {
  * @param {ReturnType<typeof archiveCardToClient>[]} cards
  * @param {string} name
  */
-function buildBloggerPayload(cards, name) {
+function buildBloggerPayload(cards, name, channelProfile) {
   const metrics = aggregateMetrics(cards);
   const items = buildEvalCardListItems(cards);
-  const history = evalItemsToHistory(items);
+  const history = evalItemsToHistory(items, channelProfile);
   const decided = history.filter((h) => h.status === "done");
   const open = mergeShowRankOpenRows(
     history.filter((h) => h.status === "open"),
@@ -304,7 +334,7 @@ export async function syncTelegramSigRange(cardStore, range) {
       const c = classifyCardEval(card);
       if (c.entered && c.outcome !== "take_profit" && c.outcome !== "stop_loss") open += 1;
     }
-    const blogger = buildBloggerPayload(cards, name);
+    const blogger = buildBloggerPayload(cards, name, ch);
     await saveTelegramSigBlogger(name, range, blogger);
     bloggersDone += 1;
   }

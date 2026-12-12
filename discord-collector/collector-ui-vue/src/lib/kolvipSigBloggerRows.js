@@ -53,7 +53,22 @@ export function sanitizeHistoryRowCloseFields(row) {
   }
 
   if (isSettled) {
+    if (
+      hasExit &&
+      Number.isFinite(openMs) &&
+      Number.isFinite(closeMs) &&
+      closeMs < openMs - 60_000
+    ) {
+      const aligned = tryAlignCloseMsToOpenTimeline(openMs, closeMs);
+      if (aligned >= openMs - 60_000) {
+        next.close_time = new Date(aligned).toISOString();
+        return next;
+      }
+    }
     if (closeMissing) {
+      if (hasExit) {
+        return next;
+      }
       next.close_time = null;
     } else if (closeLooksCopied && exitLooksCopied) {
       next.close_time = null;
@@ -70,6 +85,16 @@ export function sanitizeHistoryRowCloseFields(row) {
 }
 
 const MS_HOUR = 3_600_000;
+const MS_8H = 8 * MS_HOUR;
+
+/** @param {number} openMs @param {number} closeMs */
+function tryAlignCloseMsToOpenTimeline(openMs, closeMs) {
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs >= openMs - 60_000) {
+    return closeMs;
+  }
+  const shifted = closeMs + MS_8H;
+  return shifted >= openMs - 60_000 ? shifted : closeMs;
+}
 
 export const MERGE_OPEN_WINDOW_MS = MS_HOUR;
 export const MERGE_TAG_ADD = "短期加仓";
