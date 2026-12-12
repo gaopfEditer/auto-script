@@ -510,6 +510,24 @@ function buildMergedClusterRow(cluster) {
 }
 
 /**
+ * 多笔已平仓且 close_time 不同（如 TP1/TP2/TP3）不得合并为均价腿。
+ * @param {Array<Record<string, unknown>>} cluster
+ */
+function shouldMergeBloggerRowCluster(cluster) {
+  if (!Array.isArray(cluster) || cluster.length <= 1) return false;
+  const doneRows = cluster.filter((r) => String(r.status ?? "") === "done");
+  const openRows = cluster.filter((r) => String(r.status ?? "") === "open");
+  if (openRows.length && doneRows.length) return false;
+  if (doneRows.length > 1) {
+    const closeKeys = new Set(
+      doneRows.map((r) => String(r.close_time ?? "").trim()).filter(Boolean),
+    );
+    if (closeKeys.size > 1) return false;
+  }
+  return true;
+}
+
+/**
  * 同 symbol、开仓时间在 1h 窗口内的腿合并展示。
  * @param {Array<Record<string, unknown>>} rows
  * @param {{ windowMs?: number }} [opts]
@@ -536,7 +554,11 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     let clusterStart = NaN;
     const flush = () => {
       if (!cluster.length) return;
-      out.push(cluster.length === 1 ? cluster[0] : buildMergedClusterRow(cluster));
+      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster)) {
+        for (const row of cluster) out.push(row);
+      } else {
+        out.push(buildMergedClusterRow(cluster));
+      }
       cluster = [];
       clusterStart = NaN;
     };

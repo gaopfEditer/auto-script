@@ -260,6 +260,36 @@ test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {
   assert.notEqual(Number(cluster.pnl_pct), 2.5);
 });
 
+test("merge does not average distinct TP close legs", () => {
+  const openIso = "2026-12-11T06:40:28.000Z";
+  const merged = mergeBloggerRowsBySymbolOpenWindow([
+    {
+      id: "tag-tp1",
+      coin: "TAG",
+      side: "空",
+      status: "done",
+      open_time: openIso,
+      close_time: "2026-12-11T07:52:37.000Z",
+      entry_px: 0.000844,
+      exit_px: 0.0007905,
+      pnl_pct: 6.3,
+    },
+    {
+      id: "tag-tp2",
+      coin: "TAG",
+      side: "空",
+      status: "done",
+      open_time: openIso,
+      close_time: "2026-12-11T09:09:02.000Z",
+      entry_px: 0.000844,
+      exit_px: 0.0007005,
+      pnl_pct: 17,
+    },
+  ]);
+  assert.equal(merged.length, 2);
+  assert.ok(!merged.some((r) => r.merge_tag));
+});
+
 test("merge same-direction cluster recomputes one price-move pnl not sum", () => {
   const base = Date.parse("2026-12-01T20:00:00+08:00");
   const mark = 43.65;

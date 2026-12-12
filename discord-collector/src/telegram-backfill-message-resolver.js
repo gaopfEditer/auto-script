@@ -2,6 +2,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { parseKolvipSigTimeMs } from "../collector-ui-vue/src/lib/kolvipSigTimeFmt.js";
+import {
+  isCloseNoticeMessage,
+  parseSymbolFromTelegramMessage,
+} from "./telegram-sig-message-classify.js";
 
 const TELEGRAM_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../telegram");
 const MESSAGES_DB_DIR = path.join(TELEGRAM_DIR, ".backfill_cache", "messages_db");
@@ -102,4 +106,48 @@ export function attachMessageTextsToBacktestItems(items, chatId) {
     item.messageText = resolveBacktestItemMessageText(item, chatId);
   }
   return list;
+}
+
+/**
+ * month3 未收录的平仓/获利话术（messages_db 有卡片）→ 合成 item 供配对。
+ * @param {string} chatId
+ * @param {Set<string>} existingDigests
+ * @param {number} fromMs
+ */
+export function loadSupplementalCloseItemsFromMessagesDb(chatId, existingDigests, fromMs) {
+  const db = openMessagesDb(chatId);
+  if (!db) return [];
+  const since = Number.isFinite(fromMs) ? fromMs : 0;
+  const rows = db
+    .prepare(
+      `SELECT c.digest AS digest, m.ts_ms AS ts_ms, m.text AS text
+       FROM cards c
+       INNER JOIN messages m ON m.msg_id = c.msg_id
+       WHERE m.ts_ms >= ?
+       ORDER BY m.ts_ms ASC`,
+    )
+    .all(since);
+  /** @type {Array<Record<string, unknown>>} */
+  const items = [];
+  for (const row of rows) {
+    const digest = String(row.digest ?? "").trim();
+    if (!digest || existingDigests.has(digest)) continue;
+    const text = String(row.text ?? "").trim();
+    if (!text || !isCloseNoticeMessage(text)) continue;
+    const sym = parseSymbolFromTelegramMessage(text);
+    if (!sym) continue;
+    existingDigests.add(digest);
+    items.push({
+      digest,
+      symbol: sym,
+      signalAt: new Date(Number(row.ts_ms)).toISOString(),
+      preview: text.slice(0, 400),
+      messageText: text,
+      entered: false,
+      backtestInvalid: true,
+      supplementalClose: true,
+      flat: { profiles: { card: { entered: false, outcome: "pending" } } },
+    });
+  }
+  return items;
 }

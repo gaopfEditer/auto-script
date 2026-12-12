@@ -44,10 +44,29 @@ export function isPrimaryOpenMessage(text, symbol) {
 }
 
 /**
+ * 频道获利/翻倍类平仓提示（未必含 TP 字样，仅存在于 messages_db）。
+ * @param {unknown} text
+ */
+export function isChannelProfitCloseNotice(text) {
+  const t = String(text ?? "").trim();
+  if (!t) return false;
+  const sym = parseSymbolFromTelegramMessage(t);
+  if (!sym) return false;
+  if (isTelegramCloseNoticeText(t)) return false;
+  if (isPlanStyleOpenMessage(t)) return false;
+  if (isTelegramOpenEntryText(t) && !/🔼|翻倍|平倉|平仓|止盈/.test(t)) return false;
+  if (/🔼|利潤翻倍|利润翻倍|盈利翻倍|獲利翻倍|获利翻倍|利潤翻/.test(t)) return true;
+  if (/TP\s*\d/i.test(t) && /平倉|平仓|止盈/.test(t)) return true;
+  return false;
+}
+
+/**
  * @param {unknown} text
  */
 export function isCloseNoticeMessage(text) {
-  return isTelegramCloseNoticeText(String(text ?? ""));
+  const t = String(text ?? "");
+  if (isTelegramCloseNoticeText(t)) return true;
+  return isChannelProfitCloseNotice(t);
 }
 
 /**

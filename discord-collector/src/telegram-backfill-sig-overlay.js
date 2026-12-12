@@ -13,7 +13,10 @@ import {
   resolveInstantOnMessageTimeline,
   tryAlignCloseMsToOpenTimeline,
 } from "./telegram-backfill-timeline.js";
-import { attachMessageTextsToBacktestItems } from "./telegram-backfill-message-resolver.js";
+import {
+  attachMessageTextsToBacktestItems,
+  loadSupplementalCloseItemsFromMessagesDb,
+} from "./telegram-backfill-message-resolver.js";
 import {
   entryMatchesTpLevelInMessage,
   isCloseNoticeMessage,
@@ -469,18 +472,6 @@ async function resolveRowExitPx(sym, at, liq, item, entryPx, cache, skipNetwork,
  * @param {number} offsetMs
  * @param {string} entryHitAt
  */
-function resolveBacktestSettlementCloseIso(liq, item, signalAt, offsetMs, entryHitAt) {
-  const out = String(item.outcome ?? liq.outcome ?? "").toLowerCase();
-  if (out !== "stop_loss" && out !== "take_profit") return "";
-  const settlementRaw = String(liq.settlementAt ?? liq.slHitAt ?? "").trim();
-  if (!settlementRaw) return "";
-  return resolveInstantOnMessageTimeline(signalAt, settlementRaw, offsetMs, entryHitAt);
-}
-
-function closeMessageFullyClosesLeg(messageText) {
-  const t = String(messageText ?? "");
-  return /TP\s*3|止损平仓|止損平倉|止损平倉|SL\s*觸|全部平仓|全部平倉/i.test(t);
-}
 
 /**
  * @param {Record<string, unknown>} item
@@ -545,28 +536,6 @@ export async function backtestItemToTelegramSigHistoryRow(
     done = false;
     closeTimeRaw = "";
     exitPx = null;
-    const settleIso = resolveBacktestSettlementCloseIso(liq, item, signalAt, offsetMs, entryHitAt);
-    if (settleIso) {
-      const openMs = parseKolvipSigTimeMs(signalAt);
-      const closeMs = parseKolvipSigTimeMs(settleIso);
-      if (Number.isFinite(openMs) && Number.isFinite(closeMs) && closeMs >= openMs - 60_000) {
-        const exitCandidate = await resolveRowExitPx(
-          priceSym,
-          settleIso,
-          liq,
-          item,
-          entryPx,
-          cache,
-          skipNetwork,
-          { allowBacktestRecovery: true },
-        );
-        if (exitCandidate != null) {
-          done = true;
-          closeTimeRaw = settleIso;
-          exitPx = exitCandidate;
-        }
-      }
-    }
   } else {
     return null;
   }
@@ -618,30 +587,52 @@ export async function backtestItemToTelegramSigHistoryRow(
  */
 export async function buildRowsFromBacktestItems(items, channelProfile, opts = {}) {
   const chatId = String(channelProfile?.chatId ?? opts.chatId ?? "").trim();
-  attachMessageTextsToBacktestItems(Array.isArray(items) ? items : [], chatId);
 
   /** @type {Map<string, number>} */
   const cache = opts.priceCache instanceof Map ? opts.priceCache : new Map();
   const net = opts.skipNetwork !== true;
   if (net) {
-    await prefetchMessagePricesForBacktestItems(items, cache);
+    await prefetchMessagePricesForBacktestItems(Array.isArray(items) ? items : [], cache);
   }
   const rowOpts = { ...opts, priceCache: cache, skipNetwork: !net };
 
-  const list = (Array.isArray(items) ? items : [])
-    .filter((it) => it && typeof it === "object")
-    .sort(
-      (a, b) =>
-        (parseKolvipSigTimeMs(a.signalAt ?? a.at) || 0) -
-        (parseKolvipSigTimeMs(b.signalAt ?? b.at) || 0),
-    );
+  /** @type {Array<Record<string, unknown>>} */
+  let list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === "object");
+  attachMessageTextsToBacktestItems(list, chatId);
+
+  const digestSet = new Set(
+    list.map((it) => String(it.digest ?? "").trim()).filter(Boolean),
+  );
+  let minMs = Infinity;
+  for (const it of list) {
+    const ms = parseKolvipSigTimeMs(it.signalAt ?? it.at);
+    if (Number.isFinite(ms)) minMs = Math.min(minMs, ms);
+  }
+  const supplementalFromMs = Number.isFinite(minMs) ? minMs - 7 * MS_HOUR : 0;
+  const supplemental = loadSupplementalCloseItemsFromMessagesDb(
+    chatId,
+    digestSet,
+    supplementalFromMs,
+  );
+  if (supplemental.length) {
+    list = [...list, ...supplemental];
+    if (net) {
+      await prefetchMessagePricesForBacktestItems(supplemental, cache);
+    }
+  }
+
+  list.sort(
+    (a, b) =>
+      (parseKolvipSigTimeMs(a.signalAt ?? a.at) || 0) -
+      (parseKolvipSigTimeMs(b.signalAt ?? b.at) || 0),
+  );
 
   /** @type {Map<string, TelegramOpenLeg[]>} */
   const openLegsBySym = new Map();
   /** @type {Array<Record<string, unknown>>} */
   const rows = [];
   /** @type {Set<string>} */
-  const fullyClosedOpenDigests = new Set();
+  const openDigestsWithClose = new Set();
 
   for (const item of list) {
     const liq = pickBacktestLiquidationProfile(item);
@@ -661,11 +652,7 @@ export async function buildRowsFromBacktestItems(items, channelProfile, opts = {
       });
       if (paired) {
         rows.push(paired);
-        if (closeMessageFullyClosesLeg(messageText)) {
-          leg.fullyClosed = true;
-          leg.closedAtMs = signalMs;
-          if (leg.digest) fullyClosedOpenDigests.add(leg.digest);
-        }
+        if (leg.digest) openDigestsWithClose.add(leg.digest);
       }
       continue;
     }
@@ -704,15 +691,12 @@ export async function buildRowsFromBacktestItems(items, channelProfile, opts = {
       openLegsBySym.set(tradeSym, bucket);
     }
     rows.push(row);
-    if (String(row.status ?? "") === "done" && openDigest) {
-      fullyClosedOpenDigests.add(openDigest);
-    }
   }
 
   return rows.filter((r) => {
     if (String(r.status ?? "") !== "open") return true;
     const id = String(r.id ?? "");
-    return !fullyClosedOpenDigests.has(id);
+    return !openDigestsWithClose.has(id);
   });
 }
 

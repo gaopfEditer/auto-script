@@ -12,6 +12,7 @@ import {
   isTelegramCloseNoticeText,
   leadingTradeActionInPreview,
 } from "./telegram-backfill-timeline.js";
+import { isCloseNoticeMessage } from "./telegram-sig-message-classify.js";
 import { enrichBloggerDetailForDisplay, sanitizeHistoryRowCloseFields } from "./kolvip-sig-blogger-display.js";
 import { formatBloggerSideLabel } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
 import {
@@ -312,6 +313,41 @@ test("ETH open uses symbol from message not item.symbol", async () => {
   assert.equal(done.entry_px, 1475.77);
   assert.equal(done.exit_px, 1482.54);
   assert.ok(Number(done.pnl_pct) > 0);
+});
+
+test("primary open is not closed by backtest settlement", async () => {
+  const cache = mockCache([["ENA", "2025-12-09T01:56:42+00:00", 0.1083]]);
+  const openItem = {
+    digest: "ena-open",
+    symbol: "ENA",
+    signalAt: "2025-12-09T01:56:42+00:00",
+    entered: true,
+    outcome: "take_profit",
+    messageText: "#ENA  市價進空",
+    preview: "#ENA  市價進空",
+    flat: {
+      profiles: {
+        card: {
+          entered: true,
+          outcome: "take_profit",
+          settlementAt: "2025-12-09T02:15:00.000Z",
+          settlementPrice: 0.103068,
+        },
+      },
+    },
+  };
+  const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
+    skipNetwork: true,
+    priceCache: cache,
+  });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].status, "open");
+  assert.equal(rows[0].exit_px, null);
+});
+
+test("BTW profit doubling notice is a close", () => {
+  const t = "#BTW  🔼🔼 5x 利潤翻倍！";
+  assert.equal(isCloseNoticeMessage(t), true);
 });
 
 test("recoverBacktestExitPrice prefers settlement", () => {
