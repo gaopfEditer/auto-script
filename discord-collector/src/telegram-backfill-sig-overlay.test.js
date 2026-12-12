@@ -23,6 +23,11 @@ import {
 import { messagePriceCacheKey } from "./telegram-sig-message-price.js";
 
 const SEVEN = { evalSideDefault: "short", chatId: "-1004431244373", name: "Seven-VIP" };
+const SIM_NOW = Date.parse("2026-12-13T00:00:00Z");
+
+function sevenOpts(extra = {}) {
+  return { skipNetwork: true, simulationNowMs: SIM_NOW, ...extra };
+}
 
 function mockCache(pairs) {
   const m = new Map();
@@ -116,14 +121,14 @@ test("BTW row: open on signalAt, TP close paired, survives display enrich", asyn
     flat: { profiles: { card: { entered: true, outcome: "take_profit" } } },
   };
   const rows = await buildRowsFromBacktestItems([openItem, closeItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts(),
     priceCache: cache,
   });
-  const done = rows.find((r) => r.status === "done");
+  const done = rows.find((r) => r.status === "done" && r.settlement_kind === "tp1");
   assert.ok(done);
   assert.equal(done.side, "多");
   assert.equal(done.open_time, openItem.signalAt);
-  assert.equal(done.close_time, closeItem.signalAt);
+  assert.equal(parseKolvipSigTimeMs(done.close_time), parseKolvipSigTimeMs(closeItem.signalAt));
   assert.ok(Number(done.pnl_pct) > 0);
   const detail = enrichBloggerDetailForDisplay({ stat: { count: 1 }, history: [done], open: [] });
   assert.equal(detail.history[0].side, "多");
@@ -154,13 +159,13 @@ test("BTC close notice pairs with prior open", async () => {
     flat: { profiles: { card: { entered: true, outcome: "pending", periodicMark: { price: 47350 } } } },
   };
   const rows = await buildRowsFromBacktestItems([openItem, closeItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts(),
     priceCache: cache,
   });
-  const paired = rows.find((r) => String(r.id).includes("d117ece"));
+  const paired = rows.find((r) => r.status === "done" && r.settlement_kind === "tp1");
   assert.ok(paired);
   assert.equal(paired.open_time, openItem.signalAt);
-  assert.equal(paired.close_time, closeItem.signalAt);
+  assert.equal(parseKolvipSigTimeMs(paired.close_time), parseKolvipSigTimeMs(closeItem.signalAt));
   assert.equal(paired.side, "多");
   assert.equal(paired.exit_px, 47350);
 });
@@ -176,7 +181,10 @@ test("close notice alone does not become a row", async () => {
     preview: "#POWER TP3觸發止盈平倉！✅",
     flat: { profiles: { card: { settlementPrice: 0.07731, entered: true } } },
   };
-  const rows = await buildRowsFromBacktestItems([closeOnly], SEVEN, { skipNetwork: true, priceCache: cache });
+  const rows = await buildRowsFromBacktestItems([closeOnly], SEVEN, {
+    ...sevenOpts(),
+    priceCache: cache,
+  });
   assert.equal(rows.length, 0);
 });
 
@@ -205,10 +213,11 @@ test("TAG entered=false still opens from messageText", async () => {
     entered: false,
     outcome: "pending",
     preview: "concatenated wrong #BTC prices",
+    messageText: "#TAG 市價進空",
     flat: { profiles: { card: { entered: false, isShort: true, entryHitAt: "2025-12-10T22:40:28.000Z" } } },
   };
   const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts({ simulationNowMs: Date.parse("2025-12-11T07:00:00Z") }),
     priceCache: cache,
   });
   const open = rows.find((r) => r.status === "open");
@@ -240,6 +249,21 @@ test("POWER close pairs latest open not oldest", async () => {
     messageText: "#POWER 市價進空",
     flat: { profiles: { card: { entered: true, isShort: true } } },
   };
+  const plan = {
+    digest: "p-plan",
+    symbol: "POWER",
+    signalAt: "2025-12-10T08:19:00+00:00",
+    entered: false,
+    messageText: "#POWER 第一止盈：0.16\n第二止盈：0.15\n第三止盈：0.14\n止损：0.18",
+  };
+  const tp1 = {
+    digest: "p-tp1",
+    symbol: "POWER",
+    signalAt: "2025-12-10T08:40:00+00:00",
+    entered: true,
+    messageText: "#POWER TP1觸发止盈平仓",
+    flat: { profiles: { card: { entered: true } } },
+  };
   const tp2 = {
     digest: "p-tp2",
     symbol: "POWER",
@@ -249,11 +273,11 @@ test("POWER close pairs latest open not oldest", async () => {
     messageText: "#POWER TP2觸发止盈平仓",
     flat: { profiles: { card: { entered: true } } },
   };
-  const rows = await buildRowsFromBacktestItems([oldOpen, newOpen, tp2], SEVEN, {
-    skipNetwork: true,
+  const rows = await buildRowsFromBacktestItems([oldOpen, newOpen, plan, tp1, tp2], SEVEN, {
+    ...sevenOpts({ simulationNowMs: Date.parse("2025-12-10T09:00:00Z") }),
     priceCache: cache,
   });
-  const paired = rows.find((r) => r.status === "done");
+  const paired = rows.find((r) => r.status === "done" && r.settlement_kind === "tp2");
   assert.ok(paired);
   assert.equal(paired.open_time, newOpen.signalAt);
 });
@@ -271,7 +295,7 @@ test("backtestInvalid primary open still maps with cached price", async () => {
   };
   openItem.messageText = "#IOTX  市價進空";
   const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts({ simulationNowMs: Date.parse("2026-12-09T17:00:00Z") }),
     priceCache: cache,
   });
   const open = rows.find((r) => r.status === "open" && r.symbol === "IOTX");
@@ -303,10 +327,12 @@ test("ETH open uses symbol from message not item.symbol", async () => {
     flat: { profiles: { card: { entered: true } } },
   };
   const rows = await buildRowsFromBacktestItems([openItem, closeItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts(),
     priceCache: cache,
   });
-  const done = rows.find((r) => r.symbol === "ETH" && r.status === "done");
+  const done = rows.find(
+    (r) => r.symbol === "ETH" && r.status === "done" && r.settlement_kind === "tp1",
+  );
   assert.ok(done);
   assert.equal(done.side, "多");
   assert.equal(done.open_time, openItem.signalAt);
@@ -337,12 +363,13 @@ test("primary open is not closed by backtest settlement", async () => {
     },
   };
   const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
-    skipNetwork: true,
+    ...sevenOpts({ simulationNowMs: Date.parse("2025-12-09T03:00:00Z") }),
     priceCache: cache,
   });
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].status, "open");
-  assert.equal(rows[0].exit_px, null);
+  const openRows = rows.filter((r) => r.status === "open");
+  assert.equal(openRows.length, 1);
+  assert.equal(openRows[0].exit_px, null);
+  assert.equal(openRows[0].remaining_slices, "3/3");
 });
 
 test("BTW profit doubling notice is a close", () => {

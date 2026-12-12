@@ -25,7 +25,7 @@ export function resolveMessagesDbPath(chatId) {
 /**
  * @param {string} chatId
  */
-function openMessagesDb(chatId) {
+export function openMessagesDb(chatId) {
   const key = String(chatId ?? "").trim();
   if (!key) return null;
   if (dbCache.has(key)) return dbCache.get(key) ?? null;

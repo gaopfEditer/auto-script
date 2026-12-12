@@ -523,7 +523,23 @@ function shouldMergeBloggerRowCluster(cluster) {
       doneRows.map((r) => String(r.close_time ?? "").trim()).filter(Boolean),
     );
     if (closeKeys.size > 1) return false;
+    const legKeys = new Set(
+      doneRows.map((r) =>
+        [
+          String(r.close_time ?? "").trim(),
+          String(r.exit_px ?? ""),
+          String(r.settlement_kind ?? ""),
+          String(r.slice_index ?? ""),
+          String(r.settlement_note ?? ""),
+        ].join("|"),
+      ),
+    );
+    if (legKeys.size > 1) return false;
   }
+  const kinds = new Set(
+    cluster.map((r) => String(r.settlement_kind ?? r.slice_index ?? "").trim()).filter(Boolean),
+  );
+  if (kinds.size > 1) return false;
   return true;
 }
 

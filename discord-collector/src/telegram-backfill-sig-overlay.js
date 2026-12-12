@@ -33,6 +33,10 @@ import {
 import { resolveTelegramSigSideLabel } from "./telegram-sig-side.js";
 import { resolveTelegramGroupEvalWindows } from "./telegram-eval-windows.js";
 import { summarizeBacktestItems } from "./telegram-backfill-market-entry.js";
+import {
+  isSevenVipPlanSettlementChannel,
+  buildSevenVipPlanSettlementRows,
+} from "./telegram-seven-vip-plan-settlement.js";
 import { parseKolvipSigTimeMs } from "../collector-ui-vue/src/lib/kolvipSigTimeFmt.js";
 import {
   priceMovePnlPct,
@@ -626,6 +630,14 @@ export async function buildRowsFromBacktestItems(items, channelProfile, opts = {
       (parseKolvipSigTimeMs(a.signalAt ?? a.at) || 0) -
       (parseKolvipSigTimeMs(b.signalAt ?? b.at) || 0),
   );
+
+  if (isSevenVipPlanSettlementChannel(chatId)) {
+    return buildSevenVipPlanSettlementRows(
+      list,
+      { ...channelProfile, chatId },
+      rowOpts,
+    );
+  }
 
   /** @type {Map<string, TelegramOpenLeg[]>} */
   const openLegsBySym = new Map();
