@@ -623,8 +623,13 @@ export function useKolvipSig() {
     return y != null && Number.isFinite(y) && y < -0.01;
   }
 
-  function sideLabel(s) {
-    return formatBloggerSideLabel(s);
+  function sideLabel(rowOrSide) {
+    if (rowOrSide && typeof rowOrSide === "object") {
+      const disp = rowOrSide.side_display;
+      if (disp != null && String(disp).trim()) return String(disp).trim();
+      return formatBloggerSideLabel(rowOrSide.side);
+    }
+    return formatBloggerSideLabel(rowOrSide);
   }
 
   /** @param {{ coin?: string, symbol?: string, pair?: string, instId?: string }} row */

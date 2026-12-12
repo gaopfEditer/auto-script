@@ -257,6 +257,63 @@ test("POWER close pairs latest open not oldest", async () => {
   assert.equal(paired.open_time, newOpen.signalAt);
 });
 
+test("backtestInvalid primary open still maps with cached price", async () => {
+  const cache = mockCache([["IOTX", "2026-12-09T16:01:48+00:00", 0.004272]]);
+  const openItem = {
+    digest: "3ec2f7500e3e50885f0c",
+    symbol: "WRONG",
+    backtestInvalid: true,
+    signalAt: "2026-12-09T16:01:48+00:00",
+    entered: false,
+    preview: "bad preview",
+    flat: { profiles: { card: { entered: false } } },
+  };
+  openItem.messageText = "#IOTX  市價進空";
+  const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
+    skipNetwork: true,
+    priceCache: cache,
+  });
+  const open = rows.find((r) => r.status === "open" && r.symbol === "IOTX");
+  assert.ok(open);
+  assert.equal(open.side, "空");
+  assert.equal(open.entry_px, 0.004272);
+});
+
+test("ETH open uses symbol from message not item.symbol", async () => {
+  const cache = mockCache([
+    ["ETH", "2026-12-10T02:04:37+00:00", 1475.77],
+    ["ETH", "2026-12-10T02:40:30+00:00", 1482.54],
+  ]);
+  const openItem = {
+    digest: "3023fb3710e7f235dcbb",
+    symbol: "IOTX",
+    signalAt: "2026-12-10T02:04:37+00:00",
+    entered: true,
+    preview: "wrong",
+    messageText: "#ETH   市價進多",
+    flat: { profiles: { card: { entered: true } } },
+  };
+  const closeItem = {
+    digest: "cb396d840be5f2b0e010",
+    symbol: "IOTX",
+    signalAt: "2026-12-10T02:40:30+00:00",
+    entered: true,
+    messageText: "#ETH     TP1觸發止盈平倉",
+    flat: { profiles: { card: { entered: true } } },
+  };
+  const rows = await buildRowsFromBacktestItems([openItem, closeItem], SEVEN, {
+    skipNetwork: true,
+    priceCache: cache,
+  });
+  const done = rows.find((r) => r.symbol === "ETH" && r.status === "done");
+  assert.ok(done);
+  assert.equal(done.side, "多");
+  assert.equal(done.open_time, openItem.signalAt);
+  assert.equal(done.entry_px, 1475.77);
+  assert.equal(done.exit_px, 1482.54);
+  assert.ok(Number(done.pnl_pct) > 0);
+});
+
 test("recoverBacktestExitPrice prefers settlement", () => {
   const liq = { settlementPrice: 4.866372, settlementAt: "2026-12-12T03:10:00.000Z" };
   assert.equal(recoverBacktestExitPrice(liq, { signalAt: "2026-12-12T10:26:11+00:00" }), 4.866372);

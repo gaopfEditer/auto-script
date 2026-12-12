@@ -7,6 +7,13 @@ import {
 const PLAN_OPEN_LEAD_RE = /^[\s#]*(第一止盈|第二止盈|第三止盈|止损)[：:]/i;
 
 /** @param {unknown} text */
+export function parseSymbolFromTelegramMessage(text) {
+  const t = String(text ?? "");
+  const m = t.match(/#([A-Za-z][A-Za-z0-9]{0,24})\b/);
+  return m ? String(m[1]).trim().toUpperCase() : "";
+}
+
+/** @param {unknown} text */
 export function isPlanStyleOpenMessage(text) {
   const t = String(text ?? "").trim();
   if (!t) return false;
@@ -24,10 +31,12 @@ export function isPrimaryOpenMessage(text, symbol) {
   if (!t) return false;
   if (isTelegramCloseNoticeText(t)) return false;
   if (isPlanStyleOpenMessage(t)) return false;
-  const sym = String(symbol ?? "")
-    .replace(/USDT.*$/i, "")
-    .trim()
-    .toUpperCase();
+  const sym =
+    parseSymbolFromTelegramMessage(t) ||
+    String(symbol ?? "")
+      .replace(/USDT.*$/i, "")
+      .trim()
+      .toUpperCase();
   if (sym && new RegExp(`#${sym}\\b`, "i").test(t) && /市[价價]进|市[价價]進/.test(t)) {
     return true;
   }

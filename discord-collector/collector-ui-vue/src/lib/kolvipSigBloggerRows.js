@@ -121,22 +121,18 @@ export function rowSymbolKey(row) {
  * @returns {"long"|"short"|"unknown"}
  */
 export function rowSideKind(side) {
-  const raw = String(side ?? "").trim().toLowerCase();
-  if (raw === "long" || raw === "1" || raw === "buy" || raw === "多" || raw === "做多" || raw === "开多") {
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "long";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "short";
+  const raw = plain.toLowerCase();
+  if (raw === "long" || raw === "1" || raw === "buy") {
     return "long";
   }
-  if (
-    raw === "short" ||
-    raw === "-1" ||
-    raw === "sell" ||
-    raw === "空" ||
-    raw === "做空" ||
-    raw === "开空"
-  ) {
+  if (raw === "short" || raw === "-1" || raw === "sell") {
     return "short";
   }
-  if (/做多|开多|偏多|多单/.test(raw)) return "long";
-  if (/做空|开空|偏空|空单/.test(raw)) return "short";
+  if (/做多|开多|偏多|多单/.test(plain)) return "long";
+  if (/做空|开空|偏空|空单/.test(plain)) return "short";
   const n = Number(side);
   if (Number.isFinite(n)) return n > 0 ? "long" : "short";
   return "unknown";
@@ -144,7 +140,10 @@ export function rowSideKind(side) {
 
 /** @param {unknown} side */
 export function formatBloggerSideLabel(side) {
-  const raw = String(side ?? "").trim().toLowerCase();
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "多";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "空";
+  const raw = plain.toLowerCase();
   if (raw === "mixed") return "多/空";
   const kind = rowSideKind(side);
   if (kind === "long") return "多";
@@ -216,6 +215,7 @@ export function reconcileBloggerRowYield(row) {
       next.r = null;
     }
   }
+  next.side_display = formatBloggerSideLabel(next.side);
   return next;
 }
 

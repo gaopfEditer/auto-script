@@ -1,6 +1,7 @@
 import { fetchFuturesKlines } from "./card-price-fetch.js";
 import { parseKolvipSigTimeMs } from "../collector-ui-vue/src/lib/kolvipSigTimeFmt.js";
 import { toUsdtSymbol } from "./symbol-aliases.js";
+import { parseSymbolFromTelegramMessage } from "./telegram-sig-message-classify.js";
 
 const MS_MIN = 60_000;
 
@@ -79,7 +80,12 @@ export async function prefetchMessagePricesForBacktestItems(items, cache = new M
   /** @type {Array<{ sym: string, ms: number, at: string }>} */
   const jobs = [];
   for (const item of list) {
-    const sym = String(item.symbol ?? "").replace(/USDT.*$/i, "").trim();
+    const text = String(item.messageText ?? item.preview ?? item.body ?? "");
+    const sym =
+      parseSymbolFromTelegramMessage(text) ||
+      String(item.symbol ?? "")
+        .replace(/USDT.*$/i, "")
+        .trim();
     const at = String(item.signalAt ?? item.at ?? "").trim();
     const ms = parseKolvipSigTimeMs(at);
     const key = messagePriceCacheKey(sym, ms);

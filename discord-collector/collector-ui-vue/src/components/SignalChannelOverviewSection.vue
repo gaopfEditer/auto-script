@@ -234,8 +234,13 @@ const kolvipHistoryHeadStats = computed(() => {
   return `网页 ${kolvipSigHistory.value.length} 笔 · 胜 ${winN}/负 ${lossN} · 进行中 ${openN}`;
 });
 
-function kolvipSideLabel(s) {
-  return formatBloggerSideLabel(s);
+function kolvipSideLabel(rowOrSide) {
+  if (rowOrSide && typeof rowOrSide === "object") {
+    const disp = rowOrSide.side_display;
+    if (disp != null && String(disp).trim()) return String(disp).trim();
+    return formatBloggerSideLabel(rowOrSide.side);
+  }
+  return formatBloggerSideLabel(rowOrSide);
 }
 
 function fmtKolvipR(r) {
@@ -666,7 +671,7 @@ onUnmounted(() => {
           <h4>进行中（{{ kolvipSigOpen.length }}）</h4>
           <ul>
             <li v-for="s in kolvipSigOpen" :key="'o-' + s.id">
-              <b>{{ s.coin }}</b> {{ kolvipSideLabel(s.side) }}
+              <b>{{ s.coin }}</b> {{ kolvipSideLabel(s) }}
               <span class="sov-muted">{{ s.status }}</span>
             </li>
           </ul>
@@ -688,7 +693,7 @@ onUnmounted(() => {
               <tr v-for="s in kolvipSigHistory" :key="'k-' + s.id">
                 <td class="sov-col-time">{{ fmtKolvipTs(s.call_time) }}</td>
                 <td><b>{{ s.coin }}</b></td>
-                <td :class="Number(s.side) > 0 ? 'gain' : 'loss'">{{ kolvipSideLabel(s.side) }}</td>
+                <td :class="Number(s.side) > 0 ? 'gain' : 'loss'">{{ kolvipSideLabel(s) }}</td>
                 <td>{{ kolvipStatusLabel(s) }}<span v-if="s.how" class="sov-muted"> · {{ s.how }}</span></td>
                 <td class="sov-col-profit sov-r" :class="pnlToneClass(s.r)">
                   {{ maskPercent(fmtKolvipR(s.r)) }}

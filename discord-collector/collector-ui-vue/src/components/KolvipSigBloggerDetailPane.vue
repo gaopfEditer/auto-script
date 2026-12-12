@@ -286,7 +286,7 @@ function fmtCapture(v) {
                 <tbody>
                   <tr v-for="s in combinedOpenRows" :key="sig.rowKey(s)">
                     <td><b>{{ sig.rowCoin(s) }}</b></td>
-                    <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+                    <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s) }}</td>
                     <td class="kv-merge-cell">
                       <span
                         v-if="rowMergeHint(s)"
@@ -342,7 +342,7 @@ function fmtCapture(v) {
               <tbody>
                 <tr v-for="s in sig.history" :key="sig.rowKey(s)">
                   <td><b>{{ sig.rowCoin(s) }}</b></td>
-                  <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+                  <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s) }}</td>
                   <td class="kv-merge-cell">
                     <span
                       v-if="rowMergeHint(s)"
