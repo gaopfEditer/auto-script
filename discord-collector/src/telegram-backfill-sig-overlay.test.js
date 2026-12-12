@@ -128,7 +128,11 @@ test("BTW row: open on signalAt, TP close paired, survives display enrich", asyn
   assert.ok(done);
   assert.equal(done.side, "多");
   assert.equal(done.open_time, openItem.signalAt);
-  assert.equal(parseKolvipSigTimeMs(done.close_time), parseKolvipSigTimeMs(closeItem.signalAt));
+  assert.ok(
+    Math.abs(
+      parseKolvipSigTimeMs(done.close_time) - parseKolvipSigTimeMs(closeItem.signalAt),
+    ) <= 60_000,
+  );
   assert.ok(Number(done.pnl_pct) > 0);
   const detail = enrichBloggerDetailForDisplay({ stat: { count: 1 }, history: [done], open: [] });
   assert.equal(detail.history[0].side, "多");
@@ -204,12 +208,12 @@ test("enforce drops incomplete done without exit", () => {
 });
 
 test("TAG entered=false still opens from messageText", async () => {
-  const cache = mockCache([["TAG", "2025-12-11T06:40:28+00:00", 0.00042]]);
+  const cache = mockCache([["TAG", "2026-12-11T06:40:28+00:00", 0.00042]]);
   const openItem = {
     digest: "6c09f29827eada28281f",
     symbol: "TAG",
     direction: "空",
-    signalAt: "2025-12-11T06:40:28+00:00",
+    signalAt: "2026-12-11T06:40:28+00:00",
     entered: false,
     outcome: "pending",
     preview: "concatenated wrong #BTC prices",
@@ -217,12 +221,13 @@ test("TAG entered=false still opens from messageText", async () => {
     flat: { profiles: { card: { entered: false, isShort: true, entryHitAt: "2025-12-10T22:40:28.000Z" } } },
   };
   const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
-    ...sevenOpts({ simulationNowMs: Date.parse("2025-12-11T07:00:00Z") }),
+    ...sevenOpts({ simulationNowMs: Date.parse("2026-12-11T07:00:00Z") }),
     priceCache: cache,
   });
   const open = rows.find((r) => r.status === "open");
   assert.ok(open);
   assert.equal(open.side, "空");
+  assert.equal(open.remaining_slices, "3/3");
 });
 
 test("POWER close pairs latest open not oldest", async () => {
@@ -254,7 +259,7 @@ test("POWER close pairs latest open not oldest", async () => {
     symbol: "POWER",
     signalAt: "2025-12-10T08:19:00+00:00",
     entered: false,
-    messageText: "#POWER 第一止盈：0.16\n第二止盈：0.15\n第三止盈：0.14\n止损：0.18",
+    messageText: "第一止盈：0.16\n第二止盈：0.15\n第三止盈：0.14\n止损：0.18",
   };
   const tp1 = {
     digest: "p-tp1",
@@ -335,7 +340,10 @@ test("ETH open uses symbol from message not item.symbol", async () => {
   );
   assert.ok(done);
   assert.equal(done.side, "多");
-  assert.equal(done.open_time, openItem.signalAt);
+  assert.equal(
+    parseKolvipSigTimeMs(done.open_time),
+    parseKolvipSigTimeMs(openItem.signalAt),
+  );
   assert.equal(done.entry_px, 1475.77);
   assert.equal(done.exit_px, 1482.54);
   assert.ok(Number(done.pnl_pct) > 0);

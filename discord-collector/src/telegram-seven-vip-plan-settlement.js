@@ -19,15 +19,17 @@ import {
   readCachedMessagePrice,
   fetchMessageTimeMarketPx,
 } from "./telegram-sig-message-price.js";
-import { openMessagesDb } from "./telegram-backfill-message-resolver.js";
+import {
+  lookupTelegramCardMessage,
+  lookupTelegramMessageText,
+  openMessagesDb,
+} from "./telegram-backfill-message-resolver.js";
 import { normalizeTelegramChatIdKey } from "./telegram-channel-profiles.js";
 import { priceMovePnlPct } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
 
 export const SEVEN_VIP_CHAT_ID = "-1004431244373";
 export const PLAN_SETTLEMENT_MAX_MS = 72 * 3_600_000;
 const MS_HOUR = 3_600_000;
-const PLAN_LOOKAHEAD_MS = 6 * MS_HOUR;
-
 /** @param {unknown} chatId */
 export function isSevenVipPlanSettlementChannel(chatId) {
   return normalizeTelegramChatIdKey(String(chatId ?? "")) === normalizeTelegramChatIdKey(SEVEN_VIP_CHAT_ID);
@@ -47,9 +49,9 @@ export function parseSevenVipPlanLevels(text) {
   const tp1 = num(/第一止盈[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
   const tp2 = num(/第二止盈[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
   const tp3 = num(/第三止盈[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
-  let stopLoss = num(/止损[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
+  let stopLoss = num(/止[损損][：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
   const slDeferred =
-    /止损[：:][^\n]*先不帶|止损[：:][^\n]*先不带|止损[：:][^\n]*不帶|止损[：:][^\n]*不带/i.test(t);
+    /止[损損][：:][^\n]*先不帶|止损[：:][^\n]*先不带|止[损損][：:][^\n]*不帶|止损[：:][^\n]*不带/i.test(t);
   if (slDeferred) stopLoss = null;
   const moveSlToEntryAfterTp1 =
     /第一止盈觸發後.*止損.*進場|第一止盈触发后.*止损.*进场/i.test(t) ||
@@ -60,6 +62,39 @@ export function parseSevenVipPlanLevels(text) {
 /**
  * @param {unknown} text
  */
+/**
+ * messages_db 独立计划消息（通常无 #SYMBOL）；勿把「下一笔进场 + 上一笔计划」拼接卡当计划。
+ * @param {unknown} text
+ */
+export function isSevenVipStandalonePlanMessage(text) {
+  const t = String(text ?? "").trim();
+  if (!t || !/第一止盈/.test(t)) return false;
+  if (isCloseNoticeMessage(t)) return false;
+  const sym = parseSymbolFromTelegramMessage(t);
+  if (sym && /市[价價]进|市[价價]進/.test(t)) return false;
+  if (isPrimaryOpenMessage(t, sym)) return false;
+  return true;
+}
+
+/**
+ * 绑定到最近一次市價進，直到下一笔市價進（任意币种）。
+ * @param {Array<{ ts_ms?: number, text?: string }>} dbRows
+ * @param {number} openMs
+ * @param {number} nextOpenMs
+ */
+export function findSevenVipPlanTextForOpen(dbRows, openMs, nextOpenMs) {
+  if (!Number.isFinite(openMs)) return "";
+  const end = Number.isFinite(nextOpenMs) ? nextOpenMs : Infinity;
+  for (const row of dbRows) {
+    const ms = Number(row.ts_ms);
+    if (!Number.isFinite(ms) || ms <= openMs) continue;
+    if (ms >= end) break;
+    const text = String(row.text ?? "").trim();
+    if (isSevenVipStandalonePlanMessage(text)) return text;
+  }
+  return "";
+}
+
 export function parseChannelTpIndex(text) {
   const t = String(text ?? "");
   const m = t.match(/TP\s*([123])/i);
@@ -246,6 +281,7 @@ export function simulateSevenVipPartialSettlement(pos, opts = {}) {
   for (const ev of events) {
     if (remainingSlices() === 0) break;
     evMs = ev.ms;
+    if (ev.ms > simulationNowMs && ev.kind !== "timeout") continue;
 
     while (stopOverrideIdx < stopOverrides.length && stopOverrides[stopOverrideIdx].ms <= ev.ms) {
       stopPx = stopOverrides[stopOverrideIdx].price;
@@ -352,7 +388,58 @@ export function simulateSevenVipPartialSettlement(pos, opts = {}) {
     });
   }
 
-  return legs.map((r) => enforceTelegramSigRowTimePricePnL(r)).filter(Boolean);
+  const collapsed = collapseSameMomentBreakevenLegs(legs);
+  return collapsed.map((r) => enforceTelegramSigRowTimePricePnL(r)).filter(Boolean);
+}
+
+/**
+ * 同一分钟、同价的保本/移止损多 slice 合并为一行并标注 2/3 等。
+ * @param {Array<Record<string, unknown>>} legs
+ */
+export function collapseSameMomentBreakevenLegs(legs) {
+  /** @type {Array<Record<string, unknown>>} */
+  const out = [];
+  /** @type {Map<string, Array<Record<string, unknown>>>} */
+  const buckets = new Map();
+  for (const leg of legs) {
+    if (String(leg.status) !== "done") {
+      out.push(leg);
+      continue;
+    }
+    const kind = String(leg.settlement_kind ?? "");
+    if (kind !== "breakeven" && kind !== "stop_trail") {
+      out.push(leg);
+      continue;
+    }
+    const key = [
+      leg.open_time,
+      leg.close_time,
+      kind,
+      leg.exit_px,
+    ].join("|");
+    const bucket = buckets.get(key) || [];
+    bucket.push(leg);
+    buckets.set(key, bucket);
+  }
+  for (const bucket of buckets.values()) {
+    if (bucket.length === 1) {
+      out.push(bucket[0]);
+      continue;
+    }
+    const first = { ...bucket[0] };
+    const n = bucket.length;
+    first.id = `${first.id ?? "leg"}-x${n}`;
+    first.slice_fraction = n / 3;
+    first.remaining_slices = `${Math.max(0, 3 - n)}/3`;
+    first.settlement_note = `${first.settlement_note ?? kindLabel(first)} (${n}/3)`;
+    out.push(first);
+  }
+  return out;
+}
+
+/** @param {Record<string, unknown>} leg */
+function kindLabel(leg) {
+  return String(leg.settlement_note ?? leg.settlement_kind ?? "");
 }
 
 /**
@@ -385,27 +472,87 @@ function loadDbTimelineMessages(chatId, fromMs) {
 }
 
 /**
- * @param {Array<Record<string, unknown>>} sortedItems
- * @param {Record<string, unknown>} openItem
+ * month3 常把下一笔进场与上一笔计划拼进 messageText；带 #SYMBOL 又含第一止盈 的视为拼接。
+ * @param {unknown} text
  */
-function findPlanTextForOpen(sortedItems, dbRows, openItem, sym, openMs) {
-  for (const it of sortedItems) {
-    const ms = parseKolvipSigTimeMs(it.signalAt ?? it.at);
-    if (!Number.isFinite(ms) || ms <= openMs) continue;
-    if (ms - openMs > PLAN_LOOKAHEAD_MS) break;
-    const text = String(it.messageText ?? it.preview ?? "");
-    if (parseSymbolFromTelegramMessage(text) !== sym) continue;
-    if (/第一止盈/.test(text)) return text;
+export function looksLikeConcatenatedOpenAndPlan(text) {
+  const t = String(text ?? "").trim();
+  if (!t) return false;
+  return (
+    Boolean(parseSymbolFromTelegramMessage(t)) &&
+    /市[价價]进|市[价價]進/.test(t) &&
+    /第一止盈/.test(t)
+  );
+}
+
+/**
+ * @param {string} chatId
+ * @param {Record<string, unknown>} item
+ */
+/**
+ * @param {string} chatId
+ * @param {Record<string, unknown>} item
+ */
+export function resolveSevenVipOpenAnchor(chatId, item) {
+  const digest = String(item.digest ?? "").trim();
+  const itemMs = parseKolvipSigTimeMs(item.signalAt ?? item.at);
+  const card = lookupTelegramCardMessage(chatId, digest, itemMs);
+  const text = resolveAuthoritativeOpenText(chatId, item, card?.text);
+  const entryMs =
+    card != null && Number.isFinite(card.tsMs) ? card.tsMs : itemMs;
+  const signalAt =
+    card != null && Number.isFinite(card.tsMs)
+      ? new Date(card.tsMs).toISOString()
+      : String(item.signalAt ?? item.at ?? "").trim();
+  return { text, entryMs, signalAt, digest };
+}
+
+/**
+ * @param {string} chatId
+ * @param {Record<string, unknown>} item
+ * @param {string} [dbText]
+ */
+/**
+ * @param {string} chatId
+ * @param {Record<string, unknown>} item
+ */
+function resolveChannelNoticeFromItem(chatId, item) {
+  const digest = String(item.digest ?? "").trim();
+  const itemMs = parseKolvipSigTimeMs(item.signalAt ?? item.at);
+  const card = lookupTelegramCardMessage(chatId, digest, itemMs);
+  if (card?.text && !looksLikeConcatenatedOpenAndPlan(card.text)) {
+    return { text: card.text, ms: card.tsMs };
   }
-  for (const row of dbRows) {
-    const ms = Number(row.ts_ms);
-    if (!Number.isFinite(ms) || ms <= openMs) continue;
-    if (ms - openMs > PLAN_LOOKAHEAD_MS) continue;
-    const text = String(row.text ?? "");
-    if (parseSymbolFromTelegramMessage(text) !== sym) continue;
-    if (/第一止盈/.test(text)) return text;
+  const mt = String(item.messageText ?? "").trim();
+  if (mt && !looksLikeConcatenatedOpenAndPlan(mt)) {
+    return { text: mt, ms: itemMs };
   }
-  return "";
+  return null;
+}
+
+function resolveAuthoritativeOpenText(chatId, item, dbText) {
+  const digest = String(item.digest ?? "").trim();
+  const ms = parseKolvipSigTimeMs(item.signalAt ?? item.at);
+  const sym = resolveBacktestItemSymbol(item, "");
+  const fromDb = dbText ?? lookupTelegramMessageText(chatId, digest, ms);
+  if (fromDb) return fromDb;
+  const messageText = String(item.messageText ?? "").trim();
+  if (
+    messageText &&
+    isPrimaryOpenMessage(messageText, sym) &&
+    !looksLikeConcatenatedOpenAndPlan(messageText)
+  ) {
+    return messageText;
+  }
+  const preview = String(item.preview ?? "").trim();
+  if (
+    preview &&
+    isPrimaryOpenMessage(preview, sym) &&
+    !looksLikeConcatenatedOpenAndPlan(preview)
+  ) {
+    return preview;
+  }
+  return messageText || preview;
 }
 
 /**
@@ -439,13 +586,17 @@ export async function buildSevenVipPlanSettlementRows(items, channelProfile, row
   /** @type {Array<Record<string, unknown>>} */
   const opens = [];
   for (const item of sorted) {
-    const messageText = String(item.messageText ?? item.preview ?? "").trim();
+    const anchor = resolveSevenVipOpenAnchor(chatId, item);
+    const messageText = anchor.text;
+    if (!messageText) continue;
     if (!itemKeptDespiteBacktestInvalid(item, messageText)) continue;
-    if (!isPrimaryOpenMessage(messageText, resolveBacktestItemSymbol(item, messageText))) continue;
+    const sym =
+      parseSymbolFromTelegramMessage(messageText) ||
+      resolveBacktestItemSymbol(item, messageText);
+    if (!isPrimaryOpenMessage(messageText, sym)) continue;
     if (isPlanStyleOpenMessage(messageText)) continue;
-    const sym = parseSymbolFromTelegramMessage(messageText) || resolveBacktestItemSymbol(item, messageText);
-    const signalAt = String(item.signalAt ?? item.at ?? "").trim();
-    const entryMs = parseKolvipSigTimeMs(signalAt);
+    const signalAt = anchor.signalAt;
+    const entryMs = anchor.entryMs;
     let entryPx = readCachedMessagePrice(cache, sym, signalAt);
     if (entryPx == null && !skipNetwork) {
       entryPx = await fetchMessageTimeMarketPx(sym, signalAt, cache);
@@ -470,71 +621,85 @@ export async function buildSevenVipPlanSettlementRows(items, channelProfile, row
   /** @type {Array<Record<string, unknown>>} */
   const allRows = [];
 
-  const nextOpenMsByKey = new Map();
-  for (let i = 0; i < opens.length; i++) {
-    const op = opens[i];
-    const key = `${op.sym}|${op.side}`;
-    const next = opens.slice(i + 1).find((o) => o.sym === op.sym && o.side === op.side);
-    nextOpenMsByKey.set(`${op.item.digest ?? op.signalAt}`, next?.entryMs ?? Infinity);
-  }
+  opens.sort((a, b) => a.entryMs - b.entryMs);
 
-  for (const op of opens) {
-    const windowEnd =
-      nextOpenMsByKey.get(`${op.item.digest ?? op.signalAt}`) ?? Infinity;
-    const planText = findPlanTextForOpen(sorted, dbRows, op.item, op.sym, op.entryMs);
+  const nextGlobalOpenMs = opens.map((o, i) => opens[i + 1]?.entryMs ?? Infinity);
+  const nextSameSymOpenMs = opens.map((o, i) => {
+    const next = opens.slice(i + 1).find((x) => x.sym === o.sym);
+    return next?.entryMs ?? Infinity;
+  });
+
+  for (let oi = 0; oi < opens.length; oi++) {
+    const op = opens[oi];
+    const windowEnd = nextSameSymOpenMs[oi] ?? Infinity;
+    /** @type {Array<{ ts_ms: number, text: string }>} */
+    const supplementalPlanRows = [];
+    for (const item of sorted) {
+      const text = String(item.messageText ?? "").trim();
+      if (!isSevenVipStandalonePlanMessage(text)) continue;
+      const ms = parseKolvipSigTimeMs(item.signalAt ?? item.at);
+      if (!Number.isFinite(ms)) continue;
+      supplementalPlanRows.push({ ts_ms: ms, text });
+    }
+    const planText = findSevenVipPlanTextForOpen(
+      [...dbRows, ...supplementalPlanRows],
+      op.entryMs,
+      nextGlobalOpenMs[oi],
+    );
     const plan = parseSevenVipPlanLevels(planText);
     /** @type {SimPosition["channelNotices"]} */
     const channelNotices = [];
     /** @type {SimPosition["stopOverrides"]} */
     const stopOverrides = [];
 
-    for (const it of sorted) {
-      const text = String(it.messageText ?? it.preview ?? "").trim();
-      const ms = parseKolvipSigTimeMs(it.signalAt ?? it.at);
+    for (const item of sorted) {
+      const hit = resolveChannelNoticeFromItem(chatId, item);
+      if (!hit) continue;
+      const ms = hit.ms;
       if (!Number.isFinite(ms) || ms <= op.entryMs || ms >= windowEnd) continue;
+      const text = hit.text;
       const csym = parseSymbolFromTelegramMessage(text);
       if (csym !== op.sym) continue;
       if (isCloseNoticeMessage(text)) {
         const tpIndex = parseChannelTpIndex(text);
         if (tpIndex > 0) {
-          let marketPx = readCachedMessagePrice(cache, op.sym, it.signalAt ?? it.at);
+          const iso = new Date(ms).toISOString();
+          let marketPx = readCachedMessagePrice(cache, op.sym, iso);
           if (marketPx == null && !skipNetwork) {
-            marketPx = await fetchMessageTimeMarketPx(op.sym, it.signalAt ?? it.at, cache);
+            marketPx = await fetchMessageTimeMarketPx(op.sym, iso, cache);
           }
-          channelNotices.push({
-            tpIndex,
-            ms,
-            iso: String(it.signalAt ?? it.at),
-            marketPx,
-            text,
-          });
+          if (!channelNotices.some((n) => n.tpIndex === tpIndex && n.ms === ms)) {
+            channelNotices.push({
+              tpIndex,
+              ms,
+              iso,
+              marketPx,
+              text,
+            });
+          }
         }
-      }
-      const trail = parseTrailingStopPrice(text, op.sym);
-      if (trail != null && /移|至|到/.test(text)) {
-        stopOverrides.push({ ms, price: trail, text });
       }
     }
 
     for (const row of dbRows) {
       const ms = Number(row.ts_ms);
       if (!Number.isFinite(ms) || ms <= op.entryMs || ms >= windowEnd) continue;
-      const text = String(row.text ?? "");
+      const text = String(row.text ?? "").trim();
       const csym = parseSymbolFromTelegramMessage(text);
       if (csym !== op.sym) continue;
-      if (sorted.some((it) => String(it.digest) === String(row.digest))) continue;
       if (isCloseNoticeMessage(text)) {
         const tpIndex = parseChannelTpIndex(text);
         if (tpIndex > 0) {
-          let marketPx = readCachedMessagePrice(cache, op.sym, new Date(ms).toISOString());
+          const iso = new Date(ms).toISOString();
+          let marketPx = readCachedMessagePrice(cache, op.sym, iso);
           if (marketPx == null && !skipNetwork) {
-            marketPx = await fetchMessageTimeMarketPx(op.sym, new Date(ms).toISOString(), cache);
+            marketPx = await fetchMessageTimeMarketPx(op.sym, iso, cache);
           }
           if (!channelNotices.some((n) => n.tpIndex === tpIndex && n.ms === ms)) {
             channelNotices.push({
               tpIndex,
               ms,
-              iso: new Date(ms).toISOString(),
+              iso,
               marketPx,
               text,
             });

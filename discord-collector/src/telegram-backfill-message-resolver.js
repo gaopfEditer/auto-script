@@ -44,37 +44,56 @@ export function openMessagesDb(chatId) {
  * @param {string} chatId
  * @param {string} digest
  * @param {number} signalAtMs
+ * @returns {{ text: string, tsMs: number } | null}
  */
-export function lookupTelegramMessageText(chatId, digest, signalAtMs) {
+export function lookupTelegramCardMessage(chatId, digest, signalAtMs) {
   const db = openMessagesDb(chatId);
-  if (!db) return "";
+  if (!db) return null;
   const d = String(digest ?? "").trim();
   if (d) {
     const row = db
       .prepare(
-        `SELECT m.text AS text FROM cards c
+        `SELECT m.text AS text, m.ts_ms AS ts_ms FROM cards c
          INNER JOIN messages m ON m.msg_id = c.msg_id
          WHERE c.digest = ? LIMIT 1`,
       )
       .get(d);
     if (row?.text != null && String(row.text).trim()) {
-      return String(row.text).trim();
+      return {
+        text: String(row.text).trim(),
+        tsMs: Number(row.ts_ms),
+      };
     }
-    return "";
+    return null;
   }
   if (Number.isFinite(signalAtMs)) {
     const lo = signalAtMs - 2_500;
     const hi = signalAtMs + 2_500;
     const row = db
       .prepare(
-        `SELECT text FROM messages
+        `SELECT text, ts_ms FROM messages
          WHERE ts_ms >= ? AND ts_ms <= ?
          ORDER BY ABS(ts_ms - ?) ASC LIMIT 1`,
       )
       .get(lo, hi, signalAtMs);
     if (row?.text != null && String(row.text).trim()) {
-      return String(row.text).trim();
+      return {
+        text: String(row.text).trim(),
+        tsMs: Number(row.ts_ms),
+      };
     }
+  }
+  return null;
+}
+
+export function lookupTelegramMessageText(chatId, digest, signalAtMs) {
+  const hit = lookupTelegramCardMessage(chatId, digest, signalAtMs);
+  if (hit?.text) return hit.text;
+  const db = openMessagesDb(chatId);
+  if (!db) return "";
+  const d = String(digest ?? "").trim();
+  if (d) {
+    return "";
   }
   return "";
 }
