@@ -62,14 +62,32 @@ export function computeSignalBacktestOffsetMs(signalAt, entryHitAt) {
  * @param {unknown} backtestInstant
  * @param {number} offsetMs
  */
-export function resolveInstantOnMessageTimeline(signalAt, backtestInstant, offsetMs) {
+/**
+ * settlement/entryHit 时刻是否落在回测 entryHit 时钟（比 signal 早 ~8h）上。
+ */
+export function shouldShiftInstantFromBacktestClock(signalAt, instant, entryHitAt) {
+  const raw = String(instant ?? "").trim();
+  if (!raw) return false;
+  const sigMs = parseKolvipSigTimeMs(signalAt);
+  const insMs = parseKolvipSigTimeMs(raw);
+  const entMs = parseKolvipSigTimeMs(entryHitAt);
+  if (!Number.isFinite(sigMs) || !Number.isFinite(insMs)) return false;
+  if (insMs >= sigMs - 2 * MS_HOUR) return false;
+  const offsetMs = computeSignalBacktestOffsetMs(signalAt, entryHitAt);
+  if (!(offsetMs >= 7 * MS_HOUR)) return false;
+  if (Number.isFinite(entMs) && insMs <= entMs + MS_HOUR) return true;
+  return insMs < sigMs - 7 * MS_HOUR;
+}
+
+export function resolveInstantOnMessageTimeline(signalAt, backtestInstant, offsetMs, entryHitAt) {
   const raw = String(backtestInstant ?? "").trim();
   if (!raw) return "";
   const sigMs = parseKolvipSigTimeMs(signalAt);
   const btMs = parseKolvipSigTimeMs(raw);
   if (!Number.isFinite(sigMs) || !Number.isFinite(btMs)) return raw;
   if (btMs >= sigMs - 2 * MS_HOUR) return raw;
-  if (offsetMs > 0 && btMs < sigMs - MS_HOUR) {
+  const ent = entryHitAt ?? signalAt;
+  if (offsetMs > 0 && shouldShiftInstantFromBacktestClock(signalAt, raw, ent)) {
     return new Date(btMs + offsetMs).toISOString();
   }
   return raw;

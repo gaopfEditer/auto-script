@@ -91,25 +91,41 @@ test("sanitize keeps exit when close is 8h early on clock", () => {
   assert.ok(parseKolvipSigTimeMs(row.close_time) >= parseKolvipSigTimeMs(row.open_time) - 60_000);
 });
 
-test("BTW row: open on signalAt, close shifted, survives display enrich", async () => {
+test("BTW row: open on signalAt, TP close paired, survives display enrich", async () => {
   const cache = mockCache([
-    ["BTW", "2026-12-12T10:26:11+00:00", 4.506],
-    ["BTW", "2026-12-12T11:10:00.000Z", 4.866],
+    ["BTW", "2026-12-12T06:21:11+00:00", 4.448867],
+    ["BTW", "2026-12-12T08:27:00+00:00", 4.55],
   ]);
-  const row = await backtestItemToTelegramSigHistoryRow(BTW_ITEM, SEVEN, {
+  const openItem = {
+    ...BTW_ITEM,
+    digest: "btw-open",
+    signalAt: "2026-12-12T06:21:11+00:00",
+    entered: true,
+    outcome: "pending",
+    preview: "#BTW 市價進多 (輕倉）",
+    flat: { profiles: { card: { entered: true, outcome: "pending", entryHitAt: "2025-12-11T22:21:11.000Z" } } },
+  };
+  const closeItem = {
+    digest: "btw-tp1",
+    symbol: "BTW",
+    signalAt: "2026-12-12T08:27:00+00:00",
+    entered: true,
+    outcome: "take_profit",
+    preview: "#BTW TP1觸发止盈平仓",
+    flat: { profiles: { card: { entered: true, outcome: "take_profit" } } },
+  };
+  const rows = await buildRowsFromBacktestItems([openItem, closeItem], SEVEN, {
     skipNetwork: true,
     priceCache: cache,
   });
-  assert.ok(row);
-  assert.equal(row.side, "多");
-  assert.equal(formatKolvipSigOpenTime(row).display, "2026-12-12 18:26");
-  assert.ok(Number(row.exit_px) > 4.86);
-  const detail = enrichBloggerDetailForDisplay({ stat: { count: 1 }, history: [row], open: [] });
-  const h = detail.history[0];
-  assert.equal(h.side, "多");
-  assert.ok(h.exit_px != null && Number(h.exit_px) > 4.86);
-  assert.ok(formatKolvipSigCloseTime(h).display !== "–");
-  assert.ok(Number(h.pnl_pct) > 0);
+  const done = rows.find((r) => r.status === "done");
+  assert.ok(done);
+  assert.equal(done.side, "多");
+  assert.equal(done.open_time, openItem.signalAt);
+  assert.equal(done.close_time, closeItem.signalAt);
+  assert.ok(Number(done.pnl_pct) > 0);
+  const detail = enrichBloggerDetailForDisplay({ stat: { count: 1 }, history: [done], open: [] });
+  assert.equal(detail.history[0].side, "多");
 });
 
 test("BTC close notice pairs with prior open", async () => {
@@ -176,6 +192,69 @@ test("enforce drops incomplete done without exit", () => {
     }),
     null,
   );
+});
+
+test("TAG entered=false still opens from messageText", async () => {
+  const cache = mockCache([["TAG", "2025-12-11T06:40:28+00:00", 0.00042]]);
+  const openItem = {
+    digest: "6c09f29827eada28281f",
+    symbol: "TAG",
+    direction: "空",
+    signalAt: "2025-12-11T06:40:28+00:00",
+    entered: false,
+    outcome: "pending",
+    preview: "concatenated wrong #BTC prices",
+    flat: { profiles: { card: { entered: false, isShort: true, entryHitAt: "2025-12-10T22:40:28.000Z" } } },
+  };
+  const rows = await buildRowsFromBacktestItems([openItem], SEVEN, {
+    skipNetwork: true,
+    priceCache: cache,
+  });
+  const open = rows.find((r) => r.status === "open");
+  assert.ok(open);
+  assert.equal(open.side, "空");
+});
+
+test("POWER close pairs latest open not oldest", async () => {
+  const cache = mockCache([
+    ["POWER", "2025-12-08T01:51:00+00:00", 0.17979],
+    ["POWER", "2025-12-10T08:18:00+00:00", 0.17],
+    ["POWER", "2025-12-10T08:43:00+00:00", 0.165],
+  ]);
+  const oldOpen = {
+    digest: "p-old",
+    symbol: "POWER",
+    signalAt: "2025-12-08T01:51:00+00:00",
+    entered: true,
+    preview: "#POWER 市價進空",
+    messageText: "#POWER 市價進空",
+    flat: { profiles: { card: { entered: true, isShort: true } } },
+  };
+  const newOpen = {
+    digest: "p-new",
+    symbol: "POWER",
+    signalAt: "2025-12-10T08:18:00+00:00",
+    entered: true,
+    preview: "#POWER 市價進空",
+    messageText: "#POWER 市價進空",
+    flat: { profiles: { card: { entered: true, isShort: true } } },
+  };
+  const tp2 = {
+    digest: "p-tp2",
+    symbol: "POWER",
+    signalAt: "2025-12-10T08:43:00+00:00",
+    entered: true,
+    preview: "#POWER TP2觸发止盈平仓",
+    messageText: "#POWER TP2觸发止盈平仓",
+    flat: { profiles: { card: { entered: true } } },
+  };
+  const rows = await buildRowsFromBacktestItems([oldOpen, newOpen, tp2], SEVEN, {
+    skipNetwork: true,
+    priceCache: cache,
+  });
+  const paired = rows.find((r) => r.status === "done");
+  assert.ok(paired);
+  assert.equal(paired.open_time, newOpen.signalAt);
 });
 
 test("recoverBacktestExitPrice prefers settlement", () => {

@@ -62,8 +62,6 @@ export function sanitizeHistoryRowCloseFields(row) {
       const aligned = tryAlignCloseMsToOpenTimeline(openMs, closeMs);
       if (aligned >= openMs - 60_000) {
         next.close_time = new Date(aligned).toISOString();
-      } else {
-        next.close_time = new Date(openMs + 60_000).toISOString();
       }
       return next;
     }
