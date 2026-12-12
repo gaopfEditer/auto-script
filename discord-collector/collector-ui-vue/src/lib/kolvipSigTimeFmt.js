@@ -117,7 +117,22 @@ function parseOpenCloseTimes(row) {
   if (closeRaw == null || closeRaw === "") {
     return { open: openParsed, close: { ms: NaN, raw: "" } };
   }
-  const closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  let closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  const hasExit = (() => {
+    const exit = Number(row?.exit_px ?? row?.exit_price);
+    return Number.isFinite(exit) && exit > 0;
+  })();
+  if (
+    hasExit &&
+    Number.isFinite(openParsed.ms) &&
+    Number.isFinite(closeParsed.ms) &&
+    closeParsed.ms < openParsed.ms - 60_000
+  ) {
+    const shifted = closeParsed.ms + 8 * MS_HOUR;
+    if (shifted >= openParsed.ms - 60_000) {
+      closeParsed = { ms: shifted, raw: new Date(shifted).toISOString() };
+    }
+  }
   return { open: openParsed, close: closeParsed };
 }
 

@@ -7,11 +7,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MS_HOUR,
   computeSignalBacktestOffsetMs,
   isTelegramCloseNoticeText,
-  shiftBacktestInstantToSignalTimeline,
+  isTelegramOpenEntryText,
+  leadingTradeActionInPreview,
+  resolveInstantOnMessageTimeline,
   tryAlignCloseMsToOpenTimeline,
 } from "./telegram-backfill-timeline.js";
+import {
+  fetchMessageTimeMarketPx,
+  prefetchMessagePricesForBacktestItems,
+  readCachedMessagePrice,
+} from "./telegram-sig-message-price.js";
 import { resolveTelegramSigSideLabel } from "./telegram-sig-side.js";
 import { resolveTelegramGroupEvalWindows } from "./telegram-eval-windows.js";
 import { summarizeBacktestItems } from "./telegram-backfill-market-entry.js";
@@ -139,35 +147,54 @@ export function resolveTelegramBackfillItemSide(item, channelProfile, ctx = {}) 
 }
 
 /**
+ * 平仓价：优先结算价与消息时刻市价，不用止盈挂单目标价充 exit。
  * @param {Record<string, unknown>} liq
  * @param {Record<string, unknown>} item
+ * @param {{ closeSignalAt?: string; closeIso?: string; messageExitPx?: number|null }} ctx
  */
-export function recoverBacktestExitPrice(liq, item) {
-  let px = positive(liq.settlementPrice);
-  if (px != null) return px;
-  const tpLast = lastTpHit(liq);
-  if (tpLast?.price != null) {
-    px = positive(tpLast.price);
-    if (px != null) return px;
+export function recoverBacktestExitPrice(liq, item, ctx = {}) {
+  const signalAt = String(item.signalAt ?? item.at ?? "");
+  const offsetMs = computeSignalBacktestOffsetMs(signalAt, liq.entryHitAt ?? signalAt);
+  const closeIso =
+    String(ctx.closeIso ?? "").trim() ||
+    resolveInstantOnMessageTimeline(
+      signalAt,
+      liq.settlementAt ?? liq.slHitAt ?? lastTpHit(liq)?.hitAt ?? "",
+      offsetMs,
+    );
+  const settlementPx = positive(liq.settlementPrice);
+  const settlementRaw = String(liq.settlementAt ?? "").trim();
+  if (settlementPx != null) {
+    if (settlementRaw && closeIso) {
+      const stMs = parseKolvipSigTimeMs(settlementRaw);
+      const clMs = parseKolvipSigTimeMs(closeIso);
+      if (Number.isFinite(stMs) && Number.isFinite(clMs) && Math.abs(stMs - clMs) < 15 * 60_000) {
+        return settlementPx;
+      }
+    }
+    const openMs = parseKolvipSigTimeMs(ctx.closeSignalAt ?? signalAt);
+    const stMs = parseKolvipSigTimeMs(settlementRaw || closeIso);
+    if (Number.isFinite(openMs) && Number.isFinite(stMs) && stMs >= openMs - 2 * MS_HOUR && settlementPx != null) {
+      return settlementPx;
+    }
   }
+  if (positive(ctx.messageExitPx) != null) return positive(ctx.messageExitPx);
   if (liq.slHitAt) {
-    px = positive(liq.slPrice ?? liq.progress?.slPrice);
+    const px = positive(liq.slPrice ?? liq.progress?.slPrice);
     if (px != null) return px;
   }
   const periodicMark = liq.periodicMark;
   if (periodicMark && typeof periodicMark === "object") {
-    px = positive(/** @type {Record<string, unknown>} */ (periodicMark).price);
+    const px = positive(/** @type {Record<string, unknown>} */ (periodicMark).price);
     if (px != null) return px;
   }
   const periodic = Array.isArray(liq.periodicSettlements) ? liq.periodicSettlements : [];
   if (periodic.length) {
     const last = periodic[periodic.length - 1];
-    px = positive(last?.price);
+    const px = positive(last?.price);
     if (px != null) return px;
   }
-  px = positive(liq.progress?.lastPrice);
-  if (px != null) return px;
-  return positive(liq.marketAtSignal ?? item.marketAtSignal);
+  return positive(liq.progress?.lastPrice);
 }
 
 /**
@@ -201,16 +228,21 @@ export function enforceTelegramSigRowTimePricePnL(row) {
   let closeMs = closeTime ? parseKolvipSigTimeMs(closeTime, { refMs: openMs }) : NaN;
 
   const offsetMs = Number(next._backtest_offset_ms) > 0 ? Number(next._backtest_offset_ms) : 0;
+  const refSignal = String(next.at ?? openTime).trim();
   if (
-    offsetMs > 0 &&
     closeTime &&
     Number.isFinite(closeMs) &&
     Number.isFinite(openMs) &&
-    closeMs < openMs - 60_000
+    closeMs < openMs - 60_000 &&
+    offsetMs > 0
   ) {
-    closeTime = shiftBacktestInstantToSignalTimeline(closeTime, offsetMs);
-    closeMs = parseKolvipSigTimeMs(closeTime, { refMs: openMs });
-    next.close_time = closeTime;
+    const shifted = resolveInstantOnMessageTimeline(refSignal, closeTime, offsetMs);
+    const shiftedMs = parseKolvipSigTimeMs(shifted, { refMs: openMs });
+    if (Number.isFinite(shiftedMs) && shiftedMs >= openMs - 60_000) {
+      closeTime = shifted;
+      closeMs = shiftedMs;
+      next.close_time = closeTime;
+    }
   }
 
   if (Number.isFinite(openMs) && entryPx == null) {
@@ -285,12 +317,37 @@ export function enforceTelegramSigRowTimePricePnL(row) {
  */
 
 /**
+ * @param {Record<string, unknown>} liq
+ * @param {Record<string, unknown>} item
+ * @param {unknown} previewRaw
+ */
+function canSettleOnSameOpenItem(liq, item, previewRaw) {
+  const preview = String(previewRaw ?? "");
+  if (isTelegramCloseNoticeText(preview)) return false;
+  if (!isTelegramOpenEntryText(preview)) return false;
+  const signalAt = String(item.signalAt ?? item.at ?? "");
+  const offsetMs = computeSignalBacktestOffsetMs(signalAt, liq.entryHitAt ?? signalAt);
+  const settlementRaw = String(liq.settlementAt ?? liq.slHitAt ?? "").trim();
+  if (!settlementRaw) return false;
+  const closeIso = resolveInstantOnMessageTimeline(signalAt, settlementRaw, offsetMs);
+  const openMs = parseKolvipSigTimeMs(signalAt);
+  const closeMs = parseKolvipSigTimeMs(closeIso);
+  return Number.isFinite(openMs) && Number.isFinite(closeMs) && closeMs >= openMs - 60_000;
+}
+
+/**
  * @param {Record<string, unknown>} item
  * @param {TelegramOpenLeg|null|undefined} openLeg
  * @param {{ evalSideDefault?: string } | null | undefined} channelProfile
- * @param {{ cacheLabel?: string }} opts
+ * @param {{ cacheLabel?: string, priceCache?: Map<string, number>, skipNetwork?: boolean }} opts
+ * @param {{ openLeg?: TelegramOpenLeg, exitPx?: number|null, closeTime?: string, forceDone?: boolean }} pairing
  */
-export function backtestItemToTelegramSigHistoryRow(item, channelProfile, opts = {}, pairing = {}) {
+export async function backtestItemToTelegramSigHistoryRow(
+  item,
+  channelProfile,
+  opts = {},
+  pairing = {},
+) {
   if (!item || typeof item !== "object") return null;
   if (item.backtestInvalid) return null;
 
@@ -301,6 +358,7 @@ export function backtestItemToTelegramSigHistoryRow(item, channelProfile, opts =
     .replace(/USDT.*$/i, "")
     .trim();
   const signalAt = String(item.signalAt ?? item.at ?? "").trim();
+  const cache = opts.priceCache instanceof Map ? opts.priceCache : new Map();
 
   const openLeg = pairing.openLeg ?? null;
   const closeNotice = isTelegramCloseNoticeText(preview);
@@ -312,35 +370,93 @@ export function backtestItemToTelegramSigHistoryRow(item, channelProfile, opts =
   });
   const entered = Boolean(item.entered ?? liq.entered);
 
-  const entryPx =
-    openLeg?.entryPx ??
-    positive(liq.entryPriceUsed ?? item.entryPriceUsed) ??
-    parsePositiveEntryPx(item.entry) ??
-    positive(liq.marketAtSignal);
-
   const offsetMs =
     openLeg?.offsetMs ??
     computeSignalBacktestOffsetMs(signalAt, liq.entryHitAt ?? item.signalAt);
 
-  const exitPx = recoverBacktestExitPrice(liq, item);
-  const done = openLeg ? true : itemLooksSettled(item, liq, exitPx);
   const openTimeRaw = openLeg?.signalAt || signalAt;
 
-  let closeTimeRaw = "";
-  if (done && exitPx != null) {
-    if (openLeg && signalAt) {
-      closeTimeRaw = signalAt;
-    } else {
+  let entryPx = openLeg?.entryPx ?? readCachedMessagePrice(cache, sym, openTimeRaw);
+  if (entryPx == null && !opts.skipNetwork) {
+    entryPx = await fetchMessageTimeMarketPx(sym, openTimeRaw, cache);
+  }
+  if (entryPx == null) {
+    entryPx =
+      positive(liq.entryPriceUsed ?? item.entryPriceUsed) ??
+      parsePositiveEntryPx(item.entry) ??
+      positive(liq.marketAtSignal);
+  }
+
+  let closeTimeRaw = String(pairing.closeTime ?? "").trim();
+  let done = pairing.forceDone === true || Boolean(openLeg);
+  let exitPx = positive(pairing.exitPx);
+
+  if (openLeg) {
+    closeTimeRaw = signalAt;
+    done = true;
+    if (exitPx == null) {
+      exitPx =
+        readCachedMessagePrice(cache, sym, signalAt) ??
+        (opts.skipNetwork
+          ? null
+          : await fetchMessageTimeMarketPx(sym, signalAt, cache));
+    }
+    if (exitPx == null) {
+      exitPx = recoverBacktestExitPrice(liq, item, {
+        closeSignalAt: signalAt,
+        closeIso: closeTimeRaw,
+      });
+    }
+  } else if (canSettleOnSameOpenItem(liq, item, preview)) {
+    const settlementRaw = String(liq.settlementAt ?? liq.slHitAt ?? "").trim();
+    closeTimeRaw = resolveInstantOnMessageTimeline(signalAt, settlementRaw, offsetMs);
+    done = true;
+    if (exitPx == null) {
+      const closeMsgPx =
+        readCachedMessagePrice(cache, sym, closeTimeRaw) ??
+        (opts.skipNetwork ? null : await fetchMessageTimeMarketPx(sym, closeTimeRaw, cache));
+      exitPx = recoverBacktestExitPrice(liq, item, {
+        closeSignalAt: closeTimeRaw,
+        closeIso: closeTimeRaw,
+        messageExitPx: closeMsgPx,
+      });
+    }
+  } else if (isTelegramOpenEntryText(preview)) {
+    done = canSettleOnSameOpenItem(liq, item, preview);
+    if (!done) {
+      exitPx = null;
+      closeTimeRaw = "";
+    } else if (exitPx == null) {
+      const settlementRaw = String(liq.settlementAt ?? liq.slHitAt ?? "").trim();
+      closeTimeRaw = resolveInstantOnMessageTimeline(signalAt, settlementRaw, offsetMs);
+      const closeMsgPx =
+        readCachedMessagePrice(cache, sym, closeTimeRaw) ??
+        (opts.skipNetwork ? null : await fetchMessageTimeMarketPx(sym, closeTimeRaw, cache));
+      exitPx = recoverBacktestExitPrice(liq, item, {
+        closeSignalAt: closeTimeRaw,
+        closeIso: closeTimeRaw,
+        messageExitPx: closeMsgPx,
+      });
+    }
+  } else {
+    const rawExit = recoverBacktestExitPrice(liq, item, { closeSignalAt: signalAt });
+    if (!done) done = itemLooksSettled(item, liq, rawExit);
+    if (done && exitPx == null) exitPx = rawExit;
+    if (done && exitPx != null && !closeTimeRaw) {
       const tpLast = lastTpHit(liq);
       const settlementRaw = String(
         liq.settlementAt ?? liq.slHitAt ?? tpLast?.hitAt ?? "",
       ).trim();
       if (settlementRaw) {
-        closeTimeRaw = shiftBacktestInstantToSignalTimeline(settlementRaw, offsetMs);
-      } else if (closeNotice || isTelegramCloseNoticeText(preview)) {
+        closeTimeRaw = resolveInstantOnMessageTimeline(signalAt, settlementRaw, offsetMs);
+      } else if (closeNotice) {
         closeTimeRaw = signalAt;
       }
     }
+  }
+
+  if (closeNotice && !openLeg) {
+    return null;
   }
 
   if (!entered) return null;
@@ -380,9 +496,17 @@ export function backtestItemToTelegramSigHistoryRow(item, channelProfile, opts =
 /**
  * @param {Array<Record<string, unknown>>} items
  * @param {{ evalSideDefault?: string } | null | undefined} channelProfile
- * @param {{ cacheLabel?: string }} [opts]
+ * @param {{ cacheLabel?: string, priceCache?: Map<string, number>, skipNetwork?: boolean }} [opts]
  */
-export function buildRowsFromBacktestItems(items, channelProfile, opts = {}) {
+export async function buildRowsFromBacktestItems(items, channelProfile, opts = {}) {
+  /** @type {Map<string, number>} */
+  const cache = opts.priceCache instanceof Map ? opts.priceCache : new Map();
+  const net = opts.skipNetwork !== true;
+  if (net) {
+    await prefetchMessagePricesForBacktestItems(items, cache);
+  }
+  const rowOpts = { ...opts, priceCache: cache, skipNetwork: !net };
+
   const list = (Array.isArray(items) ? items : [])
     .filter((it) => it && typeof it === "object" && !it.backtestInvalid)
     .sort(
@@ -391,8 +515,8 @@ export function buildRowsFromBacktestItems(items, channelProfile, opts = {}) {
         (parseKolvipSigTimeMs(b.signalAt ?? b.at) || 0),
     );
 
-  /** @type {Map<string, TelegramOpenLeg[]>} */
-  const stacks = new Map();
+  /** @type {Map<string, TelegramOpenLeg>} */
+  const anchorBySym = new Map();
   /** @type {Array<Record<string, unknown>>} */
   const rows = [];
 
@@ -403,84 +527,39 @@ export function buildRowsFromBacktestItems(items, channelProfile, opts = {}) {
       .toUpperCase();
     const preview = String(item.preview ?? item.body ?? "");
     const closeNotice = isTelegramCloseNoticeText(preview);
-    const stack = sym ? stacks.get(sym) ?? [] : [];
+    const openEntry =
+      isTelegramOpenEntryText(preview) || leadingTradeActionInPreview(preview) === "open";
 
     if (closeNotice) {
-      /** @type {TelegramOpenLeg|null} */
-      let leg = stack.length ? stack[stack.length - 1] : null;
-      let openRowIdx = -1;
-      if (!leg && sym) {
-        for (let i = rows.length - 1; i >= 0; i -= 1) {
-          const r = rows[i];
-          if (String(r.symbol ?? "").toUpperCase() !== sym) continue;
-          if (String(r.status ?? "") !== "open") continue;
-          const signalAt = String(r.open_time ?? r.at ?? "").trim();
-          const entryPx = positive(r.entry_px);
-          if (!signalAt || entryPx == null || !r.side) continue;
-          leg = {
-            signalAt,
-            entryPx,
-            side: String(r.side),
-            digest: String(r.id ?? item.digest ?? ""),
-            offsetMs: computeSignalBacktestOffsetMs(signalAt, pickBacktestLiquidationProfile(item).entryHitAt),
-          };
-          openRowIdx = i;
-          break;
-        }
-      }
-      if (leg) {
-        const paired = backtestItemToTelegramSigHistoryRow(
-          item,
-          channelProfile,
-          opts,
-          { openLeg: leg },
-        );
-        if (paired) {
-          if (openRowIdx >= 0) rows.splice(openRowIdx, 1);
-          else if (stack.length) stack.pop();
-          if (sym) stacks.set(sym, stack);
-          rows.push(paired);
-        }
-      } else {
-        const fallback = backtestItemToTelegramSigHistoryRow(item, channelProfile, opts);
-        if (fallback?.status === "done") rows.push(fallback);
-      }
+      const leg = sym ? anchorBySym.get(sym) : null;
+      if (!leg) continue;
+      const paired = await backtestItemToTelegramSigHistoryRow(item, channelProfile, rowOpts, {
+        openLeg: leg,
+      });
+      if (paired) rows.push(paired);
       continue;
     }
+
+    if (!openEntry) continue;
 
     const liq = pickBacktestLiquidationProfile(item);
-    const exitPx = recoverBacktestExitPrice(liq, item);
-    const done = itemLooksSettled(item, liq, exitPx);
-    const row = backtestItemToTelegramSigHistoryRow(item, channelProfile, opts);
+    const signalAt = String(item.signalAt ?? item.at ?? "").trim();
+    const row = await backtestItemToTelegramSigHistoryRow(item, channelProfile, rowOpts);
     if (!row) continue;
 
-    if (row.status === "done") {
-      rows.push(row);
-      if (sym && stack.length) {
-        const top = stack[stack.length - 1];
-        if (top && top.digest !== row.id) {
-          /* standalone settle; keep stack */
-        }
-      }
-      continue;
+    const entryPx = positive(row.entry_px);
+    const side = String(row.side ?? "");
+    const offsetMs = computeSignalBacktestOffsetMs(signalAt, liq.entryHitAt);
+    if (sym && signalAt && entryPx != null && side) {
+      anchorBySym.set(sym, {
+        signalAt,
+        entryPx,
+        side,
+        digest: String(item.digest ?? row.id ?? ""),
+        offsetMs,
+      });
     }
-
-    if (row.status === "open" && !done && sym) {
-      const signalAt = String(item.signalAt ?? item.at ?? "").trim();
-      const entryPx = positive(row.entry_px);
-      const offsetMs = computeSignalBacktestOffsetMs(signalAt, liq.entryHitAt);
-      if (signalAt && entryPx != null && row.side) {
-        stack.push({
-          signalAt,
-          entryPx,
-          side: String(row.side),
-          digest: String(item.digest ?? row.id),
-          offsetMs,
-        });
-        stacks.set(sym, stack);
-      }
-      rows.push(row);
-    }
+    rows.push(row);
   }
 
   return rows;
@@ -507,10 +586,14 @@ export function filterSigRowsByWindow(rows, fromMs, toMs) {
  * @param {{ name?: string, chatId?: string, evalSideDefault?: string }} channelProfile
  * @param {{ cacheLabel?: string, fromMs?: number, toMs?: number }} opts
  */
-export function buildTelegramBackfillSigBloggerPayload(group, channelProfile, opts = {}) {
+export async function buildTelegramBackfillSigBloggerPayload(group, channelProfile, opts = {}) {
   const items = Array.isArray(group.backtestItems) ? group.backtestItems : [];
   const name = String(channelProfile?.name ?? group.name ?? "").trim() || "Telegram";
-  const mapped = buildRowsFromBacktestItems(items, channelProfile, { cacheLabel: opts.cacheLabel });
+  const mapped = await buildRowsFromBacktestItems(items, channelProfile, {
+    cacheLabel: opts.cacheLabel,
+    priceCache: opts.priceCache,
+    skipNetwork: opts.skipNetwork,
+  });
   const windowed = filterSigRowsByWindow(
     mapped,
     Number(opts.fromMs) || 0,
@@ -584,28 +667,31 @@ export async function publishTelegramBackfillSig(payload, opts = {}) {
       name,
       evalSideDefault: profile?.evalSideDefault ?? "",
     };
+    /** @type {Map<string, number>} */
+    const priceCache = new Map();
 
     for (const range of TELEGRAM_SIG_RANGES) {
       const winKey = telegramWindowKeyForSigRange(range);
       const win = windows[/** @type {"month"|"week"|"all"} */ (winKey)];
       if (!win) continue;
-      const blogger = buildTelegramBackfillSigBloggerPayload(
+      const blogger = await buildTelegramBackfillSigBloggerPayload(
         /** @type {Record<string, unknown>} */ (g),
         channelMeta,
         {
           cacheLabel,
           fromMs: win.allTime ? 0 : win.fromMs,
           toMs: win.toMs,
+          priceCache,
         },
       );
       await saveTelegramSigBlogger(name, range, blogger);
     }
     bloggersDone += 1;
 
-    const monthPayload = buildTelegramBackfillSigBloggerPayload(
+    const monthPayload = await buildTelegramBackfillSigBloggerPayload(
       /** @type {Record<string, unknown>} */ (g),
       channelMeta,
-      { cacheLabel, fromMs: windows.month.fromMs, toMs: windows.month.toMs },
+      { cacheLabel, fromMs: windows.month.fromMs, toMs: windows.month.toMs, priceCache },
     );
     const decided = monthPayload.history.length;
     rankRows.push({
@@ -625,13 +711,18 @@ export async function publishTelegramBackfillSig(payload, opts = {}) {
   for (const range of TELEGRAM_SIG_RANGES) {
     const winKey = telegramWindowKeyForSigRange(range);
     const win = windows[/** @type {"month"|"week"|"all"} */ (winKey)];
-    const list = rankRows.map((r) => {
+    /** @type {Array<Record<string, unknown>>} */
+    const list = [];
+    for (const r of rankRows) {
       const g = groups.find(
         (gg) => normalizeTelegramChatIdKey(String(gg?.chatId)) === normalizeTelegramChatIdKey(String(r.chatId)),
       );
-      if (!g) return r;
+      if (!g) {
+        list.push(r);
+        continue;
+      }
       const profile = readTelegramChannelProfileByChatId(String(r.chatId));
-      const blogger = buildTelegramBackfillSigBloggerPayload(
+      const blogger = await buildTelegramBackfillSigBloggerPayload(
         /** @type {Record<string, unknown>} */ (g),
         {
           chatId: String(r.chatId),
@@ -644,15 +735,15 @@ export async function publishTelegramBackfillSig(payload, opts = {}) {
           toMs: win.toMs,
         },
       );
-      return {
+      list.push({
         ...r,
         count: blogger.stat.count,
         win_rate: blogger.stat.win_rate,
         r: blogger.stat.r,
         pl: blogger.stat.pl,
         ranked: Number(blogger.stat.count) >= 5,
-      };
-    });
+      });
+    }
     await saveTelegramSigRank(range, {
       list,
       open: 0,

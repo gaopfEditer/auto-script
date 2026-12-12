@@ -33,10 +33,14 @@ export function resolveTelegramSigSideLabel(input) {
   if (norm === "long") return "多";
   if (norm === "short") return "空";
 
-  const previewSide = parseSideHintFromTelegramPreview(preview);
-  if (previewSide) return previewSide;
-
   const inherited = String(input.inheritedSide ?? "").trim();
+  if (isCloseNotice && (inherited === "多" || inherited === "空")) {
+    return inherited;
+  }
+
+  const previewSide = parseSideHintFromTelegramPreview(preview);
+  if (previewSide && !isCloseNotice) return previewSide;
+
   if (inherited === "多" || inherited === "空") return inherited;
 
   if (!isCloseNotice) {

@@ -128,7 +128,17 @@ function rowOpenMs(row) {
 function rowCloseMs(row, openMs) {
   const raw = row.close_time;
   if (raw == null || String(raw).trim() === "") return NaN;
-  return parseKolvipSigTimeMs(raw, { refMs: openMs });
+  let closeMs = parseKolvipSigTimeMs(raw, { refMs: openMs });
+  const exit = positive(row.exit_px ?? row.exit_price);
+  if (
+    exit != null &&
+    Number.isFinite(openMs) &&
+    Number.isFinite(closeMs) &&
+    closeMs < openMs - 60_000
+  ) {
+    closeMs += 8 * 3_600_000;
+  }
+  return closeMs;
 }
 
 /** @param {unknown} v */

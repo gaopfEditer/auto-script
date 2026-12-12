@@ -13,6 +13,7 @@ import { subscribeCollectorSocket } from "../composables/useCollectorSocket.js";
 import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import { pnlToneClass } from "../lib/pnlTone.js";
+import { formatBloggerSideLabel } from "../lib/kolvipSigBloggerRows.js";
 import {
   cardExecution,
   outcomeLabel,
@@ -234,7 +235,7 @@ const kolvipHistoryHeadStats = computed(() => {
 });
 
 function kolvipSideLabel(s) {
-  return Number(s) > 0 ? "多" : "空";
+  return formatBloggerSideLabel(s);
 }
 
 function fmtKolvipR(r) {
