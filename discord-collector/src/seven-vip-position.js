@@ -76,14 +76,7 @@ export async function readWeexHoldSize(client, p) {
   return r.ok ? r.size : 0;
 }
 
-/** @param {Record<string, unknown>} row */
-function normalizeAlgoStatus(row) {
-  const st = String(row.algoStatus ?? row.status ?? "").toUpperCase();
-  if (st.includes("FILL")) return "FILLED";
-  if (st.includes("CANCEL")) return "CANCELED";
-  if (st.includes("UNTRIGGER") || st.includes("NEW") || st.includes("PENDING")) return "OPEN";
-  return st || "UNKNOWN";
-}
+import { resolveAlgoOrderStatus } from "./seven-vip-algo-status.js";
 
 /**
  * @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client
@@ -92,30 +85,12 @@ function normalizeAlgoStatus(row) {
 export async function readSevenVipAlgoSnap(client, cycle) {
   const symbol = normalizeHumanSymbol(cycle.symbol).toUpperCase();
   const ids = cycle.exchangeOrders ?? {};
-  /** @type {Map<string, string>} */
-  const byId = new Map();
-  try {
-    const rows = unwrapPositionRows(await client.getOpenAlgoOrders({ symbol }));
-    for (const row of rows) {
-      if (!row || typeof row !== "object") continue;
-      const r = /** @type {Record<string, unknown>} */ (row);
-      const oid = String(r.orderId ?? r.algoId ?? "");
-      if (oid) byId.set(oid, normalizeAlgoStatus(r));
-    }
-  } catch {
-    return { tp1: "UNKNOWN", tp2: "UNKNOWN", sl: "UNKNOWN" };
-  }
-  /** @param {string|null|undefined} id */
-  const lookup = (id) => {
-    if (!id) return "ABSENT";
-    const hit = byId.get(String(id));
-    return hit ?? "ABSENT";
-  };
-  return {
-    tp1: lookup(ids.tp1OrderId),
-    tp2: lookup(ids.tp2OrderId),
-    sl: lookup(ids.slOrderId),
-  };
+  const [tp1, tp2, sl] = await Promise.all([
+    resolveAlgoOrderStatus(client, { symbol, orderId: ids.tp1OrderId }),
+    resolveAlgoOrderStatus(client, { symbol, orderId: ids.tp2OrderId }),
+    resolveAlgoOrderStatus(client, { symbol, orderId: ids.slOrderId }),
+  ]);
+  return { tp1, tp2, sl };
 }
 
 /**

@@ -413,6 +413,15 @@ export function createWeexClient(creds) {
       return signedRequest("GET", "/capi/v3/openAlgoOrders", query, null);
     },
 
+    /** @param {{ symbol?: string; limit?: number }} [p] */
+    async getAllAlgoOrders(p = {}) {
+      const query = /** @type {Record<string, string | number>} */ ({
+        limit: p.limit ?? 200,
+      });
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/allAlgoOrders", query, null);
+    },
+
     /** @param {{ orderId: string | number }} p */
     async cancelAlgoOrder(p) {
       return signedRequest("DELETE", "/capi/v3/algoOrder", { orderId: String(p.orderId) }, null);

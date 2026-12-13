@@ -39,20 +39,28 @@ function isExchangeFlat(full, pos) {
 }
 
 /** @param {SevenVipExchangeSnap} snap */
-function tp2FullyExited(snap) {
+export function tp2FullyExited(snap) {
+  return (snap.algo ?? {}).tp2 === "FILLED";
+}
+
+/** @param {SevenVipExchangeSnap} snap */
+export function breakevenStopExited(snap) {
   const a = snap.algo ?? {};
-  if (a.tp2 === "FILLED") return true;
-  if (a.tp1 === "FILLED" && a.tp2 === "ABSENT") return true;
-  return false;
+  return a.sl === "FILLED" && a.tp2 !== "FILLED";
 }
 
 /** @param {SevenVipExchangeSnap} snap */
 function stoppedBeforeTp1(snap) {
   const a = snap.algo ?? {};
   if (a.tp1 === "FILLED" || a.tp2 === "FILLED") return false;
-  if (a.sl === "FILLED") return true;
-  if (a.tp1 === "OPEN" || a.tp2 === "OPEN") return false;
-  return true;
+  return a.sl === "FILLED";
+}
+
+/** @param {SevenVipExchangeSnap} snap */
+function flatExitKnowable(snap) {
+  const a = snap.algo ?? {};
+  const keys = [a.tp1, a.tp2, a.sl].filter((x) => x && x !== "NOT_SET");
+  return keys.length > 0 && !keys.some((x) => x === "UNKNOWN");
 }
 
 /**
@@ -87,6 +95,18 @@ function resolveFlatPrimary(cycle, snap, markPrice, nowMs) {
       c = { ...c, remainingSize: 0, leg: "closed" };
       return { cycle: c, intents };
     }
+    if (tp2FullyExited(snap)) {
+      intents.push({ type: "cancel_exchange_tpsl", reason: "flat_both_tp_fills_history" });
+      c = {
+        ...c,
+        tp1Filled: true,
+        tp2Filled: true,
+        exitedViaTp2: true,
+        remainingSize: 0,
+        leg: "closed",
+      };
+      return { cycle: c, intents };
+    }
     intents.push({ type: "cancel_exchange_tpsl", reason: "flat_unknown_primary" });
     c = { ...c, remainingSize: 0, leg: "closed" };
     return { cycle: c, intents };
@@ -104,7 +124,8 @@ function resolveFlatPrimary(cycle, snap, markPrice, nowMs) {
       };
       return { cycle: c, intents };
     }
-    if (c.stopMovedToEntry || c.activeStop === c.entryPrice) {
+    const atBreakevenTrail = c.stopMovedToEntry || c.activeStop === c.entryPrice;
+    if (atBreakevenTrail && breakevenStopExited(snap) && flatExitKnowable(snap)) {
       intents.push({ type: "cancel_exchange_stop", reason: "flat_breakeven_stop" });
       intents.push({ type: "cancel_exchange_tp2", reason: "flat_breakeven_stop" });
       c = {
@@ -126,7 +147,7 @@ function resolveFlatPrimary(cycle, snap, markPrice, nowMs) {
       }
       return { cycle: c, intents };
     }
-    intents.push({ type: "cancel_exchange_tpsl", reason: "flat_after_tp1" });
+    intents.push({ type: "cancel_exchange_tpsl", reason: "flat_after_tp1_unknown" });
     c = { ...c, remainingSize: 0, leg: "closed" };
     return { cycle: c, intents };
   }

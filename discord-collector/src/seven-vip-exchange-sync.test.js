@@ -114,13 +114,69 @@ describe("Seven VIP exchange sync", () => {
     cycle = { ...applySevenVipPlan(cycle, "第一止盈：110\n第二止盈：120\n止損：90").cycle, planPlaced: true };
     const synced = syncSevenVipExchange(
       cycle,
-      { positionSize: 0, positionReadOk: true, algo: { tp1: "FILLED", tp2: "FILLED", sl: "ABSENT" } },
+      { positionSize: 0, positionReadOk: true, algo: { tp1: "FILLED", tp2: "FILLED", sl: "CANCELED" } },
       121,
       Date.now()
     );
     assert.equal(synced.cycle.leg, "closed");
     assert.equal(synced.cycle.exitedViaTp2, true);
     assert.equal(synced.cycle.tp1Filled, true);
+  });
+
+  it("flat after TP2 fill must not place re-entry (not breakeven)", () => {
+    let cycle = createSevenVipCycle({
+      cycleId: "tp2",
+      symbol: "WOO",
+      direction: "做多",
+      entryPrice: 100,
+      entryMs: Date.now(),
+      fullSize: 300,
+    });
+    cycle = {
+      ...applySevenVipPlan(cycle, "第一止盈：110\n第二止盈：120\n止損：90").cycle,
+      planPlaced: true,
+      tp1Filled: true,
+      stopMovedToEntry: true,
+      activeStop: 100,
+      remainingSize: 100,
+    };
+    const synced = syncSevenVipExchange(
+      cycle,
+      { positionSize: 0, positionReadOk: true, algo: { tp1: "FILLED", tp2: "FILLED", sl: "CANCELED" } },
+      118,
+      Date.now()
+    );
+    assert.equal(synced.cycle.exitedViaTp2, true);
+    assert.equal(synced.cycle.leg, "closed");
+    assert.ok(!synced.intents.some((i) => i.type === "limit_reentry"));
+  });
+
+  it("unknown algo status when flat after TP1 does not re-enter", () => {
+    let cycle = createSevenVipCycle({
+      cycleId: "unk",
+      symbol: "WOO",
+      direction: "做多",
+      entryPrice: 100,
+      entryMs: Date.now(),
+      fullSize: 300,
+    });
+    cycle = {
+      ...applySevenVipPlan(cycle, "第一止盈：110\n第二止盈：120\n止損：90").cycle,
+      planPlaced: true,
+      tp1Filled: true,
+      stopMovedToEntry: true,
+      activeStop: 100,
+      remainingSize: 100,
+    };
+    const synced = syncSevenVipExchange(
+      cycle,
+      { positionSize: 0, positionReadOk: true, algo: { tp1: "UNKNOWN", tp2: "UNKNOWN", sl: "UNKNOWN" } },
+      118,
+      Date.now()
+    );
+    assert.ok(!synced.intents.some((i) => i.type === "limit_reentry"));
+    assert.equal(synced.cycle.leg, "closed");
+    assert.equal(synced.cycle.exitedViaTp2, false);
   });
 
   it("flat after breakeven stop at entry enables re-entry limit without mark at entry", () => {
@@ -142,7 +198,7 @@ describe("Seven VIP exchange sync", () => {
     };
     const synced = syncSevenVipExchange(
       cycle,
-      { positionSize: 0, positionReadOk: true, algo: { tp1: "FILLED", tp2: "OPEN", sl: "ABSENT" } },
+      { positionSize: 0, positionReadOk: true, algo: { tp1: "FILLED", tp2: "CANCELED", sl: "FILLED" } },
       121,
       Date.now()
     );
