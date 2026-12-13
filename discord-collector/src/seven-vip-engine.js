@@ -38,6 +38,7 @@ import { parseSevenVipPlanLevels } from "./seven-vip-parse.js";
  *   exchangeOrders?: { slOrderId?: string|null; tp1OrderId?: string|null; tp2OrderId?: string|null },
  *   reentryLimitOrderId?: string|null,
  *   reentryExitsAttached?: boolean,
+ *   stopMovedToEntry?: boolean,
  * }} SevenVipCycle
  */
 

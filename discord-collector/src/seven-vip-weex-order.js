@@ -36,7 +36,7 @@ import {
 } from "./seven-vip-cycle-store.js";
 import { executeSevenVipIntent } from "./seven-vip-weex-execute.js";
 import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
-import { readWeexHoldSize, isWeexLimitOrderOpen } from "./seven-vip-position.js";
+import { readWeexHoldSizeResult, readSevenVipAlgoSnap, isWeexLimitOrderOpen } from "./seven-vip-position.js";
 import { appendBitgetTradeAudit } from "./bitget-trade-audit-log.js";
 
 const _collectorRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -200,7 +200,10 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     if (intent.type === "cancel_reentry_limit") {
       next = { ...next, reentryLimitOrderId: null };
     }
-    if (intent.type === "ensure_flat_after_stop" && result.flat) {
+    if (intent.type === "move_stop" && result.replaceStop) {
+      next = { ...next, stopMovedToEntry: Number(intent.stopLoss) === next.entryPrice };
+    }
+    if (intent.type === "ensure_flat_after_stop" && result.flat === true) {
       next = { ...next, remainingSize: 0, leg: "closed" };
     }
     if (intent.type === "attach_tp_all" && intent.reason?.toString().includes("reentry")) {
@@ -215,14 +218,18 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
   async function fetchExchangeSnap(cycle) {
     const client = weexClient();
     if (!client || dryRun()) {
-      return { positionSize: cycle.remainingSize, reentryLimitOpen: null };
+      return { positionSize: cycle.remainingSize, positionReadOk: true, reentryLimitOpen: null };
     }
-    const positionSize = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
+    const posResult = await readWeexHoldSizeResult(client, { symbol: cycle.symbol, direction: cycle.direction });
+  if (!posResult.ok) {
+      return { positionSize: 0, positionReadOk: false, reentryLimitOpen: null };
+    }
+    const algo = await readSevenVipAlgoSnap(client, cycle);
     const reentryLimitOpen =
       cycle.reentryLimitOrderId != null
         ? await isWeexLimitOrderOpen(client, cycle.reentryLimitOrderId)
         : null;
-    return { positionSize, reentryLimitOpen };
+    return { positionSize: posResult.size, positionReadOk: true, reentryLimitOpen, algo };
   }
 
   /**
@@ -381,7 +388,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     if (!isSevenVipTelegramChannel(channelId)) return { intents: [] };
     const cycle = cycles.get(channelId, sevenVipCycleSymbolKey(symbol));
     if (!cycle) return { intents: [] };
-    const snap = exchangeSnap ?? { positionSize: cycle.remainingSize, reentryLimitOpen: null };
+    const snap = exchangeSnap ?? { positionSize: cycle.remainingSize, positionReadOk: true, reentryLimitOpen: null };
     const out = advanceSevenVipOnPrice(cycle, nowMs, markPrice);
     const synced = syncSevenVipExchange(out.cycle, snap, markPrice, nowMs);
     const merged = {

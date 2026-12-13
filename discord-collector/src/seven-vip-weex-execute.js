@@ -6,7 +6,7 @@ import { formatWeexPrice, parseWeexContractMeta } from "./weex-api.js";
 import { directionToSide, formatOrderSize } from "./bitget-order-from-signal.js";
 import { TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
 import { cancelOpenSevenTpSlAlgos, replaceSevenStopLoss } from "./seven-vip-weex-algo.js";
-import { readWeexHoldSize } from "./seven-vip-position.js";
+import { readWeexHoldSizeResult } from "./seven-vip-position.js";
 import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
 
 /** @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client @param {string} symbol */
@@ -138,9 +138,12 @@ export async function executeSevenVipIntent(client, input) {
   const contractMeta = await fetchContractMeta(client, symbol);
 
   if (intent.type === "ensure_flat_after_stop") {
-    const pos = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
-    if (pos > 0) {
-      const size = formatOrderSize(pos, contractMeta, { mode: "floor" }) || String(pos);
+    let posResult = await readWeexHoldSizeResult(client, { symbol: cycle.symbol, direction: cycle.direction });
+    if (!posResult.ok) {
+      return { ok: false, flat: false, reason: "position_read_failed" };
+    }
+    if (posResult.size > 0) {
+      const size = formatOrderSize(posResult.size, contractMeta, { mode: "floor" }) || String(posResult.size);
       await client.placeMarketOrder({
         symbol,
         side: closeSide,
@@ -149,6 +152,13 @@ export async function executeSevenVipIntent(client, input) {
         reduceOnly: true,
         clientOid: `sv-stopflat-${cardId}-${Date.now()}`,
       });
+      posResult = await readWeexHoldSizeResult(client, { symbol: cycle.symbol, direction: cycle.direction });
+      if (!posResult.ok) {
+        return { ok: false, flat: false, reason: "position_read_failed_after_close" };
+      }
+    }
+    if (posResult.size > 0) {
+      return { ok: false, flat: false, reason: "position_not_flat", positionSize: posResult.size };
     }
     if (intent.cancelAlgos !== false) {
       await cancelOpenSevenTpSlAlgos(client, { symbol, holdSide });
@@ -157,8 +167,16 @@ export async function executeSevenVipIntent(client, input) {
   }
 
   if (intent.type === "reentry_timeout_resolve") {
-    const pos = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
-    const synced = syncSevenVipExchange(cycle, { positionSize: pos }, cycle.entryPrice, Date.now());
+    const posResult = await readWeexHoldSizeResult(client, { symbol: cycle.symbol, direction: cycle.direction });
+    if (!posResult.ok) {
+      return { ok: false, reason: "position_read_failed" };
+    }
+    const synced = syncSevenVipExchange(
+      cycle,
+      { positionSize: posResult.size, positionReadOk: true },
+      cycle.entryPrice,
+      Date.now()
+    );
     return { ok: true, followUp: synced.intents, cyclePatch: synced.cycle };
   }
 

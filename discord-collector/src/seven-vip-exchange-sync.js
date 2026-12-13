@@ -1,28 +1,29 @@
 /**
- * Seven VIP — 用交易所持仓/挂单校准状态机（不依赖 mark 仍触价才挂回补出场）。
+ * Seven VIP — 用交易所持仓/挂单校准状态机（不依赖 mark 仍触价）。
  */
 import { isShortDirection } from "./card-direction.js";
+import { canSevenVipReenter } from "./seven-vip-engine.js";
 import { resolveSevenVipReentryStop } from "./seven-vip-parse.js";
 
 /** @typedef {import("./seven-vip-engine.js").SevenVipCycle} SevenVipCycle */
 
-/** @typedef {{ positionSize: number; reentryLimitOpen?: boolean|null }} SevenVipExchangeSnap */
+/**
+ * @typedef {{
+ *   positionSize: number,
+ *   positionReadOk?: boolean,
+ *   reentryLimitOpen?: boolean|null,
+ *   algo?: { tp1?: string, tp2?: string, sl?: string },
+ * }} SevenVipExchangeSnap
+ */
 
+/** @param {number} full @param {number} pos */
 /** @param {number} a @param {number} b */
-function frac(a, b) {
+function fracThird(a, b) {
   return Math.round((a / b) * 1e8) / 1e8;
 }
 
-/** @param {boolean} isShort @param {number} level @param {number} price */
-function priceTouchesLevel(isShort, level, price) {
-  if (!(level > 0) || !(price > 0)) return false;
-  if (isShort) return price <= level;
-  return price >= level;
-}
-
-/** @param {number} full @param {number} pos */
-function tp1ExchangeFilled(full, pos) {
-  const third = frac(full, 3);
+export function tp1ExchangeFilled(full, pos) {
+  const third = fracThird(full, 3);
   if (!(third > 0)) return false;
   return pos > 0 && pos <= third * 1.08;
 }
@@ -30,6 +31,111 @@ function tp1ExchangeFilled(full, pos) {
 /** @param {number} full @param {number} pos */
 function reentryExchangeFilled(full, pos) {
   return pos >= full * 0.92;
+}
+
+/** @param {number} full @param {number} pos */
+function isExchangeFlat(full, pos) {
+  return pos <= Math.max(full * 0.02, 1e-8);
+}
+
+/** @param {SevenVipExchangeSnap} snap */
+function tp2FullyExited(snap) {
+  const a = snap.algo ?? {};
+  if (a.tp2 === "FILLED") return true;
+  if (a.tp1 === "FILLED" && a.tp2 === "ABSENT") return true;
+  return false;
+}
+
+/** @param {SevenVipExchangeSnap} snap */
+function stoppedBeforeTp1(snap) {
+  const a = snap.algo ?? {};
+  if (a.tp1 === "FILLED" || a.tp2 === "FILLED") return false;
+  if (a.sl === "FILLED") return true;
+  if (a.tp1 === "OPEN" || a.tp2 === "OPEN") return false;
+  return true;
+}
+
+/**
+ * @param {SevenVipCycle} cycle
+ * @param {SevenVipExchangeSnap} snap
+ * @param {number} markPrice
+ * @param {number} nowMs
+ */
+function resolveFlatPrimary(cycle, snap, markPrice, nowMs) {
+  /** @type {Array<Record<string, unknown>>} */
+  const intents = [];
+  let c = { ...cycle };
+  const pos = Math.max(0, Number(snap.positionSize ?? 0));
+  if (!isExchangeFlat(c.fullSize, pos)) return { cycle: c, intents };
+
+  if (!c.tp1Filled) {
+    if (tp2FullyExited(snap)) {
+      intents.push({ type: "cancel_exchange_tpsl", reason: "flat_both_tp_fills" });
+      c = {
+        ...c,
+        tp1Filled: true,
+        tp2Filled: true,
+        exitedViaTp2: true,
+        breakevenRemainderClosed: true,
+        remainingSize: 0,
+        leg: "closed",
+      };
+      return { cycle: c, intents };
+    }
+    if (stoppedBeforeTp1(snap)) {
+      intents.push({ type: "cancel_exchange_tpsl", reason: "flat_initial_stop" });
+      c = { ...c, remainingSize: 0, leg: "closed" };
+      return { cycle: c, intents };
+    }
+    intents.push({ type: "cancel_exchange_tpsl", reason: "flat_unknown_primary" });
+    c = { ...c, remainingSize: 0, leg: "closed" };
+    return { cycle: c, intents };
+  }
+
+  if (c.tp1Filled && !c.exitedViaTp2 && !c.breakevenRemainderClosed) {
+    if (tp2FullyExited(snap)) {
+      intents.push({ type: "cancel_exchange_tpsl", reason: "flat_tp2_exit" });
+      c = {
+        ...c,
+        tp2Filled: true,
+        exitedViaTp2: true,
+        remainingSize: 0,
+        leg: "closed",
+      };
+      return { cycle: c, intents };
+    }
+    if (c.stopMovedToEntry || c.activeStop === c.entryPrice) {
+      intents.push({ type: "cancel_exchange_stop", reason: "flat_breakeven_stop" });
+      intents.push({ type: "cancel_exchange_tp2", reason: "flat_breakeven_stop" });
+      c = {
+        ...c,
+        breakevenRemainderClosed: true,
+        remainingSize: 0,
+      };
+      const eligible = canSevenVipReenter({ ...c, breakevenRemainderClosed: true }) && nowMs < c.deadlineMs;
+      if (eligible) {
+        intents.push({
+          type: "limit_reentry",
+          price: c.entryPrice,
+          size: c.fullSize,
+          reason: "reentry_once_after_breakeven_stop",
+        });
+        c = { ...c, reentryUsed: true, leg: "reentry_pending" };
+      } else {
+        c = { ...c, leg: "closed" };
+      }
+      return { cycle: c, intents };
+    }
+    intents.push({ type: "cancel_exchange_tpsl", reason: "flat_after_tp1" });
+    c = { ...c, remainingSize: 0, leg: "closed" };
+    return { cycle: c, intents };
+  }
+
+  if (c.leg !== "closed") {
+    intents.push({ type: "cancel_exchange_tpsl", reason: "flat_cleanup" });
+    c = { ...c, remainingSize: 0, leg: "closed" };
+  }
+  return { cycle: c, intents };
 }
 
 /**
@@ -42,18 +148,21 @@ export function syncSevenVipExchange(cycle, snap, markPrice, nowMs) {
   /** @type {Array<Record<string, unknown>>} */
   const intents = [];
   let c = { ...cycle };
+  if (snap.positionReadOk === false) {
+    return { cycle: c, intents };
+  }
+
   const pos = Math.max(0, Number(snap.positionSize ?? 0));
-  const isShort = isShortDirection(c.direction);
   const entry = c.entryPrice;
 
-  if (c.leg === "primary" && c.planPlaced && c.planAttached && !c.tp1Filled && c.tp1 != null) {
-    const touched = priceTouchesLevel(isShort, c.tp1, markPrice);
-    if (touched && tp1ExchangeFilled(c.fullSize, pos)) {
+  if (c.leg === "primary" && c.planPlaced && c.planAttached && !c.tp1Filled) {
+    if (tp1ExchangeFilled(c.fullSize, pos)) {
       c = {
         ...c,
         tp1Filled: true,
         remainingSize: pos,
         activeStop: entry,
+        stopMovedToEntry: false,
       };
       intents.push({
         type: "move_stop",
@@ -62,6 +171,11 @@ export function syncSevenVipExchange(cycle, snap, markPrice, nowMs) {
         quantity: pos,
       });
     }
+  }
+
+  if (c.leg === "primary" && c.planAttached && isExchangeFlat(c.fullSize, pos)) {
+    const flat = resolveFlatPrimary(c, snap, markPrice, nowMs);
+    return { cycle: flat.cycle, intents: [...intents, ...flat.intents] };
   }
 
   if (nowMs >= c.deadlineMs && c.leg === "reentry_pending") {
@@ -120,5 +234,6 @@ export function syncSevenVipExchange(cycle, snap, markPrice, nowMs) {
 
 /** @param {SevenVipCycle} cycle @param {SevenVipExchangeSnap} snap */
 export function isSevenVipPositionFlat(cycle, snap) {
-  return Math.max(0, Number(snap.positionSize ?? 0)) <= cycle.fullSize * 0.001;
+  if (snap.positionReadOk === false) return false;
+  return isExchangeFlat(cycle.fullSize, Math.max(0, Number(snap.positionSize ?? 0)));
 }

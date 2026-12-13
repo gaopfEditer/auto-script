@@ -4,6 +4,8 @@
 import { normalizeHumanSymbol } from "./card-fields.js";
 import { isShortDirection } from "./card-direction.js";
 
+/** @typedef {{ ok: true; size: number } | { ok: false; size: 0; error?: string }} WeexHoldSizeResult */
+
 /** @param {unknown} raw */
 function unwrapPositionRows(raw) {
   if (Array.isArray(raw)) return raw;
@@ -17,41 +19,103 @@ function unwrapPositionRows(raw) {
 }
 
 /**
+ * @param {unknown} posResp
+ * @param {string} symbol
+ * @param {Set<string>} sideAlts
+ */
+function readSizeFromResponse(posResp, symbol, sideAlts) {
+  for (const row of unwrapPositionRows(posResp)) {
+    if (!row || typeof row !== "object") continue;
+    const r = /** @type {Record<string, unknown>} */ (row);
+    if (String(r.symbol ?? "").toUpperCase() !== symbol) continue;
+    const hs = String(r.holdSide ?? r.positionSide ?? r.side ?? "").toLowerCase();
+    if (
+      hs &&
+      !sideAlts.has(hs) &&
+      !(sideAlts.has("long") && hs === "buy") &&
+      !(sideAlts.has("short") && hs === "sell")
+    ) {
+      continue;
+    }
+    const total = Number(r.positionAmt ?? r.holdVol ?? r.size ?? r.quantity ?? r.total ?? 0);
+    return Math.abs(total);
+  }
+  return 0;
+}
+
+/**
+ * @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client
+ * @param {{ symbol: string; direction: string }} p
+ * @returns {Promise<WeexHoldSizeResult>}
+ */
+export async function readWeexHoldSizeResult(client, p) {
+  const symbol = normalizeHumanSymbol(p.symbol).toUpperCase();
+  const wantShort = isShortDirection(p.direction);
+  const sideAlts = wantShort ? new Set(["short", "sell"]) : new Set(["long", "buy"]);
+  let lastErr = "";
+  try {
+    const n = readSizeFromResponse(await client.getPositionList({ symbol }), symbol, sideAlts);
+    if (n > 0) return { ok: true, size: n };
+  } catch (e) {
+    lastErr = String(/** @type {Error} */ (e).message ?? e);
+  }
+  try {
+    const n = readSizeFromResponse(await client.getPositionList({}), symbol, sideAlts);
+    return { ok: true, size: n };
+  } catch (e) {
+    return { ok: false, size: 0, error: lastErr || String(/** @type {Error} */ (e).message ?? e) };
+  }
+}
+
+/**
  * @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client
  * @param {{ symbol: string; direction: string }} p
  */
 export async function readWeexHoldSize(client, p) {
-  const symbol = normalizeHumanSymbol(p.symbol).toUpperCase();
-  const wantShort = isShortDirection(p.direction);
-  const sideAlts = wantShort ? new Set(["short", "sell"]) : new Set(["long", "buy"]);
+  const r = await readWeexHoldSizeResult(client, p);
+  return r.ok ? r.size : 0;
+}
 
-  /** @param {unknown} posResp */
-  const read = (posResp) => {
-    for (const row of unwrapPositionRows(posResp)) {
+/** @param {Record<string, unknown>} row */
+function normalizeAlgoStatus(row) {
+  const st = String(row.algoStatus ?? row.status ?? "").toUpperCase();
+  if (st.includes("FILL")) return "FILLED";
+  if (st.includes("CANCEL")) return "CANCELED";
+  if (st.includes("UNTRIGGER") || st.includes("NEW") || st.includes("PENDING")) return "OPEN";
+  return st || "UNKNOWN";
+}
+
+/**
+ * @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client
+ * @param {import("./seven-vip-engine.js").SevenVipCycle} cycle
+ */
+export async function readSevenVipAlgoSnap(client, cycle) {
+  const symbol = normalizeHumanSymbol(cycle.symbol).toUpperCase();
+  const ids = cycle.exchangeOrders ?? {};
+  /** @type {Map<string, string>} */
+  const byId = new Map();
+  try {
+    const rows = unwrapPositionRows(await client.getOpenAlgoOrders({ symbol }));
+    for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const r = /** @type {Record<string, unknown>} */ (row);
-      if (String(r.symbol ?? "").toUpperCase() !== symbol) continue;
-      const hs = String(r.holdSide ?? r.positionSide ?? r.side ?? "").toLowerCase();
-      if (hs && !sideAlts.has(hs) && !(sideAlts.has("long") && hs === "buy") && !(sideAlts.has("short") && hs === "sell")) {
-        continue;
-      }
-      const total = Number(r.positionAmt ?? r.holdVol ?? r.size ?? r.quantity ?? r.total ?? 0);
-      return Math.abs(total);
+      const oid = String(r.orderId ?? r.algoId ?? "");
+      if (oid) byId.set(oid, normalizeAlgoStatus(r));
     }
-    return 0;
+  } catch {
+    return { tp1: "UNKNOWN", tp2: "UNKNOWN", sl: "UNKNOWN" };
+  }
+  /** @param {string|null|undefined} id */
+  const lookup = (id) => {
+    if (!id) return "ABSENT";
+    const hit = byId.get(String(id));
+    return hit ?? "ABSENT";
   };
-
-  try {
-    const n = read(await client.getPositionList({ symbol }));
-    if (n > 0) return n;
-  } catch {
-    /* fallback all */
-  }
-  try {
-    return read(await client.getPositionList({}));
-  } catch {
-    return 0;
-  }
+  return {
+    tp1: lookup(ids.tp1OrderId),
+    tp2: lookup(ids.tp2OrderId),
+    sl: lookup(ids.slOrderId),
+  };
 }
 
 /**
