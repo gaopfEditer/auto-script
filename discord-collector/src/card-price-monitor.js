@@ -581,6 +581,8 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
   async function runSevenVipExitTicks() {
     const svc = deps.sevenVipOrder;
     if (!svc?.serviceEnabled?.()) return;
+    await svc.runMissedOpenRetries?.();
+    await svc.runStopGuardChecks?.();
     const open = svc.cycles.listOpen(SEVEN_VIP_CHAT_ID);
     for (const cycle of open) {
       const sym = normalizeSymbol(cycle.symbol);

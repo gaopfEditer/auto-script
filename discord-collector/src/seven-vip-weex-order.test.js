@@ -17,6 +17,7 @@ import { parseSevenVipPlanLevels, parseSevenVipStopUpdate } from "./seven-vip-pa
 import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
 import { createSevenVipWeexOrderService } from "./seven-vip-weex-order.js";
 import { createSevenVipCycleStore } from "./seven-vip-cycle-store.js";
+import { createSevenVipMissedOpenStore } from "./seven-vip-missed-open-store.js";
 
 const CHANNEL = SEVEN_VIP_CHAT_ID;
 
@@ -188,6 +189,70 @@ describe("Seven VIP WEEX flow", () => {
     assert.ok(step3.intents.some((i) => i.reason === "reentry_tp1_all"));
   const step4 = advanceSevenVipOnPrice(step3.cycle, Date.now(), 50);
     assert.ok(!step4.intents.some((i) => i.type === "limit_reentry"));
+  });
+
+  it("persists skipped live open when exit monitor not ready", async () => {
+    process.env.WEEX_SEVEN_ENABLED = "1";
+    process.env.WEEX_SEVEN_DRY_RUN = "0";
+    const missed = createSevenVipMissedOpenStore();
+    const svc = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      {
+        cycles: createSevenVipCycleStore(),
+        missedOpens: missed,
+        persistCycles: false,
+        exitManagementReady: false,
+      }
+    );
+    const r = await svc.onTelegramCard({
+      cardId: 42,
+      channelId: CHANNEL,
+      parsed: { symbol: "WOO", direction: "long", entry: "100" },
+      rawContent: "#WOO 市價進多",
+      entryPrice: 100,
+    });
+    assert.equal(r.skipped, "exit_management_not_ready");
+    assert.equal(missed.list().length, 1);
+    assert.equal(missed.list()[0].entryTimingPrice, 100);
+    assert.equal(missed.list()[0].reason, "exit_management_not_ready");
+    assert.equal(svc.cycles.listOpen(CHANNEL).length, 0);
+  });
+
+  it("retries persisted open only when price gate allows", async () => {
+    process.env.WEEX_SEVEN_ENABLED = "1";
+    process.env.WEEX_SEVEN_DRY_RUN = "1";
+    const missed = createSevenVipMissedOpenStore();
+    const cycles = createSevenVipCycleStore();
+    let mark = 99;
+    const svc = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      {
+        cycles,
+        missedOpens: missed,
+        persistCycles: false,
+        exitManagementReady: true,
+        fetchPrice: async () => ({ price: mark }),
+      }
+    );
+    missed.upsert({
+      id: "mo-1",
+      channelId: CHANNEL,
+      symbol: "WOOUSDT",
+      direction: "做多",
+      cardId: 1,
+      signalMs: Date.now(),
+      entryTimingPrice: 100,
+      deadlineMs: Date.now() + 72 * 3600_000,
+      reason: "exit_management_not_ready",
+    });
+    await svc.runMissedOpenRetries();
+    assert.equal(cycles.listOpen(CHANNEL).length, 0);
+    mark = 101;
+    await svc.runMissedOpenRetries();
+    assert.equal(cycles.listOpen(CHANNEL).length, 1);
+    assert.equal(missed.list().length, 0);
   });
 
   it("reentry_pending expires at 72h without fill", () => {

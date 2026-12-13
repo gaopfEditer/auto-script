@@ -179,6 +179,33 @@ describe("Seven VIP exchange sync", () => {
     assert.equal(synced.cycle.exitedViaTp2, false);
   });
 
+  it("flat after TP1 with stop at entry but algo ABSENT does not breakeven re-enter", () => {
+    let cycle = createSevenVipCycle({
+      cycleId: "absent",
+      symbol: "WOO",
+      direction: "做多",
+      entryPrice: 100,
+      entryMs: Date.now(),
+      fullSize: 300,
+    });
+    cycle = {
+      ...applySevenVipPlan(cycle, "第一止盈：110\n第二止盈：120\n止損：90").cycle,
+      planPlaced: true,
+      tp1Filled: true,
+      stopMovedToEntry: true,
+      activeStop: 100,
+      remainingSize: 100,
+    };
+    const synced = syncSevenVipExchange(
+      cycle,
+      { positionSize: 0, positionReadOk: true, algo: { tp1: "ABSENT", tp2: "ABSENT", sl: "ABSENT" } },
+      105,
+      Date.now()
+    );
+    assert.ok(!synced.intents.some((i) => i.type === "limit_reentry"));
+    assert.notEqual(synced.cycle.leg, "reentry_pending");
+  });
+
   it("flat after breakeven stop at entry enables re-entry limit without mark at entry", () => {
     let cycle = createSevenVipCycle({
       cycleId: "be",

@@ -38,9 +38,23 @@ import { executeSevenVipIntent } from "./seven-vip-weex-execute.js";
 import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
 import { readWeexHoldSizeResult, readSevenVipAlgoSnap, isWeexLimitOrderOpen } from "./seven-vip-position.js";
 import { appendBitgetTradeAudit } from "./bitget-trade-audit-log.js";
+import {
+  canRetryMissedOpen,
+  createMissedOpenRecord,
+  missedOpenExpired,
+} from "./seven-vip-missed-open.js";
+import {
+  createPersistedSevenVipMissedOpenStore,
+  createSevenVipMissedOpenStore,
+} from "./seven-vip-missed-open-store.js";
+import {
+  exchangeStopMissing,
+  requiredExchangeStopPrice,
+} from "./seven-vip-stop-guard.js";
 
 const _collectorRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_CYCLES_FILE = path.join(_collectorRoot, "data", "seven-vip-cycles.json");
+const DEFAULT_MISSED_OPENS_FILE = path.join(_collectorRoot, "data", "seven-vip-missed-opens.json");
 
 /** @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} store @param {ReturnType<typeof import("./logger.js").createLogger>} log @param {{ cycles?: ReturnType<typeof createSevenVipCycleStore>, cyclesFile?: string, fetchPrice?: (symbol: string) => Promise<{ price?: number }>, exitManagementReady?: boolean }} [deps] */
 export function createSevenVipWeexOrderService(store, log, deps = {}) {
@@ -49,6 +63,11 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     (deps.persistCycles === false
       ? createSevenVipCycleStore()
       : createPersistedSevenVipCycleStore(deps.cyclesFile ?? DEFAULT_CYCLES_FILE));
+  const missedOpens =
+    deps.missedOpens ??
+    (deps.persistCycles === false
+      ? createSevenVipMissedOpenStore()
+      : createPersistedSevenVipMissedOpenStore(deps.missedOpensFile ?? DEFAULT_MISSED_OPENS_FILE));
   /** 价格监控未启动前禁止实盘开仓（出场依赖 mark price tick）。 */
   let exitManagementReady = deps.exitManagementReady === true;
 
@@ -116,6 +135,113 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     const margin = getTradeOrderSizeUsdt();
     const r = resolveBitgetOrderSize(margin, refPrice, meta, { dryRun: dryRun(), leverage });
     return r.ok ? Number(r.size) : null;
+  }
+
+  /** @param {string} channelId @param {string} symbol */
+  function hasOpenCycle(channelId, symbol) {
+    const symKey = sevenVipCycleSymbolKey(symbol);
+    return cycles.listOpen(channelId).some(
+      (c) => sevenVipCycleSymbolKey(c.symbol) === symKey && c.leg !== "closed"
+    );
+  }
+
+  /**
+   * @param {{
+   *   channelId: string,
+   *   symbol: string,
+   *   direction: string,
+   *   cardId: number,
+   *   refPrice: number,
+   *   signalMs: number,
+   *   reason: string,
+   * }} row
+   */
+  function persistMissedOpen(row) {
+    const rec = createMissedOpenRecord({
+      channelId: row.channelId,
+      symbol: row.symbol,
+      direction: row.direction,
+      cardId: row.cardId,
+      entryTimingPrice: row.refPrice,
+      signalMs: row.signalMs,
+      reason: row.reason,
+    });
+    missedOpens.upsert(rec);
+    log.info(
+      `Seven VIP 漏单已记录 ${row.symbol} ${row.direction} @${row.refPrice} (${row.reason})`
+    );
+  }
+
+  /** @param {Array<Record<string, unknown>>} results */
+  function marketOpenSucceeded(results) {
+    if (!results.length) return !readWeexSevenLiveFromEnv() || !liveAllowed();
+    const row = results.find((r) => r.intent === "market_open");
+    if (!row) return true;
+    return row.ok !== false;
+  }
+
+  /**
+   * @param {{
+   *   channelId: string,
+   *   cardId: number,
+   *   symbol: string,
+   *   direction: string,
+   *   refPrice: number,
+   *   signalMs: number,
+   *   parsed?: Record<string, unknown>,
+   * }} input
+   */
+  async function executeMarketOpen(input) {
+    const { channelId, cardId, symbol, direction, refPrice, signalMs } = input;
+    const symKey = sevenVipCycleSymbolKey(symbol);
+    const size = resolveSize(symbol, refPrice);
+    if (!(size > 0)) return { ok: false, skipped: "invalid_order_size" };
+    const intents = [];
+    const cycle = createSevenVipCycle({
+      cycleId: `sv-${cardId}-${signalMs}`,
+      symbol: symKey,
+      direction,
+      entryPrice: refPrice,
+      entryMs: signalMs,
+      fullSize: size,
+    });
+    intents.push(sevenVipMarketOpenIntent(cycle, { cardId, dryRun: dryRun() }));
+    cycles.put(cycle, channelId);
+    let cycleAfter = cycle;
+    /** @type {Array<Record<string, unknown>>} */
+    let execResults = [];
+    if (liveAllowed()) {
+      const flushed = await flushIntents(intents, cycle, cardId);
+      execResults = flushed.results;
+      cycleAfter = flushed.cycle;
+      if (!marketOpenSucceeded(execResults)) {
+        cycles.clear(channelId, symKey);
+        persistMissedOpen({
+          channelId,
+          symbol: symKey,
+          direction,
+          cardId,
+          refPrice,
+          signalMs,
+          reason: "market_open_failed",
+        });
+        return { ok: false, skipped: "market_open_failed", execResults };
+      }
+      cycles.put(cycleAfter, channelId);
+    }
+    const record = {
+      status: dryRun() ? "dry_run" : "open_placed",
+      exchange: "weex_seven",
+      liveSubmit: liveAllowed(),
+      intents,
+      execResults,
+      cycle: cycleAfter,
+      lastEvent: "market_open",
+      at: new Date().toISOString(),
+    };
+    await persist(cardId, { ...(input.parsed ?? {}), symbol, direction }, record);
+    missedOpens.remove(channelId, symKey);
+    return { ok: true, dryRun: dryRun(), intents, record };
   }
 
   /**
@@ -266,57 +392,54 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     if (kind === "open") {
       const entry = parseSevenVipMarketEntry(text);
       if (!entry?.symbol) return { skipped: "open_parse_failed" };
-      if (!(refFromParsed > 0)) {
-        return { skipped: "missing_mark_price", symbol: entry.symbol };
-      }
       const symKey = sevenVipCycleSymbolKey(entry.symbol);
-      if (
-        cycles.listOpen(channelId).some(
-          (c) => sevenVipCycleSymbolKey(c.symbol) === symKey && c.leg !== "closed"
-        )
-      ) {
+      if (hasOpenCycle(channelId, symKey)) {
         return { skipped: "duplicate_open_same_symbol" };
       }
+      let entryTimingPrice = refFromParsed;
+      if (!(entryTimingPrice > 0) && typeof deps.fetchPrice === "function") {
+        try {
+          const fp = await deps.fetchPrice(symKey);
+          entryTimingPrice = Number(fp?.price ?? 0);
+        } catch {
+          entryTimingPrice = 0;
+        }
+      }
+      if (!(refFromParsed > 0)) {
+        if (entryTimingPrice > 0) {
+          persistMissedOpen({
+            channelId,
+            symbol: symKey,
+            direction: entry.direction,
+            cardId: input.cardId,
+            refPrice: entryTimingPrice,
+            signalMs: nowMs,
+            reason: "missing_mark_price",
+          });
+        }
+        return { skipped: "missing_mark_price", symbol: entry.symbol };
+      }
       if (readWeexSevenLiveFromEnv() && !exitManagementReady) {
+        persistMissedOpen({
+          channelId,
+          symbol: symKey,
+          direction: entry.direction,
+          cardId: input.cardId,
+          refPrice: refFromParsed,
+          signalMs: nowMs,
+          reason: "exit_management_not_ready",
+        });
         return { skipped: "exit_management_not_ready" };
       }
-      const size = resolveSize(entry.symbol, refFromParsed);
-      if (!(size > 0)) return { skipped: "invalid_order_size" };
-      const cycleId = `sv-${input.cardId}-${nowMs}`;
-      const cycle = createSevenVipCycle({
-        cycleId,
+      return executeMarketOpen({
+        channelId,
+        cardId: input.cardId,
         symbol: symKey,
         direction: entry.direction,
-        entryPrice: refFromParsed,
-        entryMs: nowMs,
-        fullSize: size,
+        refPrice: refFromParsed,
+        signalMs: nowMs,
+        parsed: { ...input.parsed, symbol: entry.symbol, direction: entry.direction },
       });
-      intents.push(sevenVipMarketOpenIntent(cycle, { cardId: input.cardId, dryRun: dryRun() }));
-      cycles.put(cycle, channelId);
-      let cycleAfter = cycle;
-      let execResults = /** @type {Array<Record<string, unknown>>} */ ([]);
-      if (liveAllowed()) {
-        const flushed = await flushIntents(intents, cycle, input.cardId);
-        execResults = flushed.results;
-        cycleAfter = flushed.cycle;
-        cycles.put(cycleAfter, channelId);
-      }
-      const record = {
-        status: dryRun() ? "dry_run" : "open_placed",
-        exchange: "weex_seven",
-        liveSubmit: liveAllowed(),
-        intents,
-        execResults,
-        cycle: cycleAfter,
-        lastEvent: "market_open",
-        at: new Date().toISOString(),
-      };
-      await persist(
-        input.cardId,
-        { ...input.parsed, symbol: entry.symbol, direction: entry.direction },
-        record
-      );
-      return { ok: true, dryRun: dryRun(), intents, record };
     }
 
     if (kind === "plan") {
@@ -407,17 +530,118 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     if (!cycle) return { intents: [] };
     const snap = await fetchExchangeSnap(cycle);
     const out = onMarkPrice(channelId, symbol, markPrice, nowMs, snap);
-    if (!out.cycle || !out.intents?.length) return out;
-    const flushed = await flushIntents(out.intents, out.cycle, 0);
-    cycles.put(flushed.cycle, channelId);
-    return { ...out, cycle: flushed.cycle, execResults: flushed.results };
+    let working = out.cycle ?? cycle;
+    /** @type {Array<Record<string, unknown>>} */
+    let allIntents = [...(out.intents ?? [])];
+    if (out.intents?.length) {
+      const flushed = await flushIntents(out.intents, working, 0);
+      working = flushed.cycle;
+      cycles.put(working, channelId);
+      const guard = await buildStopGuardIntents(working, snap);
+      if (guard.intents.length) {
+        const gFlush = await flushIntents(guard.intents, working, 0);
+        working = gFlush.cycle;
+        cycles.put(working, channelId);
+        allIntents = [...allIntents, ...guard.intents];
+        return { ...out, cycle: working, intents: allIntents, execResults: gFlush.results };
+      }
+      return { ...out, cycle: working, execResults: flushed.results };
+    }
+    const guard = await buildStopGuardIntents(working, snap);
+    if (guard.intents.length) {
+      const gFlush = await flushIntents(guard.intents, working, 0);
+      cycles.put(gFlush.cycle, channelId);
+      return { cycle: gFlush.cycle, intents: guard.intents, execResults: gFlush.results };
+    }
+    return out;
+  }
+
+  /**
+   * @param {import("./seven-vip-engine.js").SevenVipCycle} cycle
+   * @param {import("./seven-vip-exchange-sync.js").SevenVipExchangeSnap} snap
+   */
+  async function buildStopGuardIntents(cycle, snap) {
+    /** @type {Array<Record<string, unknown>>} */
+    const intents = [];
+    if (cycle.leg === "closed") return { intents };
+    const pos = Number(snap.positionSize ?? cycle.remainingSize ?? 0);
+    if (!(pos > 0) || snap.positionReadOk === false) return { intents };
+    const algo = snap.algo ?? {};
+    if (!exchangeStopMissing(cycle, algo)) return { intents };
+    const stopPx = requiredExchangeStopPrice(cycle);
+    if (!(stopPx > 0)) return { intents };
+    intents.push({
+      type: "attach_stop",
+      stopLoss: stopPx,
+      quantity: pos,
+      reason: "stop_guard_missing",
+    });
+    return { intents };
+  }
+
+  /** @param {number} [nowMs] */
+  async function runStopGuardChecks(nowMs = Date.now()) {
+    if (!serviceEnabled()) return;
+    const channelId = SEVEN_VIP_CHAT_ID;
+    for (const cycle of cycles.listOpen(channelId)) {
+      const snap = await fetchExchangeSnap(cycle);
+      if (!(Number(snap.positionSize) > 0)) continue;
+      const { intents } = await buildStopGuardIntents(cycle, snap);
+      if (!intents.length) continue;
+      const flushed = await flushIntents(intents, cycle, 0);
+      cycles.put(flushed.cycle, channelId);
+    }
+    void nowMs;
+  }
+
+  /** @param {number} [nowMs] */
+  async function runMissedOpenRetries(nowMs = Date.now()) {
+    if (!serviceEnabled()) return { retried: 0 };
+    const channelId = SEVEN_VIP_CHAT_ID;
+    let retried = 0;
+    for (const row of missedOpens.list()) {
+      if (row.channelId !== channelId) continue;
+      if (missedOpenExpired(row, nowMs)) {
+        missedOpens.remove(channelId, row.symbol);
+        continue;
+      }
+      if (hasOpenCycle(channelId, row.symbol)) {
+        missedOpens.remove(channelId, row.symbol);
+        continue;
+      }
+      if (readWeexSevenLiveFromEnv() && !exitManagementReady) continue;
+      let mark = row.entryTimingPrice;
+      if (typeof deps.fetchPrice === "function") {
+        try {
+          const fp = await deps.fetchPrice(row.symbol);
+          mark = Number(fp?.price ?? 0);
+        } catch {
+          continue;
+        }
+      }
+      if (!(mark > 0)) continue;
+      if (!canRetryMissedOpen(row.direction, row.entryTimingPrice, mark)) continue;
+      const out = await executeMarketOpen({
+        channelId,
+        cardId: row.cardId,
+        symbol: row.symbol,
+        direction: row.direction,
+        refPrice: mark,
+        signalMs: row.signalMs,
+      });
+      if (out.ok) retried += 1;
+    }
+    return { retried };
   }
 
   return {
     onTelegramCard,
     onMarkPrice,
     onMarkPriceAndExecute,
+    runMissedOpenRetries,
+    runStopGuardChecks,
     cycles,
+    missedOpens,
     serviceEnabled,
     dryRun,
     liveAllowed,
