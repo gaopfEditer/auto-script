@@ -124,7 +124,7 @@ describe("Seven VIP WEEX flow", () => {
     assert.equal(cycle.tp1Filled, true);
     step = advanceSevenVipOnPrice(cycle, Date.now(), 100);
     assert.ok(step.intents.some((i) => i.reason === "breakeven_remainder"));
-    assert.ok(!step.intents.some((i) => i.type === "market_reentry"));
+    assert.ok(step.intents.some((i) => i.type === "limit_reentry"));
     assert.equal(step.cycle.leg, "reentry_pending");
     assert.equal(step.cycle.reentryUsed, true);
     assert.equal(canSevenVipReenter(step.cycle), false);
@@ -177,10 +177,35 @@ describe("Seven VIP WEEX flow", () => {
     cycle = advanceSevenVipOnPrice(cycle, Date.now(), 50).cycle;
     assert.equal(cycle.reentryUsed, true);
   const step2 = advanceSevenVipOnPrice(cycle, Date.now(), 50);
-    assert.equal(step2.intents.filter((i) => i.type === "market_reentry").length, 1);
+    assert.ok(step2.intents.some((i) => i.type === "attach_tp_all"));
+    assert.equal(step2.cycle.leg, "reentry_open");
   const step3 = advanceSevenVipOnPrice(step2.cycle, Date.now(), 55);
     assert.ok(step3.intents.some((i) => i.reason === "reentry_tp1_all"));
   const step4 = advanceSevenVipOnPrice(step3.cycle, Date.now(), 50);
-    assert.ok(!step4.intents.some((i) => i.type === "limit_open"));
+    assert.ok(!step4.intents.some((i) => i.type === "limit_reentry"));
+  });
+
+  it("reentry_pending expires at 72h without fill", () => {
+    let cycle = createSevenVipCycle({
+      cycleId: "tmo",
+      symbol: "WOO",
+      direction: "做多",
+      entryPrice: 10,
+      entryMs: Date.now() - 73 * 3600_000,
+      fullSize: 30,
+    });
+    cycle = {
+      ...cycle,
+      leg: "reentry_pending",
+      reentryUsed: true,
+      planAttached: true,
+      tp1: 11,
+      tp2: 12,
+      deadlineMs: Date.now() - 1000,
+      remainingSize: 0,
+    };
+    const step = advanceSevenVipOnPrice(cycle, Date.now(), 10);
+    assert.ok(step.intents.some((i) => i.type === "cancel_reentry_limit"));
+    assert.equal(step.cycle.leg, "closed");
   });
 });

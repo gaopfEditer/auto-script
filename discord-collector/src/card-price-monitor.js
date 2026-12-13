@@ -646,6 +646,7 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
   }
 
   function stop() {
+    deps.sevenVipOrder?.setExitManagementReady?.(false);
     if (timer) {
       clearInterval(timer);
       timer = null;
@@ -656,9 +657,14 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
     }
   }
 
+  function isRunning() {
+    return timer != null;
+  }
+
   return {
     start,
     stop,
+    isRunning,
     tick,
     runProximityCheck,
     runLevelProgressCheck,

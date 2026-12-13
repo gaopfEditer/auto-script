@@ -38,6 +38,8 @@ import {
  *   reentryFilled: boolean,
  *   remainingSize: number,
  *   deadlineMs: number,
+ *   exchangeOrders?: { slOrderId?: string|null; tp1OrderId?: string|null; tp2OrderId?: string|null },
+ *   reentryLimitOrderId?: string|null,
  * }} SevenVipCycle
  */
 
@@ -92,6 +94,8 @@ export function createSevenVipCycle({ cycleId, symbol, direction, entryPrice, en
     reentryFilled: false,
     remainingSize: fullSize,
     deadlineMs: entryMs + SEVEN_VIP_MAX_HOLD_MS,
+    exchangeOrders: { slOrderId: null, tp1OrderId: null, tp2OrderId: null },
+    reentryLimitOrderId: null,
   });
 }
 
@@ -161,15 +165,24 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
   let c = { ...cycle };
   if (c.leg === "closed") return { cycle: c, intents };
 
-  if (nowMs >= c.deadlineMs && c.remainingSize > 0) {
-    intents.push({
-      type: "close_market",
-      size: c.remainingSize,
-      price: markPrice,
-      reason: "timeout_72h",
-    });
-    c = { ...c, remainingSize: 0, leg: "closed" };
-    return { cycle: c, intents };
+  if (nowMs >= c.deadlineMs) {
+    if (c.leg === "reentry_pending") {
+      intents.push({ type: "cancel_reentry_limit", reason: "timeout_72h_reentry" });
+      c = { ...c, leg: "closed", reentryLimitOrderId: null };
+      return { cycle: c, intents };
+    }
+    if (c.remainingSize > 0) {
+      intents.push({
+        type: "close_market",
+        size: c.remainingSize,
+        price: markPrice,
+        reason: "timeout_72h",
+        reduceOnly: true,
+      });
+      if (c.planPlaced) intents.push({ type: "cancel_exchange_tpsl", reason: "timeout_72h" });
+      c = { ...c, remainingSize: 0, leg: "closed" };
+      return { cycle: c, intents };
+    }
   }
 
   const isShort = isShortDirection(c.direction);
@@ -177,12 +190,16 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
 
   if (c.leg === "primary" && c.planAttached) {
     if (!c.tp1Filled && c.activeStop != null && priceTouchesStop(isShort, c.activeStop, markPrice)) {
-      intents.push({
-        type: "close_market",
-        size: c.remainingSize,
-        price: markPrice,
-        reason: "stop_loss",
-      });
+      if (!c.planPlaced) {
+        intents.push({
+          type: "close_market",
+          size: c.remainingSize,
+          price: markPrice,
+          reason: "stop_loss",
+          reduceOnly: true,
+        });
+      }
+      if (c.planPlaced) intents.push({ type: "cancel_exchange_tpsl", reason: "stop_loss" });
       c = { ...c, remainingSize: 0, leg: "closed" };
       return { cycle: c, intents };
     }
@@ -200,11 +217,13 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
       intents.push({ type: "move_stop", stopLoss: entry, reason: "after_tp1" });
     }
     if (c.tp1Filled && !c.breakevenRemainderClosed && priceTouchesEntry(isShort, entry, markPrice)) {
+      if (c.planPlaced) intents.push({ type: "cancel_exchange_tp2", reason: "breakeven_remainder" });
       intents.push({
         type: "close_market",
         size: c.remainingSize,
         price: entry,
         reason: "breakeven_remainder",
+        reduceOnly: true,
       });
       c = {
         ...c,
@@ -213,6 +232,12 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
       };
       const eligible = canSevenVipReenter({ ...c, breakevenRemainderClosed: true }) && nowMs < c.deadlineMs;
       if (eligible) {
+        intents.push({
+          type: "limit_reentry",
+          price: entry,
+          size: c.fullSize,
+          reason: "reentry_once",
+        });
         c = { ...c, reentryUsed: true, leg: "reentry_pending" };
       } else {
         c = { ...c, leg: "closed" };
@@ -238,12 +263,6 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
   if (c.leg === "reentry_pending" && priceTouchesEntry(isShort, entry, markPrice)) {
     const sl = resolveSevenVipReentryStop(entry, c.direction, c.stopLoss, c.slDeferred);
     intents.push({
-      type: "market_reentry",
-      price: entry,
-      size: c.fullSize,
-      reason: "reentry_once",
-    });
-    intents.push({
       type: "attach_tp_all",
       tpPrice: c.tp1,
       size: c.fullSize,
@@ -261,12 +280,27 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
 
   if (c.leg === "reentry_open" && c.remainingSize > 0) {
     if (c.activeStop != null && priceTouchesStop(isShort, c.activeStop, markPrice)) {
-      intents.push({ type: "close_market", size: c.remainingSize, price: markPrice, reason: "reentry_sl" });
+      intents.push({
+        type: "close_market",
+        size: c.remainingSize,
+        price: markPrice,
+        reason: "reentry_sl",
+        reduceOnly: true,
+      });
       c = { ...c, remainingSize: 0, leg: "closed" };
       return { cycle: c, intents };
     }
     if (c.tp1 != null && priceTouchesLevel(isShort, c.tp1, markPrice)) {
-      intents.push({ type: "take_profit", level: 1, size: c.remainingSize, price: c.tp1, reason: "reentry_tp1_all" });
+      if (!c.planPlaced) {
+        intents.push({
+          type: "take_profit",
+          level: 1,
+          size: c.remainingSize,
+          price: c.tp1,
+          reason: "reentry_tp1_all",
+          reduceOnly: true,
+        });
+      }
       c = { ...c, remainingSize: 0, leg: "closed" };
     }
   }

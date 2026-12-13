@@ -4,6 +4,8 @@
 import { normalizeHumanSymbol } from "./card-fields.js";
 import { formatWeexPrice, parseWeexContractMeta } from "./weex-api.js";
 import { directionToSide, formatOrderSize } from "./bitget-order-from-signal.js";
+import { TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
+import { cancelOpenSevenTpSlAlgos, replaceSevenStopLoss } from "./seven-vip-weex-algo.js";
 
 /** @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client @param {string} symbol */
 async function fetchContractMeta(client, symbol) {
@@ -12,6 +14,14 @@ async function fetchContractMeta(client, symbol) {
   } catch {
     return parseWeexContractMeta(null);
   }
+}
+
+/** @param {unknown} raw */
+function extractOrderId(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  const id = r.orderId ?? r.algoId ?? r.clientAlgoId;
+  return id != null && id !== "" ? String(id) : null;
 }
 
 /**
@@ -31,54 +41,78 @@ export async function executeSevenVipPlanAttach(client, input) {
   const holdSide = input.holdSide;
   const { planIntent, cycle, dryRun, cardId } = input;
   if (dryRun) {
-    return { ok: true, dryRun: true, planPlaced: true };
+    return { ok: true, dryRun: true, planPlaced: false };
   }
 
   const contractMeta = await fetchContractMeta(client, symbol);
-  const meta = /** @type {Record<string, unknown>} */ ({
-    planPlaced: true,
-    tpResults: [],
-    slOrderId: null,
-  });
+  /** @type {{ slOrderId: string|null; tp1OrderId: string|null; tp2OrderId: string|null; tpErrors: string[] }} */
+  const exchangeOrders = { slOrderId: null, tp1OrderId: null, tp2OrderId: null, tpErrors: [] };
 
   const sl = planIntent.stopLoss;
+  const slDeferred = Boolean(planIntent.slDeferred);
   const totalSize = formatOrderSize(cycle.fullSize, contractMeta, { mode: "floor" });
   const tp1Size = formatOrderSize(Number(planIntent.tp1Size), contractMeta, { mode: "floor" });
   const tp2Size = formatOrderSize(Number(planIntent.tp2Size), contractMeta, { mode: "floor" });
 
-  if (sl != null && Number(sl) > 0) {
+  if (!tp1Size || !tp2Size || !totalSize) {
+    return { ok: false, planPlaced: false, reason: "invalid_plan_sizes" };
+  }
+
+  if (sl != null && Number(sl) > 0 && !slDeferred) {
     const slPrice = formatWeexPrice(Number(sl), contractMeta);
     if (slPrice) {
-      const slResp = await client.placeTpSlOrder({
-        symbol,
-        holdSide,
-        planType: "STOP_LOSS",
-        triggerPrice: slPrice,
-        quantity: totalSize,
-        clientOid: `sv-sl-${cardId}-${Date.now()}`,
-      });
-      meta.slOrderId = slResp?.orderId ?? null;
+      try {
+        const slResp = await client.placeTpSlOrder({
+          symbol,
+          holdSide,
+          planType: "STOP_LOSS",
+          triggerPrice: slPrice,
+          quantity: totalSize,
+          clientOid: `sv-sl-${cardId}-${Date.now()}`,
+        });
+        exchangeOrders.slOrderId = extractOrderId(slResp);
+      } catch (e) {
+        return {
+          ok: false,
+          planPlaced: false,
+          reason: "sl_attach_failed",
+          error: String(/** @type {Error} */ (e).message ?? e),
+        };
+      }
     }
   }
 
   for (const row of [
-    { level: 1, price: planIntent.tp1Price, size: tp1Size },
-    { level: 2, price: planIntent.tp2Price, size: tp2Size },
+    { key: "tp1OrderId", level: 1, price: planIntent.tp1Price, size: tp1Size },
+    { key: "tp2OrderId", level: 2, price: planIntent.tp2Price, size: tp2Size },
   ]) {
     const tpPrice = formatWeexPrice(Number(row.price), contractMeta);
-    if (!tpPrice || !row.size) continue;
-    const resp = await client.placeTpSlOrder({
-      symbol,
-      holdSide,
-      planType: "TAKE_PROFIT",
-      triggerPrice: tpPrice,
-      quantity: String(row.size),
-      clientOid: `sv-tp${row.level}-${cardId}-${Date.now()}`,
-    });
-    meta.tpResults.push({ level: row.level, orderId: resp?.orderId });
+    if (!tpPrice || !row.size) {
+      exchangeOrders.tpErrors.push(`tp${row.level}_invalid`);
+      continue;
+    }
+    try {
+      const resp = await client.placeTpSlOrder({
+        symbol,
+        holdSide,
+        planType: "TAKE_PROFIT",
+        triggerPrice: tpPrice,
+        quantity: String(row.size),
+        clientOid: `sv-tp${row.level}-${cardId}-${Date.now()}`,
+      });
+      exchangeOrders[row.key] = extractOrderId(resp);
+    } catch (e) {
+      exchangeOrders.tpErrors.push(`tp${row.level}:${String(/** @type {Error} */ (e).message ?? e)}`);
+    }
   }
 
-  return { ok: true, ...meta };
+  const planPlaced = Boolean(exchangeOrders.tp1OrderId && exchangeOrders.tp2OrderId);
+  return {
+    ok: planPlaced,
+    planPlaced,
+    exchangeOrders,
+    reason: planPlaced ? undefined : "tp_attach_incomplete",
+  };
 }
 
 /**
@@ -101,11 +135,51 @@ export async function executeSevenVipIntent(client, input) {
   const closeSide = side === "buy" ? "sell" : "buy";
   const contractMeta = await fetchContractMeta(client, symbol);
 
+  if (intent.type === "cancel_exchange_tp2") {
+    const oid = cycle.exchangeOrders?.tp2OrderId;
+    if (oid) {
+      try {
+        await client.cancelAlgoOrder({ orderId: oid });
+        return { ok: true, cancelled: [oid] };
+      } catch {
+        return { ok: false, reason: "cancel_tp2_failed" };
+      }
+    }
+    return { ok: true, skipped: "no_tp2_id" };
+  }
+
+  if (intent.type === "cancel_exchange_tpsl") {
+    const cancelled = await cancelOpenSevenTpSlAlgos(client, { symbol, holdSide });
+    return { ok: true, cancelled };
+  }
+
+  if (intent.type === "cancel_reentry_limit") {
+    const orderId = cycle.reentryLimitOrderId;
+    if (orderId) {
+      try {
+        await client.cancelOrder({ orderId });
+      } catch {
+        /* limit may already be filled/cancelled */
+      }
+    }
+    return { ok: true, cancelled: Boolean(orderId) };
+  }
+
   if (intent.type === "market_open") {
     const openSide = directionToSide(cycle.direction);
     const openHold = openSide === "buy" ? "long" : "short";
     const size = formatOrderSize(Number(intent.size ?? cycle.fullSize), contractMeta, { mode: "floor" });
     if (!size) return { ok: false, reason: "invalid_open_size" };
+    try {
+      await client.ensureLeverage({
+        symbol,
+        leverage: TELEGRAM_TRADE_LEVERAGE,
+        holdSide: openHold,
+        marginMode: "crossed",
+      });
+    } catch (e) {
+      return { ok: false, reason: "set_leverage_failed", error: String(/** @type {Error} */ (e).message ?? e) };
+    }
     const resp = await client.placeMarketOrder({
       symbol,
       side: openSide,
@@ -113,7 +187,7 @@ export async function executeSevenVipIntent(client, input) {
       size,
       clientOid: `sv-open-${cardId}-${Date.now()}`,
     });
-    return { ok: true, orderId: resp?.orderId };
+    return { ok: true, orderId: resp?.orderId, leverage: TELEGRAM_TRADE_LEVERAGE };
   }
 
   if (intent.type === "attach_plan") {
@@ -133,16 +207,16 @@ export async function executeSevenVipIntent(client, input) {
     if (!(sl > 0)) return { ok: true, skipped: "no_sl" };
     const slPrice = formatWeexPrice(sl, contractMeta);
     if (!slPrice) return { ok: false, reason: "invalid_sl" };
-    const qty = formatOrderSize(cycle.remainingSize, contractMeta, { mode: "floor" }) || String(cycle.remainingSize);
-    const slResp = await client.placeTpSlOrder({
+    const qty =
+      formatOrderSize(cycle.remainingSize, contractMeta, { mode: "floor" }) || String(cycle.remainingSize);
+    const replaced = await replaceSevenStopLoss(client, {
       symbol,
       holdSide,
-      planType: "STOP_LOSS",
-      triggerPrice: slPrice,
+      stopPrice: slPrice,
       quantity: qty,
       clientOid: `sv-msl-${cardId}-${Date.now()}`,
     });
-    return { ok: true, slOrderId: slResp?.orderId ?? null };
+    return { ok: true, slOrderId: replaced.slOrderId, replaceStop: true };
   }
 
   if (intent.type === "close_market" || intent.type === "take_profit") {
@@ -153,22 +227,37 @@ export async function executeSevenVipIntent(client, input) {
       side: closeSide,
       holdSide,
       size,
+      reduceOnly: true,
       clientOid: `sv-close-${cardId}-${Date.now()}`,
     });
-    return { ok: true, orderId: resp?.orderId };
+    return { ok: true, orderId: resp?.orderId, reduceOnly: true };
   }
 
-  if (intent.type === "market_reentry" || intent.type === "limit_open") {
+  if (intent.type === "limit_reentry") {
+    const limitPx = Number(intent.price ?? cycle.entryPrice);
     const size = formatOrderSize(Number(intent.size ?? cycle.fullSize), contractMeta, { mode: "floor" });
-    if (!size) return { ok: false, reason: "invalid_reentry" };
-    const resp = await client.placeMarketOrder({
+    const limitStr = formatWeexPrice(limitPx, contractMeta);
+    if (!(limitPx > 0) || !size || !limitStr) return { ok: false, reason: "invalid_reentry_limit" };
+    try {
+      await client.ensureLeverage({
+        symbol,
+        leverage: TELEGRAM_TRADE_LEVERAGE,
+        holdSide,
+        marginMode: "crossed",
+      });
+    } catch (e) {
+      return { ok: false, reason: "set_leverage_failed", error: String(/** @type {Error} */ (e).message ?? e) };
+    }
+    const resp = await client.placeLimitOrder({
       symbol,
       side,
       holdSide,
       size,
-      clientOid: `sv-reentry-${cardId}-${Date.now()}`,
+      price: limitStr,
+      clientOid: `sv-re-lim-${cardId}-${Date.now()}`,
     });
-    return { ok: true, orderId: resp?.orderId, intent: "market_reentry" };
+    const reentryLimitOrderId = extractOrderId(resp) ?? resp?.clientOrderId ?? null;
+    return { ok: true, orderId: reentryLimitOrderId, intent: "limit_reentry", reentryLimitOrderId };
   }
 
   if (intent.type === "attach_tp_all") {
@@ -183,7 +272,7 @@ export async function executeSevenVipIntent(client, input) {
       quantity: size,
       clientOid: `sv-rtpa-${cardId}-${Date.now()}`,
     });
-    return { ok: true, tpOrderId: resp?.orderId };
+    return { ok: true, tpOrderId: extractOrderId(resp) };
   }
 
   return { ok: true, skipped: String(intent.type ?? "unknown") };

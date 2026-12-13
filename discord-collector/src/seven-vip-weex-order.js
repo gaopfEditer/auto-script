@@ -122,28 +122,75 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
    * @param {number} [cardId]
    */
   async function flushIntents(intents, cycle, cardId = 0) {
-    if (!intents.length) return [];
-    const client = weexClient();
-    if (!client || dryRun()) {
-      return intents.map((i) => ({ dryRun: true, intent: i.type }));
+    if (!intents.length) return { results: [], cycle };
+    if (!clientReadyForFlush()) {
+      return {
+        results: intents.map((i) => ({ dryRun: true, intent: i.type })),
+        cycle,
+      };
     }
+    const client = weexClient();
     /** @type {Array<Record<string, unknown>>} */
     const results = [];
+    let working = { ...cycle };
     for (const intent of intents) {
       try {
         const r = await executeSevenVipIntent(client, {
           intent,
-          cycle,
+          cycle: working,
           cardId,
           dryRun: false,
         });
         results.push({ intent: intent.type, ...r });
+        working = applySevenVipExecPatch(working, intent, r);
       } catch (e) {
         results.push({ intent: intent.type, ok: false, error: String(/** @type {Error} */ (e).message ?? e) });
         log.warn(`Seven VIP 执行意图失败 ${intent.type}: ${String(/** @type {Error} */ (e).message ?? e)}`);
       }
     }
-    return results;
+    return { results, cycle: working };
+  }
+
+  function clientReadyForFlush() {
+    const client = weexClient();
+    return Boolean(client) && !dryRun();
+  }
+
+  /**
+   * @param {import("./seven-vip-engine.js").SevenVipCycle} cycle
+   * @param {Record<string, unknown>} intent
+   * @param {Record<string, unknown>} result
+   */
+  function applySevenVipExecPatch(cycle, intent, result) {
+    let next = cycle;
+    if (intent.type === "attach_plan" && result.planPlaced) {
+      const ex = /** @type {Record<string, unknown>} */ (result.exchangeOrders ?? {});
+      next = {
+        ...next,
+        planPlaced: true,
+        exchangeOrders: {
+          slOrderId: ex.slOrderId != null ? String(ex.slOrderId) : next.exchangeOrders?.slOrderId ?? null,
+          tp1OrderId: ex.tp1OrderId != null ? String(ex.tp1OrderId) : null,
+          tp2OrderId: ex.tp2OrderId != null ? String(ex.tp2OrderId) : null,
+        },
+      };
+    }
+    if (result.slOrderId != null) {
+      next = {
+        ...next,
+        exchangeOrders: {
+          ...next.exchangeOrders,
+          slOrderId: String(result.slOrderId),
+        },
+      };
+    }
+    if (intent.type === "limit_reentry" && result.reentryLimitOrderId) {
+      next = { ...next, reentryLimitOrderId: String(result.reentryLimitOrderId) };
+    }
+    if (intent.type === "cancel_reentry_limit") {
+      next = { ...next, reentryLimitOrderId: null };
+    }
+    return next;
   }
 
   /**
@@ -207,14 +254,21 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       });
       intents.push(sevenVipMarketOpenIntent(cycle, { cardId: input.cardId, dryRun: dryRun() }));
       cycles.put(cycle, channelId);
-      const execResults = liveAllowed() ? await flushIntents(intents, cycle, input.cardId) : [];
+      let cycleAfter = cycle;
+      let execResults = /** @type {Array<Record<string, unknown>>} */ ([]);
+      if (liveAllowed()) {
+        const flushed = await flushIntents(intents, cycle, input.cardId);
+        execResults = flushed.results;
+        cycleAfter = flushed.cycle;
+        cycles.put(cycleAfter, channelId);
+      }
       const record = {
         status: dryRun() ? "dry_run" : "open_placed",
         exchange: "weex_seven",
         liveSubmit: liveAllowed(),
         intents,
         execResults,
-        cycle,
+        cycle: cycleAfter,
         lastEvent: "market_open",
         at: new Date().toISOString(),
       };
@@ -238,16 +292,17 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       const applied = applySevenVipPlan(cycle, text);
       if (!applied.ok) return { skipped: applied.reason };
       intents.push(...applied.intents);
-      const cycleWithFlag = { ...applied.cycle, planPlaced: liveAllowed() };
-      cycles.put(cycleWithFlag, channelId);
-      const execResults = await flushIntents(applied.intents, cycleWithFlag, input.cardId);
+      cycles.put(applied.cycle, channelId);
+      const flushed = await flushIntents(applied.intents, applied.cycle, input.cardId);
+      cycles.put(flushed.cycle, channelId);
+      const execResults = flushed.results;
       const record = {
-        status: dryRun() ? "dry_run" : "plan_attached",
+        status: dryRun() ? "dry_run" : flushed.cycle.planPlaced ? "plan_attached" : "plan_attach_failed",
         exchange: "weex_seven",
         liveSubmit: liveAllowed(),
         intents: applied.intents,
         execResults,
-        cycle: cycleWithFlag,
+        cycle: flushed.cycle,
         lastEvent: "plan_attach",
         at: new Date().toISOString(),
       };
@@ -265,12 +320,14 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       const stopPx = applySevenVipStopUpdate(cycle, px);
       intents.push(...stopPx.intents);
       cycles.put(stopPx.cycle, channelId);
-      const execResults = await flushIntents(stopPx.intents, stopPx.cycle, input.cardId);
+      const flushed = await flushIntents(stopPx.intents, stopPx.cycle, input.cardId);
+      cycles.put(flushed.cycle, channelId);
+      const execResults = flushed.results;
       const record = {
         status: dryRun() ? "dry_run" : "stop_updated",
         intents: stopPx.intents,
         execResults,
-        cycle: stopPx.cycle,
+        cycle: flushed.cycle,
         lastEvent: "stop_update",
         at: new Date().toISOString(),
       };
@@ -299,8 +356,9 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
   async function onMarkPriceAndExecute(channelId, symbol, markPrice, nowMs = Date.now()) {
     const out = onMarkPrice(channelId, symbol, markPrice, nowMs);
     if (!out.cycle || !out.intents?.length) return out;
-    const execResults = await flushIntents(out.intents, out.cycle, 0);
-    return { ...out, execResults };
+    const flushed = await flushIntents(out.intents, out.cycle, 0);
+    cycles.put(flushed.cycle, channelId);
+    return { ...out, cycle: flushed.cycle, execResults: flushed.results };
   }
 
   return {
