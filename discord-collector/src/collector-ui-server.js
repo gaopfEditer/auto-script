@@ -302,7 +302,7 @@ async function main() {
     createLogger("card-price"),
     systemTelegram,
     broadcast,
-    { bitgetOrder, weexOrder }
+    { bitgetOrder, weexOrder, sevenVipOrder }
   );
   const discordIngest = createDiscordMessageIngest(
     store,

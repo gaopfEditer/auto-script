@@ -48,6 +48,9 @@ import {
   settleEvalPendingCard,
 } from "./card-eval-pending-settle.js";
 import { config } from "./config.js";
+import { SEVEN_VIP_CHAT_ID } from "./seven-vip-constants.js";
+import { normalizeSymbol } from "./card-fields.js";
+import { sevenVipCycleSymbolKey } from "./seven-vip-cycle-store.js";
 
 /**
  * @param {ReturnType<typeof import("./store.js").openStore>} store
@@ -57,6 +60,7 @@ import { config } from "./config.js";
  * @param {{
  *   bitgetOrder?: ReturnType<typeof import("./bitget-order-service.js").createBitgetOrderService> | null;
  *   weexOrder?: ReturnType<typeof import("./weex-order-service.js").createWeexOrderService> | null;
+ *   sevenVipOrder?: ReturnType<typeof import("./seven-vip-weex-order.js").createSevenVipWeexOrderService> | null;
  * }} [deps]
  */
 export function createCardPriceMonitor(store, log, systemTelegram, broadcast, deps = {}) {
@@ -574,16 +578,36 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
     await runPendingSettleCheck();
   }
 
+  async function runSevenVipExitTicks() {
+    const svc = deps.sevenVipOrder;
+    if (!svc?.serviceEnabled?.()) return;
+    const open = svc.cycles.listOpen(SEVEN_VIP_CHAT_ID);
+    for (const cycle of open) {
+      const sym = normalizeSymbol(cycle.symbol);
+      try {
+        const { assetClass } = getCardVerifyPlan({ symbol: sym });
+        if (assetClass === "stock") continue;
+        const { price } = await fetchFuturesPrice(sym);
+        if (!(price > 0)) continue;
+        await svc.onMarkPriceAndExecute(SEVEN_VIP_CHAT_ID, sevenVipCycleSymbolKey(sym), price);
+      } catch (e) {
+        log.debug(`Seven VIP 价格驱动出场 ${sym}: ${/** @type {Error} */ (e).message}`);
+      }
+    }
+  }
+
   async function tick() {
     await runProximityCheck();
     await runLevelProgressCheck();
     await runPendingSettleCheck();
     await runBatchBacktestCheck();
     await runAutoEval();
+    await runSevenVipExitTicks();
   }
 
   function start() {
     if (timer) return;
+    deps.sevenVipOrder?.setExitManagementReady?.(true);
     const ms = config.cardPriceMonitorIntervalMs;
     timer = setInterval(() => {
       void tick().catch((e) => log.warn(`价格监控 tick: ${/** @type {Error} */ (e).message}`));

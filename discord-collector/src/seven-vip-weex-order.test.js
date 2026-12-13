@@ -9,7 +9,7 @@ import {
   canSevenVipReenter,
   createSevenVipCycle,
 } from "./seven-vip-engine.js";
-import { parseSevenVipPlanLevels } from "./seven-vip-parse.js";
+import { parseSevenVipPlanLevels, parseSevenVipStopUpdate } from "./seven-vip-parse.js";
 import { createSevenVipWeexOrderService } from "./seven-vip-weex-order.js";
 import { createSevenVipCycleStore } from "./seven-vip-cycle-store.js";
 
@@ -32,8 +32,7 @@ describe("Seven VIP WEEX flow", () => {
     process.env.WEEX_SEVEN_API_KEY = "k";
     process.env.WEEX_SEVEN_API_SECRET = "s";
     process.env.WEEX_SEVEN_PASSPHRASE = "p";
-    process.env.WEEX_SEVEN_LIVE_SUBMIT = "0";
-    process.env.WEEX_SEVEN_DRY_RUN = "1";
+    process.env.WEEX_SEVEN_ENABLED = "1";
   });
 
   afterEach(() => {
@@ -45,9 +44,16 @@ describe("Seven VIP WEEX flow", () => {
     assert.equal(isSevenVipTelegramChannel(SEVEN_VIP_CHAT_ID), true);
   });
 
-  it("live submission defaults off even when WEEX_SEVEN_ENABLED=1", () => {
-    assert.equal(readWeexSevenLiveSubmitFromEnv(), false);
+  it("WEEX_SEVEN_ENABLED=0 stays dry-run; ENABLED=1 is live-capable", () => {
+    process.env.WEEX_SEVEN_ENABLED = "0";
     assert.equal(readWeexSevenDryRunFromEnv(), true);
+    process.env.WEEX_SEVEN_ENABLED = "1";
+    assert.equal(readWeexSevenDryRunFromEnv(), false);
+    assert.equal(readWeexSevenLiveSubmitFromEnv(), true);
+  });
+
+  it("parses stop move phrases like 止損移動到前高8.71", () => {
+    assert.equal(parseSevenVipStopUpdate("止損移動到前高8.71"), 8.71);
   });
 
   it("parse plan: 先不帶 means no initial SL", () => {
@@ -59,9 +65,12 @@ describe("Seven VIP WEEX flow", () => {
   });
 
   it("immediate market open without waiting for plan", async () => {
-    const svc = createSevenVipWeexOrderService(mockStore(), { info() {}, warn() {} }, {
-      cycles: createSevenVipCycleStore(),
-    });
+    process.env.WEEX_SEVEN_ENABLED = "0";
+    const svc = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      { cycles: createSevenVipCycleStore(), persistCycles: false }
+    );
     const openText = "#WOO 市價進多";
     const r = await svc.onTelegramCard({
       cardId: 1,

@@ -24,6 +24,7 @@ import {
  *   fullSize: number,
  *   leg: SevenLeg,
  *   planAttached: boolean,
+ *   planPlaced?: boolean,
  *   tp1: number|null,
  *   tp2: number|null,
  *   stopLoss: number|null,
@@ -187,7 +188,9 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
     }
     if (!c.tp1Filled && c.tp1 != null && priceTouchesLevel(isShort, c.tp1, markPrice)) {
       const tp1Size = frac(c.fullSize * 2, 3);
-      intents.push({ type: "take_profit", level: 1, size: tp1Size, price: c.tp1 });
+      if (!c.planPlaced) {
+        intents.push({ type: "take_profit", level: 1, size: tp1Size, price: c.tp1 });
+      }
       c = {
         ...c,
         tp1Filled: true,
@@ -224,7 +227,9 @@ export function advanceSevenVipOnPrice(cycle, nowMs, markPrice) {
     }
     if (c.tp1Filled && !c.tp2Filled && !c.breakevenRemainderClosed && c.tp2 != null) {
       if (priceTouchesLevel(isShort, c.tp2, markPrice)) {
-        intents.push({ type: "take_profit", level: 2, size: c.remainingSize, price: c.tp2 });
+        if (!c.planPlaced) {
+          intents.push({ type: "take_profit", level: 2, size: c.remainingSize, price: c.tp2 });
+        }
         c = {
           ...c,
           tp2Filled: true,

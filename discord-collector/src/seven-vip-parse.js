@@ -27,8 +27,14 @@ export function parseSevenVipPlanLevels(text) {
 /** @param {unknown} text */
 export function parseSevenVipStopUpdate(text) {
   const t = String(text ?? "");
-  if (!/止[损損][：:]/i.test(t)) return null;
-  const m = t.match(new RegExp(`止[损損][：:]\\s*${NUM}`, "i"));
+  if (!/止[损損]/i.test(t) && !/移[动動].*止[损損]/i.test(t)) return null;
+  let m = t.match(new RegExp(`止[损損][：:]\\s*${NUM}`, "i"));
+  if (!m) {
+    m = t.match(new RegExp(`止[损損]\\s*移[动動][到至][^\\d]*${NUM}`, "i"));
+  }
+  if (!m) {
+    m = t.match(new RegExp(`移[动動][到至][^\\d]*${NUM}`, "i"));
+  }
   if (!m) return null;
   const n = Number(String(m[1]).replace(/,/g, ""));
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -69,7 +75,13 @@ export function classifySevenVipMessage(text) {
   }
   if (/第一止盈/.test(t)) return "plan";
   const stopOnly = parseSevenVipStopUpdate(t);
-  if (stopOnly != null && !/市[价價]進/.test(t)) return "stop_update";
+  if (
+    stopOnly != null &&
+    !/市[价價]進/.test(t) &&
+    !/第一止盈/.test(t)
+  ) {
+    return "stop_update";
+  }
   return "ignore";
 }
 

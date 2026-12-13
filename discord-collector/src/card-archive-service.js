@@ -502,7 +502,6 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
   async function maybeAutoTradeTelegramCard(clientCard, executionJson, parsedJson, opts = {}) {
     const channelId = String(clientCard?.channelId ?? "").trim();
     if (resolveSourcePlatform(clientCard?.sourceType) !== "telegram") return {};
-    if (!isTelegramAutoTradeChannel(channelId) || !isAutoTradeChannel(channelId)) return {};
 
     const cardId = extractSignalCardRowId(clientCard.id);
     if (!cardId) return {};
@@ -532,6 +531,8 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
         };
       }
     }
+
+    if (!isTelegramAutoTradeChannel(channelId) || !isAutoTradeChannel(channelId)) return {};
 
     const symbol = String(clientCard.symbol ?? executionJson.symbol ?? "").trim();
     if (isAutoTradeExcludedMajorSymbol(symbol)) {
@@ -635,7 +636,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
    */
   async function runTelegramAutoTradeThenCdp(clientCard, executionJson, parsedJson, opts = {}) {
     const channelId = String(clientCard?.channelId ?? "").trim();
-    if (!isTelegramAutoTradeChannel(channelId)) return;
+    if (!isTelegramAutoTradeChannel(channelId) && !isSevenVipTelegramChannel(channelId)) return;
     const cardId = extractSignalCardRowId(clientCard?.id);
     log.info(
       `Telegram 自动开单开始 card=#${cardId ?? "?"} channel=${channelId} symbol=${String(clientCard?.symbol ?? "")}`

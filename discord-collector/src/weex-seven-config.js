@@ -1,6 +1,6 @@
 /**
  * Seven VIP 专用 WEEX 账户（WEEX_SEVEN_*），与默认 WEEX 凭证隔离。
- * 实盘提交默认关闭：须 WEEX_SEVEN_LIVE_SUBMIT=1 且 dryRun=false 才会真下单。
+ * WEEX_SEVEN_ENABLED=1 且凭证齐全 → 实盘；缺失或为 0 → 仅 dry-run。
  */
 import dotenv from "dotenv";
 import path from "node:path";
@@ -19,22 +19,14 @@ export function readWeexSevenEnabledFromEnv() {
   return !["0", "false", "no", "off"].includes(String(process.env.WEEX_SEVEN_ENABLED ?? "0").toLowerCase());
 }
 
-/**
- * 显式 opt-in；默认关。WEEX_SEVEN_ENABLED=1  alone 不会触发实盘。
- * @returns {boolean}
- */
+/** @returns {boolean} 与 ENABLED 同义（保留兼容旧变量名） */
 export function readWeexSevenLiveSubmitFromEnv() {
-  refreshWeexSevenEnv();
-  return ["1", "true", "yes", "on"].includes(
-    String(process.env.WEEX_SEVEN_LIVE_SUBMIT ?? "0").toLowerCase()
-  );
+  return readWeexSevenEnabledFromEnv();
 }
 
 /** @returns {boolean} */
 export function readWeexSevenDryRunFromEnv() {
-  if (readWeexSevenLiveSubmitFromEnv()) return false;
-  const raw = process.env.WEEX_SEVEN_DRY_RUN ?? process.env.WEEX_DRY_RUN ?? "1";
-  return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
+  return !readWeexSevenEnabledFromEnv();
 }
 
 /**
@@ -59,11 +51,10 @@ export function weexSevenCredentials() {
 export function getWeexSevenStatus() {
   const configured = Boolean(weexSevenCredentials());
   const enabled = readWeexSevenEnabledFromEnv();
-  const liveSubmit = readWeexSevenLiveSubmitFromEnv();
   return {
     enabled,
     configured,
-    dryRun: readWeexSevenDryRunFromEnv(),
-    liveSubmit,
+    dryRun: !enabled || !configured,
+    liveSubmit: enabled && configured,
   };
 }
