@@ -20,6 +20,7 @@ from config import get_cards_api_key, resolve_channel_profile
 from signal_pipeline_log import log_pipeline
 from trade_context_buffer import TradeContextBuffer, WindowMessage
 from trade_signal_detect import (
+    SEVEN_VIP_CHAT_ID,
     TradeSignal,
     dedupe_trade_text_lines,
     format_signal_push,
@@ -27,6 +28,7 @@ from trade_signal_detect import (
     is_spam_or_recap_message,
     log_signal_skip,
     looks_like_trade_message,
+    parse_seven_vip_trade_text,
     parse_trade_text,
     resolve_sender_name,
     signal_skip_reason,
@@ -348,7 +350,10 @@ class TradeCardPusher:
                 )
                 return
 
-            current = parse_trade_text(body, sender=sender, msg_id=msg_id)
+            if chat_id == SEVEN_VIP_CHAT_ID:
+                current = parse_seven_vip_trade_text(body, sender=sender, msg_id=msg_id)
+            else:
+                current = parse_trade_text(body, sender=sender, msg_id=msg_id)
             if current is None:
                 log_pipeline(
                     "skip",

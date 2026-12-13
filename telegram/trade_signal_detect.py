@@ -299,6 +299,7 @@ class TradeSignal:
     is_prom: bool = False  # #prom 约定开仓标签
     source_text: str = ""
     msg_ids: list[int] = field(default_factory=list)
+    parser_key: str = ""
 
     @property
     def has_core(self) -> bool:
@@ -755,6 +756,81 @@ def _looks_like_trade_message_inner(t: str) -> bool:
     if _BUY_LONG_HINT.search(t) and (_SYM_AFTER_BUY.search(t) or _SL.search(t) or _SL_POS.search(t)):
         return True
     return False
+
+
+SEVEN_VIP_CHAT_ID = -1004431244373
+
+_SEVEN_MARKET_ENTRY = re.compile(r"市[价價]進(多|空)|市[价價]进(多|空)", re.I)
+_SEVEN_TP1 = re.compile(r"第一止盈[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)", re.I)
+_SEVEN_TP2 = re.compile(r"第二止盈[：:]\s*([0-9][0-9,]*(?:\.[0-9]+)?)", re.I)
+_SEVEN_SL_DEFER = re.compile(
+    r"止[损損][：:][^\n]*先不帶|止损[：:][^\n]*先不带|止[损損][：:][^\n]*不帶|止损[：:][^\n]*不带",
+    re.I,
+)
+
+
+def parse_seven_vip_trade_text(
+    text: str, *, sender: str = "", msg_id: int | None = None
+) -> TradeSignal | None:
+    """Seven VIP：市價進多/空即时开仓；计划消息含第一/第二止盈与止損。"""
+    body = _t2s(refine_trade_text(text))
+    if not body:
+        return None
+    direction = ""
+    if _SEVEN_MARKET_ENTRY.search(body):
+        m = _SEVEN_MARKET_ENTRY.search(body)
+        direction = "空" if m and "空" in (m.group(0) or "") else "多"
+    symbol = _pick_symbol(body)
+    tp_parts: list[str] = []
+    m1 = _SEVEN_TP1.search(body)
+    m2 = _SEVEN_TP2.search(body)
+    if m1:
+        tp_parts.append(m1.group(1).replace(",", ""))
+    if m2:
+        tp_parts.append(m2.group(1).replace(",", ""))
+    sm_pos = _SL_POS.search(body)
+    sm = _SL.search(body)
+    stop_loss = ""
+    if _SEVEN_SL_DEFER.search(body):
+        stop_loss = ""
+    elif sm_pos:
+        stop_loss = _clean_field(sm_pos.group(1))
+    elif sm:
+        stop_loss = _clean_field(sm.group(1))
+    if _SEVEN_MARKET_ENTRY.search(body) and symbol and direction:
+        return TradeSignal(
+            symbol=symbol,
+            direction=direction,
+            entry="市价",
+            take_profit=",".join(tp_parts),
+            stop_loss=stop_loss,
+            sender=resolve_sender_name(sender),
+            is_departure=True,
+            source_text=body[:500],
+            msg_ids=[int(msg_id)] if msg_id is not None else [],
+            parser_key="seven_vip_tg",
+        )
+    if tp_parts and m1:
+        return TradeSignal(
+            symbol=symbol,
+            direction=direction,
+            take_profit=",".join(tp_parts),
+            stop_loss=stop_loss,
+            sender=resolve_sender_name(sender),
+            source_text=body[:500],
+            msg_ids=[int(msg_id)] if msg_id is not None else [],
+            parser_key="seven_vip_tg",
+        )
+    if stop_loss and not _SEVEN_MARKET_ENTRY.search(body):
+        return TradeSignal(
+            symbol=symbol,
+            stop_loss=stop_loss,
+            sender=resolve_sender_name(sender),
+            source_text=body[:500],
+            msg_ids=[int(msg_id)] if msg_id is not None else [],
+            parser_key="seven_vip_tg",
+        )
+    return None
 
 
 def parse_trade_text(text: str, *, sender: str = "", msg_id: int | None = None) -> TradeSignal | None:
