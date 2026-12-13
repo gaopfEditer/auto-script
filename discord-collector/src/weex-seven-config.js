@@ -24,9 +24,17 @@ export function readWeexSevenLiveSubmitFromEnv() {
   return readWeexSevenEnabledFromEnv();
 }
 
-/** @returns {boolean} */
+/** @returns {boolean} true = 不下实盘（ENABLED=0 或 WEEX_SEVEN_DRY_RUN=1） */
 export function readWeexSevenDryRunFromEnv() {
-  return !readWeexSevenEnabledFromEnv();
+  refreshWeexSevenEnv();
+  if (!readWeexSevenEnabledFromEnv()) return true;
+  const dry = String(process.env.WEEX_SEVEN_DRY_RUN ?? "0").toLowerCase();
+  return ["1", "true", "yes", "on"].includes(dry);
+}
+
+/** @returns {boolean} 实盘提交：ENABLED=1、凭证齐全、且未强制 DRY_RUN */
+export function readWeexSevenLiveFromEnv() {
+  return readWeexSevenEnabledFromEnv() && Boolean(weexSevenCredentials()) && !readWeexSevenDryRunFromEnv();
 }
 
 /**
@@ -54,7 +62,7 @@ export function getWeexSevenStatus() {
   return {
     enabled,
     configured,
-    dryRun: !enabled || !configured,
-    liveSubmit: enabled && configured,
+    dryRun: !configured || readWeexSevenDryRunFromEnv(),
+    liveSubmit: readWeexSevenLiveFromEnv(),
   };
 }

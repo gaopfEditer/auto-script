@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { readWeexSevenDryRunFromEnv, readWeexSevenLiveSubmitFromEnv } from "./weex-seven-config.js";
+import {
+  readWeexSevenDryRunFromEnv,
+  readWeexSevenLiveFromEnv,
+  readWeexSevenLiveSubmitFromEnv,
+} from "./weex-seven-config.js";
 import { SEVEN_VIP_CHAT_ID, isSevenVipTelegramChannel } from "./seven-vip-constants.js";
 import {
   advanceSevenVipOnPrice,
@@ -44,12 +48,17 @@ describe("Seven VIP WEEX flow", () => {
     assert.equal(isSevenVipTelegramChannel(SEVEN_VIP_CHAT_ID), true);
   });
 
-  it("WEEX_SEVEN_ENABLED=0 stays dry-run; ENABLED=1 is live-capable", () => {
+  it("WEEX_SEVEN_ENABLED=0 stays dry-run; ENABLED=1 + DRY_RUN=0 is live-capable", () => {
     process.env.WEEX_SEVEN_ENABLED = "0";
     assert.equal(readWeexSevenDryRunFromEnv(), true);
     process.env.WEEX_SEVEN_ENABLED = "1";
+    process.env.WEEX_SEVEN_DRY_RUN = "0";
     assert.equal(readWeexSevenDryRunFromEnv(), false);
     assert.equal(readWeexSevenLiveSubmitFromEnv(), true);
+    assert.equal(readWeexSevenLiveFromEnv(), true);
+    process.env.WEEX_SEVEN_DRY_RUN = "1";
+    assert.equal(readWeexSevenDryRunFromEnv(), true);
+    assert.equal(readWeexSevenLiveFromEnv(), false);
   });
 
   it("parses stop move phrases like 止損移動到前高8.71", () => {
@@ -115,7 +124,7 @@ describe("Seven VIP WEEX flow", () => {
     assert.equal(cycle.tp1Filled, true);
     step = advanceSevenVipOnPrice(cycle, Date.now(), 100);
     assert.ok(step.intents.some((i) => i.reason === "breakeven_remainder"));
-    assert.ok(step.intents.some((i) => i.type === "limit_open"));
+    assert.ok(!step.intents.some((i) => i.type === "market_reentry"));
     assert.equal(step.cycle.leg, "reentry_pending");
     assert.equal(step.cycle.reentryUsed, true);
     assert.equal(canSevenVipReenter(step.cycle), false);
@@ -168,7 +177,7 @@ describe("Seven VIP WEEX flow", () => {
     cycle = advanceSevenVipOnPrice(cycle, Date.now(), 50).cycle;
     assert.equal(cycle.reentryUsed, true);
   const step2 = advanceSevenVipOnPrice(cycle, Date.now(), 50);
-    assert.equal(step2.intents.filter((i) => i.type === "reentry_filled").length, 1);
+    assert.equal(step2.intents.filter((i) => i.type === "market_reentry").length, 1);
   const step3 = advanceSevenVipOnPrice(step2.cycle, Date.now(), 55);
     assert.ok(step3.intents.some((i) => i.reason === "reentry_tp1_all"));
   const step4 = advanceSevenVipOnPrice(step3.cycle, Date.now(), 50);

@@ -6,6 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { SEVEN_VIP_CHAT_ID } from "./seven-vip-constants.js";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -129,10 +130,13 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail("profiles 格式无效");
 
     const sendChatIds = parseChatIdList(/** @type {Record<string, unknown>} */ (raw).send, "send");
-    const placeAnOrderChatIds = parseChatIdList(
+    let placeAnOrderChatIds = parseChatIdList(
       /** @type {Record<string, unknown>} */ (raw).placeAnOrder,
       "exact"
     );
+    if (!placeAnOrderChatIds.includes(SEVEN_VIP_CHAT_ID)) {
+      placeAnOrderChatIds = [...placeAnOrderChatIds, SEVEN_VIP_CHAT_ID];
+    }
 
     for (const [chatId, meta] of Object.entries(raw)) {
       if (CHANNEL_PROFILE_RESERVED_KEYS.has(chatId)) continue;

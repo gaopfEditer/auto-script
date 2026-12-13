@@ -19,6 +19,7 @@ from typing import Any
 
 from cards_client import _channel_avatar_for_api
 from config import get_cards_api_base_url, load_cdp_send_chat_ids, resolve_channel_profile
+from trade_signal_detect import SEVEN_VIP_CHAT_ID
 
 
 def _dedupe_ids(ids: list[int]) -> list[int]:
@@ -176,12 +177,13 @@ def load_place_an_order_chat_ids() -> list[int]:
 
 
 def load_card_route_chat_ids() -> list[int]:
-    """send ∪ only_names ∪ placeAnOrder（建卡并推 TG；CDP 仍仅 send）。"""
+    """send ∪ only_names ∪ placeAnOrder ∪ Seven VIP（建卡；CDP 仍仅 send）。"""
     return _dedupe_ids(
         [
             *load_cdp_send_chat_ids(),
             *load_only_names_chat_ids(),
             *load_place_an_order_chat_ids(),
+            SEVEN_VIP_CHAT_ID,
         ]
     )
 

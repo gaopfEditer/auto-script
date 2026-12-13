@@ -11,6 +11,7 @@ import { createWeexClient } from "./weex-api.js";
 import {
   readWeexSevenDryRunFromEnv,
   readWeexSevenEnabledFromEnv,
+  readWeexSevenLiveFromEnv,
   weexSevenCredentials,
 } from "./weex-seven-config.js";
 import { SEVEN_VIP_CHAT_ID, isSevenVipTelegramChannel } from "./seven-vip-constants.js";
@@ -59,7 +60,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
   }
 
   function liveAllowed() {
-    return serviceEnabled() && readWeexSevenEnabledFromEnv() && exitManagementReady;
+    return exitManagementReady && readWeexSevenLiveFromEnv();
   }
 
   function weexClient() {
@@ -190,7 +191,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       ) {
         return { skipped: "duplicate_open_same_symbol" };
       }
-      if (readWeexSevenEnabledFromEnv() && serviceEnabled() && !exitManagementReady) {
+      if (readWeexSevenLiveFromEnv() && !exitManagementReady) {
         return { skipped: "exit_management_not_ready" };
       }
       const size = resolveSize(entry.symbol, refFromParsed);

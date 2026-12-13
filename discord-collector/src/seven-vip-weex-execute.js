@@ -158,11 +158,9 @@ export async function executeSevenVipIntent(client, input) {
     return { ok: true, orderId: resp?.orderId };
   }
 
-  if (intent.type === "limit_open") {
-    const limitPx = Number(intent.price ?? cycle.entryPrice);
+  if (intent.type === "market_reentry" || intent.type === "limit_open") {
     const size = formatOrderSize(Number(intent.size ?? cycle.fullSize), contractMeta, { mode: "floor" });
-    if (!(limitPx > 0) || !size) return { ok: false, reason: "invalid_reentry" };
-    const limitStr = formatWeexPrice(limitPx, contractMeta);
+    if (!size) return { ok: false, reason: "invalid_reentry" };
     const resp = await client.placeMarketOrder({
       symbol,
       side,
@@ -170,7 +168,7 @@ export async function executeSevenVipIntent(client, input) {
       size,
       clientOid: `sv-reentry-${cardId}-${Date.now()}`,
     });
-    return { ok: true, orderId: resp?.orderId, note: "reentry_market_at_touch" };
+    return { ok: true, orderId: resp?.orderId, intent: "market_reentry" };
   }
 
   if (intent.type === "attach_tp_all") {

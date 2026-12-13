@@ -255,7 +255,9 @@ async function main() {
   });
   const bitgetOrder = createBitgetOrderService(store, createLogger("bitget"), { rangeEntry });
   const weexOrder = createWeexOrderService(store, createLogger("weex"), { rangeEntry });
-  const sevenVipOrder = createSevenVipWeexOrderService(store, createLogger("weex-seven"));
+  const sevenVipOrder = createSevenVipWeexOrderService(store, createLogger("weex-seven"), {
+    exitManagementReady: true,
+  });
   const bitgetManual = createBitgetManualService(createLogger("bitget-manual"));
   if (config.bitgetEnabled) {
     const bgProxy = getBitgetProxyInUse();
