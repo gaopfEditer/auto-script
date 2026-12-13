@@ -67,6 +67,7 @@ import { createCardPriceMonitor } from "./card-price-monitor.js";
 import { createCardExternalSink } from "./card-external-sink.js";
 import { createBitgetOrderService } from "./bitget-order-service.js";
 import { createWeexOrderService } from "./weex-order-service.js";
+import { createSevenVipWeexOrderService } from "./seven-vip-weex-order.js";
 import { createRangeEntryService } from "./range-entry-service.js";
 import { createBitgetManualService } from "./bitget-manual-service.js";
 import { registerBitgetRoutes } from "./bitget-api-routes.js";
@@ -254,6 +255,7 @@ async function main() {
   });
   const bitgetOrder = createBitgetOrderService(store, createLogger("bitget"), { rangeEntry });
   const weexOrder = createWeexOrderService(store, createLogger("weex"), { rangeEntry });
+  const sevenVipOrder = createSevenVipWeexOrderService(store, createLogger("weex-seven"));
   const bitgetManual = createBitgetManualService(createLogger("bitget-manual"));
   if (config.bitgetEnabled) {
     const bgProxy = getBitgetProxyInUse();
@@ -284,6 +286,7 @@ async function main() {
     telegram: signalCards.telegram,
     bitgetOrder,
     weexOrder,
+    sevenVipOrder,
   });
   const twitterCdp = createTwitterCdpService(store, createLogger("twitter-cdp"), broadcast, {
     communityFeed,
@@ -299,7 +302,7 @@ async function main() {
     createLogger("card-price"),
     systemTelegram,
     broadcast,
-    { bitgetOrder, weexOrder }
+    { bitgetOrder, weexOrder, sevenVipOrder }
   );
   const discordIngest = createDiscordMessageIngest(
     store,

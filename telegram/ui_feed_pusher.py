@@ -19,6 +19,7 @@ from typing import Any
 
 from cards_client import _channel_avatar_for_api
 from config import get_cards_api_base_url, load_cdp_send_chat_ids, resolve_channel_profile
+from trade_signal_detect import SEVEN_VIP_CHAT_ID
 
 
 def _dedupe_ids(ids: list[int]) -> list[int]:
@@ -153,9 +154,37 @@ def load_only_names_chat_ids() -> list[int]:
     return out
 
 
+def load_place_an_order_chat_ids() -> list[int]:
+    path = channel_profiles_path()
+    if not path.is_file():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(raw, dict):
+        return []
+    place = raw.get("placeAnOrder")
+    if not isinstance(place, list):
+        return []
+    out: list[int] = []
+    for item in place:
+        try:
+            out.append(int(str(item).strip()))
+        except ValueError:
+            continue
+    return out
+
+
 def load_card_route_chat_ids() -> list[int]:
-    """send 白名单 + 配置了 only_names 的群（建卡并推 TG；CDP 仍仅 send）。"""
-    return _dedupe_ids([*load_cdp_send_chat_ids(), *load_only_names_chat_ids()])
+    """send ∪ only_names ∪ Seven VIP（硬编码）；CDP 仍仅 send。"""
+    return _dedupe_ids(
+        [
+            *load_cdp_send_chat_ids(),
+            *load_only_names_chat_ids(),
+            SEVEN_VIP_CHAT_ID,
+        ]
+    )
 
 
 def sender_filter_patterns(profile: dict[str, Any]) -> list[str]:

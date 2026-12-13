@@ -72,6 +72,7 @@ import {
   isAutoTradeExcludedMajorSymbol,
   shouldPushToTradePlatform,
 } from "./trade-platform-toggles.js";
+import { isSevenVipTelegramChannel } from "./seven-vip-constants.js";
 
 /** Discord 雪花频道 ID（排除 api/youtube 等占位） */
 function isDiscordChannelId(id) {
@@ -429,7 +430,7 @@ export function shouldPushArchivedCardToTelegram(sourceType) {
  * @param {ReturnType<typeof import("./store.js").openStore>} store
  * @param {ReturnType<typeof import("./logger.js").createLogger>} log
  * @param {(channel: string, payload: Record<string, unknown>) => void} [broadcast]
- * @param {{ cardSink?: ReturnType<typeof import("./card-external-sink.js").createCardExternalSink>, communityFeed?: ReturnType<typeof import("./community-feed-service.js").createCommunityFeedService>, telegram?: ReturnType<typeof import("./discord-signal-telegram.js").createDiscordSignalTelegramPush>, bitgetOrder?: ReturnType<typeof import("./bitget-order-service.js").createBitgetOrderService>, weexOrder?: ReturnType<typeof import("./weex-order-service.js").createWeexOrderService> }} [deps]
+ * @param {{ cardSink?: ReturnType<typeof import("./card-external-sink.js").createCardExternalSink>, communityFeed?: ReturnType<typeof import("./community-feed-service.js").createCommunityFeedService>, telegram?: ReturnType<typeof import("./discord-signal-telegram.js").createDiscordSignalTelegramPush>, bitgetOrder?: ReturnType<typeof import("./bitget-order-service.js").createBitgetOrderService>, weexOrder?: ReturnType<typeof import("./weex-order-service.js").createWeexOrderService>, sevenVipOrder?: ReturnType<typeof import("./seven-vip-weex-order.js").createSevenVipWeexOrderService> }} [deps]
  */
 export function createCardArchiveService(store, log, broadcast, deps = {}) {
   const cardSink = deps.cardSink ?? null;
@@ -438,6 +439,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
   const kolvipTop10Telegram = createKolvipTop10CardTelegramPush(log);
   const bitgetOrder = deps.bitgetOrder ?? null;
   const weexOrder = deps.weexOrder ?? null;
+  const sevenVipOrder = deps.sevenVipOrder ?? null;
 
   /**
    * channel_profiles.send 白名单 → python-ai-operate CDP（与 Telegram 群推送独立）。
@@ -500,10 +502,37 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
   async function maybeAutoTradeTelegramCard(clientCard, executionJson, parsedJson, opts = {}) {
     const channelId = String(clientCard?.channelId ?? "").trim();
     if (resolveSourcePlatform(clientCard?.sourceType) !== "telegram") return {};
-    if (!isTelegramAutoTradeChannel(channelId) || !isAutoTradeChannel(channelId)) return {};
 
     const cardId = extractSignalCardRowId(clientCard.id);
     if (!cardId) return {};
+
+    if (isSevenVipTelegramChannel(channelId) && sevenVipOrder) {
+      const rawContent = String(clientCard?.rawContent ?? clientCard?.body ?? "").trim();
+      const entryNum = Number(String(parsedJson?.entry ?? executionJson?.planned?.entryPrice ?? "").replace(/,/g, ""));
+      try {
+        const seven = await sevenVipOrder.onTelegramCard({
+          cardId,
+          channelId,
+          parsed: parsedJson && typeof parsedJson === "object" ? parsedJson : {},
+          rawContent,
+          entryPrice: Number.isFinite(entryNum) && entryNum > 0 ? entryNum : undefined,
+        });
+        return {
+          bitget: { skipped: "seven_vip_weex_only" },
+          weex: seven,
+        };
+      } catch (e) {
+        log.warn(
+          `Seven VIP 自动下单异常 card=#${cardId}: ${String(/** @type {Error} */ (e).message ?? e)}`
+        );
+        return {
+          bitget: { skipped: "seven_vip_weex_only" },
+          weex: { failed: true },
+        };
+      }
+    }
+
+    if (!isTelegramAutoTradeChannel(channelId) || !isAutoTradeChannel(channelId)) return {};
 
     const symbol = String(clientCard.symbol ?? executionJson.symbol ?? "").trim();
     if (isAutoTradeExcludedMajorSymbol(symbol)) {
@@ -607,7 +636,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
    */
   async function runTelegramAutoTradeThenCdp(clientCard, executionJson, parsedJson, opts = {}) {
     const channelId = String(clientCard?.channelId ?? "").trim();
-    if (!isTelegramAutoTradeChannel(channelId)) return;
+    if (!isTelegramAutoTradeChannel(channelId) && !isSevenVipTelegramChannel(channelId)) return;
     const cardId = extractSignalCardRowId(clientCard?.id);
     log.info(
       `Telegram 自动开单开始 card=#${cardId ?? "?"} channel=${channelId} symbol=${String(clientCard?.symbol ?? "")}`

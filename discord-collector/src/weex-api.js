@@ -367,11 +367,11 @@ export function createWeexClient(creds) {
       throw new Error(errors.join(" | ") || "set leverage failed");
     },
 
-    /** @param {{ symbol: string; side: "buy"|"sell"; holdSide: "long"|"short"; size: string; clientOid: string; slTriggerPrice?: string }} p */
+    /** @param {{ symbol: string; side: "buy"|"sell"; holdSide: "long"|"short"; size: string; clientOid: string; slTriggerPrice?: string; reduceOnly?: boolean }} p */
     async placeMarketOrder(p) {
       const side = p.side === "sell" ? "SELL" : "BUY";
       const positionSide = p.holdSide === "short" ? "SHORT" : "LONG";
-      /** @type {Record<string, string>} */
+      /** @type {Record<string, string | boolean>} */
       const body = {
         symbol: p.symbol,
         side,
@@ -380,11 +380,86 @@ export function createWeexClient(creds) {
         quantity: p.size,
         newClientOrderId: p.clientOid.slice(0, 36),
       };
+      if (p.reduceOnly) body.reduceOnly = true;
       if (p.slTriggerPrice) {
         body.slTriggerPrice = p.slTriggerPrice;
         body.SlWorkingType = "MARK_PRICE";
       }
       return signedRequest("POST", "/capi/v3/order", null, body);
+    },
+
+    /** @param {{ symbol: string; side: "buy"|"sell"; holdSide: "long"|"short"; size: string; price: string; clientOid: string; timeInForce?: string }} p */
+    async placeLimitOrder(p) {
+      const side = p.side === "sell" ? "SELL" : "BUY";
+      const positionSide = p.holdSide === "short" ? "SHORT" : "LONG";
+      /** @type {Record<string, string>} */
+      const body = {
+        symbol: p.symbol,
+        side,
+        positionSide,
+        type: "LIMIT",
+        timeInForce: p.timeInForce ?? "GTC",
+        quantity: p.size,
+        price: p.price,
+        newClientOrderId: p.clientOid.slice(0, 36),
+      };
+      return signedRequest("POST", "/capi/v3/order", null, body);
+    },
+
+    /** @param {{ symbol?: string }} [p] */
+    async getOpenAlgoOrders(p = {}) {
+      const query = /** @type {Record<string, string>} */ ({});
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/openAlgoOrders", query, null);
+    },
+
+    /** @param {{ symbol?: string; limit?: number }} [p] */
+    async getAllAlgoOrders(p = {}) {
+      const query = /** @type {Record<string, string | number>} */ ({
+        limit: p.limit ?? 200,
+      });
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/allAlgoOrders", query, null);
+    },
+
+    /** @param {{ orderId: string | number }} p */
+    async cancelAlgoOrder(p) {
+      return signedRequest("DELETE", "/capi/v3/algoOrder", { orderId: String(p.orderId) }, null);
+    },
+
+    /** @param {{ symbol?: string; orderId?: string | number }} p */
+    async getOrder(p) {
+      const query = /** @type {Record<string, string>} */ ({});
+      if (p.orderId != null) query.orderId = String(p.orderId);
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/order", query, null);
+    },
+
+    /** @param {{ symbol?: string; limit?: number; page?: number }} [p] */
+    async getOpenOrders(p = {}) {
+      const query = /** @type {Record<string, string | number>} */ ({ limit: p.limit ?? 50, page: p.page ?? 0 });
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/openOrders", query, null);
+    },
+
+    /** @param {{ orderId?: string | number; origClientOrderId?: string }} p */
+    async cancelOrder(p) {
+      const query = /** @type {Record<string, string>} */ ({});
+      if (p.orderId != null) query.orderId = String(p.orderId);
+      if (p.origClientOrderId) query.origClientOrderId = String(p.origClientOrderId).slice(0, 36);
+      return signedRequest("DELETE", "/capi/v3/order", query, null);
+    },
+
+    /** @param {{ orderId: string | number; triggerPrice: string; executePrice?: string; triggerPriceType?: string }} p */
+    async modifyTpSlOrder(p) {
+      /** @type {Record<string, string>} */
+      const body = {
+        orderId: String(p.orderId),
+        triggerPrice: p.triggerPrice,
+        executePrice: p.executePrice ?? "0",
+        triggerPriceType: p.triggerPriceType ?? "MARK_PRICE",
+      };
+      return signedRequest("POST", "/capi/v3/modifyTpSlOrder", null, body);
     },
 
     /** @param {{ symbol: string; holdSide: "long"|"short"; planType: "TAKE_PROFIT"|"STOP_LOSS"; triggerPrice: string; quantity?: string; clientOid: string }} p */

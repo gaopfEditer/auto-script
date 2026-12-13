@@ -92,7 +92,11 @@ def signal_to_card_payload(
         at = at.replace(tzinfo=timezone.utc)
     iso = at.isoformat().replace("+00:00", "Z")
 
-    sig, defaulted, exit_plan = apply_default_tpsl_if_needed(sig)
+    if sig.parser_key == "seven_vip_tg":
+        defaulted = False
+        exit_plan = None
+    else:
+        sig, defaulted, exit_plan = apply_default_tpsl_if_needed(sig)
     formatted = format_signal_push(sig, phase=phase if phase != "update" else "full")
     refined_raw = refine_trade_text(raw_body) if (raw_body or "").strip() else ""
     body = dedupe_trade_text_lines(strip_promotional_lines(refined_raw or formatted))
@@ -144,8 +148,12 @@ def signal_to_card_payload(
     else:
         signal_phase = "full"
         awaiting_tpsl = not has_tpsl
+    parser_name = "seven_vip_tg" if sig.parser_key == "seven_vip_tg" else "telegram"
+    if sig.parser_key == "seven_vip_tg" and not has_tpsl and phase == "initial":
+        signal_phase = "open"
+        awaiting_tpsl = True
     parsed_json: dict[str, Any] = {
-        "parser": "telegram",
+        "parser": parser_name,
         "signalPhase": signal_phase,
         "orderMode": "market",
         "symbol": sig.symbol,

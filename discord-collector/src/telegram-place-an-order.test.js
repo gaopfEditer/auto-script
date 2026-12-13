@@ -21,6 +21,7 @@ import {
 } from "./trade-platform-toggles.js";
 import { resolveChannelBitgetTrade } from "./bitget-trade-config.js";
 import { classifyWeexAutoTradeChannel } from "./weex-trade-config.js";
+import { SEVEN_VIP_CHAT_ID } from "./seven-vip-constants.js";
 
 const PLACE_AN_ORDER = [
   "-1001720924085",
@@ -30,6 +31,7 @@ const PLACE_AN_ORDER = [
   "-1001766481463",
   "-1002355647897",
   "-1003938902957",
+  "-1004431244373",
 ];
 
 const SEND_ONLY = "-1004346465376";
@@ -183,7 +185,8 @@ describe("telegram placeAnOrder gate", { concurrency: 1 }, () => {
     );
     try {
       const parsed = readTelegramChannelProfiles(file);
-      assert.deepEqual(parsed.placeAnOrderChatIds, ["-1002404948215"]);
+      assert.deepEqual(parsed.placeAnOrderChatIds, ["-1002404948215", SEVEN_VIP_CHAT_ID]);
+      assert.equal(isTelegramAutoTradeChannel(SEVEN_VIP_CHAT_ID, file), true);
       assert.equal(isTelegramAutoTradeChannel("-1002404948215", file), true);
       assert.equal(isTelegramAutoTradeChannel("-1001111111111", file), false);
       assert.equal(isCdpSendChannel("-1001111111111", file), true);
