@@ -51,6 +51,7 @@ import {
   exchangeStopMissing,
   requiredExchangeStopPrice,
 } from "./seven-vip-stop-guard.js";
+import { fetchFuturesPrice } from "./card-price-fetch.js";
 
 const _collectorRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_CYCLES_FILE = path.join(_collectorRoot, "data", "seven-vip-cycles.json");
@@ -70,6 +71,8 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       : createPersistedSevenVipMissedOpenStore(deps.missedOpensFile ?? DEFAULT_MISSED_OPENS_FILE));
   /** 价格监控未启动前禁止实盘开仓（出场依赖 mark price tick）。 */
   let exitManagementReady = deps.exitManagementReady === true;
+  /** @type {(symbol: string) => Promise<{ price?: number }>} */
+  const fetchMarkPrice = deps.fetchPrice ?? deps.fetchFuturesPrice ?? fetchFuturesPrice;
 
   /** Seven VIP 流程在 WEEX_SEVEN_* 凭证齐全时启用；ENABLED 只控制是否实盘。 */
   function serviceEnabled() {
@@ -157,6 +160,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
    * }} row
    */
   function persistMissedOpen(row) {
+    const existing = missedOpens.get(row.channelId, row.symbol);
     const rec = createMissedOpenRecord({
       channelId: row.channelId,
       symbol: row.symbol,
@@ -166,6 +170,13 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       signalMs: row.signalMs,
       reason: row.reason,
     });
+    if (existing) {
+      if (existing.pendingPlanText) {
+        rec.pendingPlanText = existing.pendingPlanText;
+        rec.pendingPlanCardId = existing.pendingPlanCardId ?? null;
+      }
+      if (existing.pendingStopPrice != null) rec.pendingStopPrice = existing.pendingStopPrice;
+    }
     missedOpens.upsert(rec);
     log.info(
       `Seven VIP 漏单已记录 ${row.symbol} ${row.direction} @${row.refPrice} (${row.reason})`
@@ -191,9 +202,37 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
    *   parsed?: Record<string, unknown>,
    * }} input
    */
+  /**
+   * @param {string} channelId
+   * @param {import("./seven-vip-engine.js").SevenVipCycle} cycle
+   * @param {import("./seven-vip-missed-open.js").SevenVipMissedOpen|null} pending
+   */
+  async function applyQueuedPlanAndStop(channelId, cycle, pending) {
+    if (!pending) return cycle;
+    let working = cycle;
+    if (pending.pendingPlanText) {
+      const applied = applySevenVipPlan(working, pending.pendingPlanText);
+      if (applied.ok) {
+        cycles.put(applied.cycle, channelId);
+        const flushed = await flushIntents(applied.intents, applied.cycle, pending.pendingPlanCardId ?? 0);
+        working = flushed.cycle;
+        cycles.put(working, channelId);
+      }
+    }
+    if (pending.pendingStopPrice != null && pending.pendingStopPrice > 0) {
+      const stopPx = applySevenVipStopUpdate(working, pending.pendingStopPrice);
+      cycles.put(stopPx.cycle, channelId);
+      const flushed = await flushIntents(stopPx.intents, stopPx.cycle, 0);
+      working = flushed.cycle;
+      cycles.put(working, channelId);
+    }
+    return working;
+  }
+
   async function executeMarketOpen(input) {
     const { channelId, cardId, symbol, direction, refPrice, signalMs } = input;
     const symKey = sevenVipCycleSymbolKey(symbol);
+    const pendingMissed = missedOpens.get(channelId, symKey);
     const size = resolveSize(symbol, refPrice);
     if (!(size > 0)) return { ok: false, skipped: "invalid_order_size" };
     const intents = [];
@@ -229,6 +268,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       }
       cycles.put(cycleAfter, channelId);
     }
+    cycleAfter = await applyQueuedPlanAndStop(channelId, cycleAfter, pendingMissed);
     const record = {
       status: dryRun() ? "dry_run" : "open_placed",
       exchange: "weex_seven",
@@ -242,6 +282,20 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     await persist(cardId, { ...(input.parsed ?? {}), symbol, direction }, record);
     missedOpens.remove(channelId, symKey);
     return { ok: true, dryRun: dryRun(), intents, record };
+  }
+
+  /**
+   * @param {string} channelId @param {string} symbol
+   * @returns {Promise<number>}
+   */
+  async function readLiveMarkForGate(channelId, symbol) {
+    void channelId;
+    try {
+      const tick = await fetchMarkPrice(sevenVipCycleSymbolKey(symbol));
+      return Number(tick?.price ?? 0);
+    } catch {
+      return 0;
+    }
   }
 
   /**
@@ -383,7 +437,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     let parsed = { ...(input.parsed ?? {}) };
     let execution = normalizeExecution(input.executionJson ?? {}, parsed);
     if (sym) {
-      await enrichTelegramMarketEntry(parsed, execution, sym, { fetchPrice: deps.fetchPrice });
+      await enrichTelegramMarketEntry(parsed, execution, sym, { fetchPrice: fetchMarkPrice });
     }
     const refFromParsed =
       parseEntryPriceForOrder(String(parsed.entry ?? ""), String(parsed.direction ?? "")) ??
@@ -397,13 +451,8 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
         return { skipped: "duplicate_open_same_symbol" };
       }
       let entryTimingPrice = refFromParsed;
-      if (!(entryTimingPrice > 0) && typeof deps.fetchPrice === "function") {
-        try {
-          const fp = await deps.fetchPrice(symKey);
-          entryTimingPrice = Number(fp?.price ?? 0);
-        } catch {
-          entryTimingPrice = 0;
-        }
+      if (!(entryTimingPrice > 0)) {
+        entryTimingPrice = await readLiveMarkForGate(channelId, symKey);
       }
       if (!(refFromParsed > 0)) {
         if (entryTimingPrice > 0) {
@@ -443,12 +492,24 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     }
 
     if (kind === "plan") {
-      let cycle = sym ? cycles.get(channelId, sevenVipCycleSymbolKey(sym)) : null;
+      const symKey = sym ? sevenVipCycleSymbolKey(sym) : "";
+      let cycle = symKey ? cycles.get(channelId, symKey) : null;
       if (!cycle) {
         const openList = cycles
           .listOpen(channelId)
           .filter((c) => c.leg === "primary" && !c.planAttached);
         cycle = openList.at(-1) ?? null;
+      }
+      if (!cycle && symKey) {
+        const missed = missedOpens.get(channelId, symKey);
+        if (missed) {
+          missedOpens.upsert({
+            ...missed,
+            pendingPlanText: text,
+            pendingPlanCardId: input.cardId,
+          });
+          return { ok: true, deferred: "plan_queued_for_missed_open", dryRun: dryRun() };
+        }
       }
       if (!cycle) return { skipped: "no_open_cycle_for_plan" };
       const applied = applySevenVipPlan(cycle, text);
@@ -473,9 +534,16 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     }
 
     if (kind === "stop_update") {
-      const cycle = sym
-        ? cycles.get(channelId, sevenVipCycleSymbolKey(sym))
-        : cycles.listOpen(channelId).at(-1);
+      const symKey = sym ? sevenVipCycleSymbolKey(sym) : "";
+      let cycle = symKey ? cycles.get(channelId, symKey) : cycles.listOpen(channelId).at(-1);
+      if (!cycle && symKey) {
+        const missed = missedOpens.get(channelId, symKey);
+        const px = parseSevenVipStopUpdate(text);
+        if (missed && px != null) {
+          missedOpens.upsert({ ...missed, pendingStopPrice: px });
+          return { ok: true, deferred: "stop_queued_for_missed_open", dryRun: dryRun() };
+        }
+      }
       if (!cycle) return { skipped: "no_cycle_for_stop" };
       const px = parseSevenVipStopUpdate(text);
       if (px == null) return { skipped: "stop_parse_failed" };
@@ -610,15 +678,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
         continue;
       }
       if (readWeexSevenLiveFromEnv() && !exitManagementReady) continue;
-      let mark = row.entryTimingPrice;
-      if (typeof deps.fetchPrice === "function") {
-        try {
-          const fp = await deps.fetchPrice(row.symbol);
-          mark = Number(fp?.price ?? 0);
-        } catch {
-          continue;
-        }
-      }
+      const mark = await readLiveMarkForGate(channelId, row.symbol);
       if (!(mark > 0)) continue;
       if (!canRetryMissedOpen(row.direction, row.entryTimingPrice, mark)) continue;
       const out = await executeMarketOpen({

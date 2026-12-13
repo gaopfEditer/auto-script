@@ -14,6 +14,9 @@ import { SEVEN_VIP_MAX_HOLD_MS } from "./seven-vip-constants.js";
  *   entryTimingPrice: number,
  *   deadlineMs: number,
  *   reason: string,
+ *   pendingPlanText?: string|null,
+ *   pendingPlanCardId?: number|null,
+ *   pendingStopPrice?: number|null,
  * }} SevenVipMissedOpen */
 
 /**

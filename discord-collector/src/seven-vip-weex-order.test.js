@@ -219,6 +219,95 @@ describe("Seven VIP WEEX flow", () => {
     assert.equal(svc.cycles.listOpen(CHANNEL).length, 0);
   });
 
+  it("runMissedOpenRetries uses live mark (not signal price) when deps.fetchPrice omitted", async () => {
+    process.env.WEEX_SEVEN_ENABLED = "1";
+    process.env.WEEX_SEVEN_DRY_RUN = "1";
+    const missed = createSevenVipMissedOpenStore();
+    const cycles = createSevenVipCycleStore();
+    let mark = 99;
+    const svc = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      {
+        cycles,
+        missedOpens: missed,
+        persistCycles: false,
+        exitManagementReady: true,
+        fetchFuturesPrice: async () => ({ price: mark, symbol: "WOOUSDT" }),
+      }
+    );
+    missed.upsert({
+      id: "mo-gate",
+      channelId: CHANNEL,
+      symbol: "WOOUSDT",
+      direction: "做多",
+      cardId: 1,
+      signalMs: Date.now(),
+      entryTimingPrice: 100,
+      deadlineMs: Date.now() + 72 * 3600_000,
+      reason: "exit_management_not_ready",
+    });
+    const blocked = await svc.runMissedOpenRetries();
+    assert.equal(blocked.retried, 0);
+    assert.equal(cycles.listOpen(CHANNEL).length, 0);
+    mark = 101;
+    const allowed = await svc.runMissedOpenRetries();
+    assert.equal(allowed.retried, 1);
+    assert.equal(cycles.listOpen(CHANNEL).length, 1);
+  });
+
+  it("queues plan on missed open and applies after retry", async () => {
+    process.env.WEEX_SEVEN_ENABLED = "1";
+    process.env.WEEX_SEVEN_DRY_RUN = "0";
+    const missed = createSevenVipMissedOpenStore();
+    const cycles = createSevenVipCycleStore();
+    const svc = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      {
+        cycles,
+        missedOpens: missed,
+        persistCycles: false,
+        exitManagementReady: false,
+      }
+    );
+    await svc.onTelegramCard({
+      cardId: 10,
+      channelId: CHANNEL,
+      parsed: { symbol: "WOO", direction: "long", entry: "100" },
+      rawContent: "#WOO 市價進多",
+    });
+    process.env.WEEX_SEVEN_DRY_RUN = "1";
+    const plan = await svc.onTelegramCard({
+      cardId: 11,
+      channelId: CHANNEL,
+      parsed: { symbol: "WOO" },
+      rawContent: "第一止盈：110\n第二止盈：120\n止損：90",
+    });
+    assert.equal(plan.deferred, "plan_queued_for_missed_open");
+    assert.equal(missed.list()[0].pendingPlanText?.includes("110"), true);
+    svc.setExitManagementReady(true);
+    const svc2 = createSevenVipWeexOrderService(
+      mockStore(),
+      { info() {}, warn() {} },
+      {
+        cycles,
+        missedOpens: missed,
+        persistCycles: false,
+        exitManagementReady: true,
+        fetchFuturesPrice: async () => ({ price: 101 }),
+      }
+    );
+    await svc2.runMissedOpenRetries();
+    const c = cycles.get(CHANNEL, "WOOUSDT");
+    assert.ok(c);
+    assert.equal(c.planAttached, true);
+    assert.equal(c.tp1, 110);
+    assert.equal(c.tp2, 120);
+    assert.equal(c.stopLoss, 90);
+    assert.equal(c.slDeferred, false);
+  });
+
   it("retries persisted open only when price gate allows", async () => {
     process.env.WEEX_SEVEN_ENABLED = "1";
     process.env.WEEX_SEVEN_DRY_RUN = "1";

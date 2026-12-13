@@ -21,6 +21,15 @@ export function createSevenVipMissedOpenStore(initial = /** @type {SevenVipMisse
       list.push({ ...row, symbol: sym });
     },
     /** @param {string} channelId @param {string} symbol */
+    get(channelId, symbol) {
+      const sym = sevenVipCycleSymbolKey(symbol);
+      return (
+        list.find(
+          (x) => x.channelId === channelId && sevenVipCycleSymbolKey(x.symbol) === sym
+        ) ?? null
+      );
+    },
+    /** @param {string} channelId @param {string} symbol */
     remove(channelId, symbol) {
       const sym = sevenVipCycleSymbolKey(symbol);
       list = list.filter((x) => !(x.channelId === channelId && sevenVipCycleSymbolKey(x.symbol) === sym));
@@ -57,6 +66,7 @@ export function createPersistedSevenVipMissedOpenStore(filePath) {
       base.upsert(row);
       flush();
     },
+    get: base.get.bind(base),
     remove(channelId, symbol) {
       base.remove(channelId, symbol);
       flush();
