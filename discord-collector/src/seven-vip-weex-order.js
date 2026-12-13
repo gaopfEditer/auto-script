@@ -32,7 +32,7 @@ import {
 import { createSevenVipCycleStore } from "./seven-vip-cycle-store.js";
 import { appendBitgetTradeAudit } from "./bitget-trade-audit-log.js";
 
-/** @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} store @param {ReturnType<typeof import("./logger.js").createLogger>} log @param {{ cycles?: ReturnType<typeof createSevenVipCycleStore> }} [deps] */
+/** @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} store @param {ReturnType<typeof import("./logger.js").createLogger>} log @param {{ cycles?: ReturnType<typeof createSevenVipCycleStore>, fetchPrice?: (symbol: string) => Promise<{ price?: number }> }} [deps] */
 export function createSevenVipWeexOrderService(store, log, deps = {}) {
   const cycles = deps.cycles ?? createSevenVipCycleStore();
 
@@ -54,7 +54,7 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
       exchange: "weex_seven",
       event: String(record.lastEvent ?? "seven_vip"),
       cardId,
-      channelId: SEVEN_VIP_PARSER,
+      channelId: SEVEN_VIP_CHAT_ID,
       dryRun: dryRun(),
       symbol: String(parsed.symbol ?? ""),
       direction: String(parsed.direction ?? ""),
@@ -112,7 +112,16 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     const intents = [];
     const sym = normalizeSymbol(input.parsed?.symbol ?? parseSevenVipMarketEntry(text)?.symbol);
     const nowMs = Date.now();
-    const refPrice = Number(input.entryPrice ?? input.parsed?.entry ?? 0) || 100;
+    /** @type {Record<string, unknown>} */
+    let parsed = { ...(input.parsed ?? {}) };
+    let execution = normalizeExecution(input.executionJson ?? {}, parsed);
+    if (sym) {
+      await enrichTelegramMarketEntry(parsed, execution, sym, { fetchPrice: deps.fetchPrice });
+    }
+    const refFromParsed =
+      parseEntryPriceForOrder(String(parsed.entry ?? ""), String(parsed.direction ?? "")) ??
+      Number(input.entryPrice ?? 0);
+    const refPrice = refFromParsed > 0 ? refFromParsed : 100;
 
     if (kind === "open") {
       const entry = parseSevenVipMarketEntry(text);
