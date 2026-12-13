@@ -14,6 +14,7 @@ import {
   createSevenVipCycle,
 } from "./seven-vip-engine.js";
 import { parseSevenVipPlanLevels, parseSevenVipStopUpdate } from "./seven-vip-parse.js";
+import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
 import { createSevenVipWeexOrderService } from "./seven-vip-weex-order.js";
 import { createSevenVipCycleStore } from "./seven-vip-cycle-store.js";
 
@@ -105,6 +106,7 @@ describe("Seven VIP WEEX flow", () => {
   });
 
   it("after TP1 stop moves to entry; breakeven closes remainder and enables alt re-entry once", () => {
+    // dry-run path: planPlaced false uses mark-based TP1
     let cycle = createSevenVipCycle({
       cycleId: "t",
       symbol: "WOO",
@@ -176,10 +178,13 @@ describe("Seven VIP WEEX flow", () => {
     cycle = advanceSevenVipOnPrice(cycle, Date.now(), 55).cycle;
     cycle = advanceSevenVipOnPrice(cycle, Date.now(), 50).cycle;
     assert.equal(cycle.reentryUsed, true);
-  const step2 = advanceSevenVipOnPrice(cycle, Date.now(), 50);
+    const away = advanceSevenVipOnPrice(cycle, Date.now(), 60);
+    assert.equal(away.cycle.leg, "reentry_pending");
+    assert.ok(!away.intents.some((i) => i.type === "attach_tp_all"));
+    const step2 = syncSevenVipExchange(away.cycle, { positionSize: 60 }, 60, Date.now());
     assert.ok(step2.intents.some((i) => i.type === "attach_tp_all"));
     assert.equal(step2.cycle.leg, "reentry_open");
-  const step3 = advanceSevenVipOnPrice(step2.cycle, Date.now(), 55);
+    const step3 = advanceSevenVipOnPrice(step2.cycle, Date.now(), 55);
     assert.ok(step3.intents.some((i) => i.reason === "reentry_tp1_all"));
   const step4 = advanceSevenVipOnPrice(step3.cycle, Date.now(), 50);
     assert.ok(!step4.intents.some((i) => i.type === "limit_reentry"));
@@ -205,7 +210,7 @@ describe("Seven VIP WEEX flow", () => {
       remainingSize: 0,
     };
     const step = advanceSevenVipOnPrice(cycle, Date.now(), 10);
-    assert.ok(step.intents.some((i) => i.type === "cancel_reentry_limit"));
-    assert.equal(step.cycle.leg, "closed");
+    assert.ok(step.intents.some((i) => i.type === "reentry_timeout_resolve"));
+    assert.notEqual(step.cycle.leg, "closed");
   });
 });

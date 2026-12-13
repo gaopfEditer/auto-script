@@ -177,12 +177,11 @@ def load_place_an_order_chat_ids() -> list[int]:
 
 
 def load_card_route_chat_ids() -> list[int]:
-    """send ∪ only_names ∪ placeAnOrder ∪ Seven VIP（建卡；CDP 仍仅 send）。"""
+    """send ∪ only_names ∪ Seven VIP（硬编码）；CDP 仍仅 send。"""
     return _dedupe_ids(
         [
             *load_cdp_send_chat_ids(),
             *load_only_names_chat_ids(),
-            *load_place_an_order_chat_ids(),
             SEVEN_VIP_CHAT_ID,
         ]
     )

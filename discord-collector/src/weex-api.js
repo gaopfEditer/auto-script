@@ -418,6 +418,21 @@ export function createWeexClient(creds) {
       return signedRequest("DELETE", "/capi/v3/algoOrder", { orderId: String(p.orderId) }, null);
     },
 
+    /** @param {{ symbol?: string; orderId?: string | number }} p */
+    async getOrder(p) {
+      const query = /** @type {Record<string, string>} */ ({});
+      if (p.orderId != null) query.orderId = String(p.orderId);
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/order", query, null);
+    },
+
+    /** @param {{ symbol?: string; limit?: number; page?: number }} [p] */
+    async getOpenOrders(p = {}) {
+      const query = /** @type {Record<string, string | number>} */ ({ limit: p.limit ?? 50, page: p.page ?? 0 });
+      if (p.symbol) query.symbol = String(p.symbol).toUpperCase();
+      return signedRequest("GET", "/capi/v3/openOrders", query, null);
+    },
+
     /** @param {{ orderId?: string | number; origClientOrderId?: string }} p */
     async cancelOrder(p) {
       const query = /** @type {Record<string, string>} */ ({});

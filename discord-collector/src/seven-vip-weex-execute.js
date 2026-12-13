@@ -6,6 +6,8 @@ import { formatWeexPrice, parseWeexContractMeta } from "./weex-api.js";
 import { directionToSide, formatOrderSize } from "./bitget-order-from-signal.js";
 import { TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
 import { cancelOpenSevenTpSlAlgos, replaceSevenStopLoss } from "./seven-vip-weex-algo.js";
+import { readWeexHoldSize } from "./seven-vip-position.js";
+import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
 
 /** @param {ReturnType<typeof import("./weex-api.js").createWeexClient>} client @param {string} symbol */
 async function fetchContractMeta(client, symbol) {
@@ -135,6 +137,36 @@ export async function executeSevenVipIntent(client, input) {
   const closeSide = side === "buy" ? "sell" : "buy";
   const contractMeta = await fetchContractMeta(client, symbol);
 
+  if (intent.type === "ensure_flat_after_stop") {
+    const pos = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
+    if (pos > 0) {
+      const size = formatOrderSize(pos, contractMeta, { mode: "floor" }) || String(pos);
+      await client.placeMarketOrder({
+        symbol,
+        side: closeSide,
+        holdSide,
+        size,
+        reduceOnly: true,
+        clientOid: `sv-stopflat-${cardId}-${Date.now()}`,
+      });
+    }
+    if (intent.cancelAlgos !== false) {
+      await cancelOpenSevenTpSlAlgos(client, { symbol, holdSide });
+    }
+    return { ok: true, flat: true, positionSize: 0 };
+  }
+
+  if (intent.type === "reentry_timeout_resolve") {
+    const pos = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
+    const synced = syncSevenVipExchange(cycle, { positionSize: pos }, cycle.entryPrice, Date.now());
+    return { ok: true, followUp: synced.intents, cyclePatch: synced.cycle };
+  }
+
+  if (intent.type === "cancel_exchange_stop") {
+    const cancelled = await cancelOpenSevenTpSlAlgos(client, { symbol, holdSide, planType: "STOP_LOSS" });
+    return { ok: true, cancelled };
+  }
+
   if (intent.type === "cancel_exchange_tp2") {
     const oid = cycle.exchangeOrders?.tp2OrderId;
     if (oid) {
@@ -207,8 +239,8 @@ export async function executeSevenVipIntent(client, input) {
     if (!(sl > 0)) return { ok: true, skipped: "no_sl" };
     const slPrice = formatWeexPrice(sl, contractMeta);
     if (!slPrice) return { ok: false, reason: "invalid_sl" };
-    const qty =
-      formatOrderSize(cycle.remainingSize, contractMeta, { mode: "floor" }) || String(cycle.remainingSize);
+    const qtyRaw = intent.quantity != null ? Number(intent.quantity) : cycle.remainingSize;
+    const qty = formatOrderSize(qtyRaw, contractMeta, { mode: "floor" }) || String(qtyRaw);
     const replaced = await replaceSevenStopLoss(client, {
       symbol,
       holdSide,

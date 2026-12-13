@@ -35,6 +35,8 @@ import {
   sevenVipCycleSymbolKey,
 } from "./seven-vip-cycle-store.js";
 import { executeSevenVipIntent } from "./seven-vip-weex-execute.js";
+import { syncSevenVipExchange } from "./seven-vip-exchange-sync.js";
+import { readWeexHoldSize, isWeexLimitOrderOpen } from "./seven-vip-position.js";
 import { appendBitgetTradeAudit } from "./bitget-trade-audit-log.js";
 
 const _collectorRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -133,7 +135,10 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     /** @type {Array<Record<string, unknown>>} */
     const results = [];
     let working = { ...cycle };
-    for (const intent of intents) {
+    const queue = [...intents];
+    while (queue.length) {
+      const intent = queue.shift();
+      if (!intent) continue;
       try {
         const r = await executeSevenVipIntent(client, {
           intent,
@@ -143,6 +148,11 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
         });
         results.push({ intent: intent.type, ...r });
         working = applySevenVipExecPatch(working, intent, r);
+        const follow = /** @type {Array<Record<string, unknown>>|undefined} */ (r.followUp);
+        if (Array.isArray(follow) && follow.length) queue.push(...follow);
+        if (r.cyclePatch && typeof r.cyclePatch === "object") {
+          working = /** @type {import("./seven-vip-engine.js").SevenVipCycle} */ (r.cyclePatch);
+        }
       } catch (e) {
         results.push({ intent: intent.type, ok: false, error: String(/** @type {Error} */ (e).message ?? e) });
         log.warn(`Seven VIP 执行意图失败 ${intent.type}: ${String(/** @type {Error} */ (e).message ?? e)}`);
@@ -190,7 +200,29 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
     if (intent.type === "cancel_reentry_limit") {
       next = { ...next, reentryLimitOrderId: null };
     }
+    if (intent.type === "ensure_flat_after_stop" && result.flat) {
+      next = { ...next, remainingSize: 0, leg: "closed" };
+    }
+    if (intent.type === "attach_tp_all" && intent.reason?.toString().includes("reentry")) {
+      next = { ...next, reentryExitsAttached: true };
+    }
     return next;
+  }
+
+  /**
+   * @param {import("./seven-vip-engine.js").SevenVipCycle} cycle
+   */
+  async function fetchExchangeSnap(cycle) {
+    const client = weexClient();
+    if (!client || dryRun()) {
+      return { positionSize: cycle.remainingSize, reentryLimitOpen: null };
+    }
+    const positionSize = await readWeexHoldSize(client, { symbol: cycle.symbol, direction: cycle.direction });
+    const reentryLimitOpen =
+      cycle.reentryLimitOrderId != null
+        ? await isWeexLimitOrderOpen(client, cycle.reentryLimitOrderId)
+        : null;
+    return { positionSize, reentryLimitOpen };
   }
 
   /**
@@ -341,20 +373,33 @@ export function createSevenVipWeexOrderService(store, log, deps = {}) {
   /**
    * @param {string} channelId @param {string} symbol @param {number} markPrice @param {number} [nowMs]
    */
-  function onMarkPrice(channelId, symbol, markPrice, nowMs = Date.now()) {
+  /**
+   * @param {string} channelId @param {string} symbol @param {number} markPrice @param {number} [nowMs]
+   * @param {import("./seven-vip-exchange-sync.js").SevenVipExchangeSnap} [exchangeSnap]
+   */
+  function onMarkPrice(channelId, symbol, markPrice, nowMs = Date.now(), exchangeSnap) {
     if (!isSevenVipTelegramChannel(channelId)) return { intents: [] };
     const cycle = cycles.get(channelId, sevenVipCycleSymbolKey(symbol));
     if (!cycle) return { intents: [] };
+    const snap = exchangeSnap ?? { positionSize: cycle.remainingSize, reentryLimitOpen: null };
     const out = advanceSevenVipOnPrice(cycle, nowMs, markPrice);
-    cycles.put(out.cycle, channelId);
-    return { cycle: out.cycle, intents: out.intents };
+    const synced = syncSevenVipExchange(out.cycle, snap, markPrice, nowMs);
+    const merged = {
+      cycle: synced.cycle,
+      intents: [...out.intents, ...synced.intents],
+    };
+    cycles.put(merged.cycle, channelId);
+    return merged;
   }
 
   /**
    * @param {string} channelId @param {string} symbol @param {number} markPrice @param {number} [nowMs]
    */
   async function onMarkPriceAndExecute(channelId, symbol, markPrice, nowMs = Date.now()) {
-    const out = onMarkPrice(channelId, symbol, markPrice, nowMs);
+    const cycle = cycles.get(channelId, sevenVipCycleSymbolKey(symbol));
+    if (!cycle) return { intents: [] };
+    const snap = await fetchExchangeSnap(cycle);
+    const out = onMarkPrice(channelId, symbol, markPrice, nowMs, snap);
     if (!out.cycle || !out.intents?.length) return out;
     const flushed = await flushIntents(out.intents, out.cycle, 0);
     cycles.put(flushed.cycle, channelId);
