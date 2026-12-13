@@ -106,4 +106,10 @@ describe("community-content-access", () => {
       config.communityTrustMemberPreview = prev;
     }
   });
+
+  it("loopback without member-preview header still yields preview tier", async () => {
+    const access = await resolveContentAccess({ headers: { host: "localhost:3851" } }, null);
+    assert.equal(access.tier, "preview");
+    assert.equal(access.limited, false);
+  });
 });

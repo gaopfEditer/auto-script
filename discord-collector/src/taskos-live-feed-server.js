@@ -75,7 +75,7 @@ function feedPort() {
 }
 
 function collectUiBase() {
-  const port = String(process.env.COLLECTOR_UI_PORT ?? "3851").trim() || "3851";
+  const port = String(process.env.COLLECTOR_UI_PORT ?? "5178").trim() || "5178";
   return `http://127.0.0.1:${port}`;
 }
 
@@ -85,6 +85,25 @@ async function forwardCopyAutotradeToCollectUi(rawCards) {
   );
   if (!batch.length) return;
   const url = `${collectUiBase()}/api/internal/copy-autotrade`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cards: batch }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`HTTP ${res.status} ${text.slice(0, 120)}`);
+    }
+  } catch (err) {
+    throw err;
+  }
+}
+
+async function forwardCopyCardsArchiveToCollectUi(rawCards) {
+  const batch = (rawCards || []).filter((c) => c && typeof c === "object");
+  if (!batch.length) return;
+  const url = `${collectUiBase()}/api/internal/copy-cards-archive`;
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -620,7 +639,10 @@ export function createTaskosLiveFeedServer(opts = {}) {
                 : [];
           const mapped = mapIncomingPushCards(list);
           const pushed = publishNew(mapped, { mirror: false });
-          forwardCopyAutotradeToCollectUi(list)
+          Promise.all([
+            forwardCopyAutotradeToCollectUi(list),
+            forwardCopyCardsArchiveToCollectUi(list),
+          ])
             .then(() => {
               sendJson(res, 200, {
                 ok: true,
@@ -630,13 +652,13 @@ export function createTaskosLiveFeedServer(opts = {}) {
               });
             })
             .catch((err) => {
-              log.warn?.(`copy autotrade forward: ${err && err.message ? err.message : err}`);
+              log.warn?.(`copy forward collect:ui: ${err && err.message ? err.message : err}`);
               sendJson(res, 200, {
                 ok: true,
                 received: list.length,
                 mapped: mapped.length,
                 emitted: (pushed || []).length,
-                autotradeError: err && err.message ? err.message : String(err),
+                collectForwardError: err && err.message ? err.message : String(err),
               });
             });
         })

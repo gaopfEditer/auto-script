@@ -3,7 +3,7 @@
  */
 import { isShortDirection } from "./card-direction.js";
 import { alignPnlWithOutcome, calcLeveragePnl, parseEntryPrice } from "./card-price-math.js";
-import { isPlausibleMarkPriceForEntry } from "./today-autotrade-pnl-display.js";
+import { isPlausibleMarkPriceForEntry } from "./today-pnl-price-sanity.js";
 
 /**
  * @param {Record<string, unknown>} trade

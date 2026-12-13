@@ -1,0 +1,4400 @@
+{
+  "ok": true,
+  "replayMode": "trade_card_pusher",
+  "incrementalMode": false,
+  "forceFetch": true,
+  "forceReplay": true,
+  "incrementalTotals": {
+    "messagesFetchedNew": 472,
+    "messagesSkippedExisting": 0,
+    "messagesReplayed": 472,
+    "fetchGaps": 1
+  },
+  "period": "month3",
+  "periodDays": 90,
+  "fromMs": 1789306494827,
+  "toMs": 1797082494827,
+  "generatedAt": "2026-12-12T13:35:06.603892+00:00",
+  "configFile": "/Users/maotouying/frontend/code/1.operations/auto-script/telegram/backfill_groups.json",
+  "selectedChatIds": [
+    "-1004431244373"
+  ],
+  "groupCount": 1,
+  "groups": [
+    {
+      "chatId": "-1004431244373",
+      "name": "-1004431244373",
+      "avatar": "",
+      "ok": true,
+      "messageCount": 438,
+      "tradeLikeCount": 232,
+      "cardEmitCount": 148,
+      "parsedSignalCount": 148,
+      "symbols": {
+        "BTC": 21,
+        "ETH": 12,
+        "POWER": 8,
+        "ICNT": 7,
+        "SOPH": 5,
+        "BLESS": 5,
+        "ZETA": 5,
+        "ENA": 5,
+        "IOTX": 5,
+        "TAG": 5,
+        "ALLO": 4,
+        "SKYAI": 4,
+        "BIGTIME": 4,
+        "ZEC": 4,
+        "PARTI": 4,
+        "BTW": 4,
+        "PROS": 3,
+        "CYBER": 3,
+        "LISTA": 3,
+        "OPG": 3
+      },
+      "samples": [
+        {
+          "phase": "initial",
+          "symbol": "PIEVERSE",
+          "direction": "空",
+          "at": "2026-11-15T03:16:34+00:00",
+          "preview": "#PIEVERSE 市價進空"
+        },
+        {
+          "phase": "update",
+          "symbol": "PIEVERSE",
+          "direction": "空",
+          "at": "2026-11-15T03:19:06+00:00",
+          "preview": "第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止损：2.118 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #PIEVERSE 市價進空 槓桿建議：穩健10x 倉位建議：總資金的5%"
+        },
+        {
+          "phase": "full",
+          "symbol": "ALLO",
+          "direction": "空",
+          "at": "2026-11-15T03:20:12+00:00",
+          "preview": "#ALLO 市价进空 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。"
+        },
+        {
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "at": "2026-11-15T03:32:02+00:00",
+          "preview": "#SOPH 市价进空 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 激進20x 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.133 止損：0.…"
+        },
+        {
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "at": "2026-11-15T03:58:26+00:00",
+          "preview": "#SOPH TP2觸发止盈平仓！✅ 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 激進20x 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.13…"
+        },
+        {
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "at": "2026-11-15T04:43:54+00:00",
+          "preview": "#SOPH TP3觸发止盈平仓！✅ 槓桿建議：穩健10x 激進20x 倉位建議：總資金的5% 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.133 止損：0.172 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #SOPH 市價進空 槓桿建議：穩健20x 激進25x 第一止盈：0.00196 第…"
+        },
+        {
+          "phase": "initial",
+          "symbol": "ALLO",
+          "direction": null,
+          "at": "2026-11-15T12:44:56+00:00",
+          "preview": "Seven獨家內部策略👑 #ALLO TP1觸發止盈平倉！✅ 收益率：+102.90🛍 槓桿：20x🕯 持倉時間：8個小時30分鐘✔️ Seven老師獨家策略群入口🔻"
+        },
+        {
+          "phase": "update",
+          "symbol": "ALLO",
+          "direction": null,
+          "at": "2026-11-15T15:21:52+00:00",
+          "preview": "#ALLO TP1觸发止盈平仓！✅ Seven獨家內部策略👑 收益率：+102.90🛍 槓桿：20x🕯 持倉時間：8個小時30分鐘✔️ Seven老師獨家策略群入口🔻 #PIEVERSE TP1觸發止盈平倉！✅ 收益率：+53.10🛍 槓桿：10x🕯 持倉時間：10個小時39分鐘✔️"
+        }
+      ],
+      "cards": [
+        {
+          "digest": "236699deb19b56b24216",
+          "msgId": 3,
+          "phase": "initial",
+          "symbol": "PIEVERSE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T03:16:34+00:00",
+          "at": "2026-11-15T03:16:34+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#PIEVERSE 市價進空",
+          "cardPayload": {
+            "symbol": "PIEVERSE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-11-15T03:16:34Z",
+            "body": "#PIEVERSE 市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:3"
+          }
+        },
+        {
+          "digest": "edd02777928143bba7e7",
+          "msgId": 4,
+          "phase": "update",
+          "symbol": "PIEVERSE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T03:19:06+00:00",
+          "at": "2026-11-15T03:19:06+00:00",
+          "entry": "价。",
+          "stopLoss": "2.118",
+          "targets": [
+            "1.823"
+          ],
+          "preview": "第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止损：2.118 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #PIEVERSE 市價進空 槓桿建議：穩健10x 倉位建議：總資金的5%",
+          "cardPayload": {
+            "symbol": "PIEVERSE",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "2.118",
+            "targets": [
+              "1.823"
+            ],
+            "signalAt": "2026-11-15T03:19:06Z",
+            "body": "第一止盈：1.823\n第二止盈：1.729\n第三止盈：1.633\n止损：2.118\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#PIEVERSE 市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:4,3"
+          }
+        },
+        {
+          "digest": "b01a451a19ae241c01f7",
+          "msgId": 5,
+          "phase": "full",
+          "symbol": "ALLO",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T03:20:12+00:00",
+          "at": "2026-11-15T03:20:12+00:00",
+          "entry": "市价",
+          "stopLoss": "2.118",
+          "targets": [
+            "1.823"
+          ],
+          "preview": "#ALLO 市价进空 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ALLO",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "2.118",
+            "targets": [
+              "1.823"
+            ],
+            "signalAt": "2026-11-15T03:20:12Z",
+            "body": "#ALLO  市价进空\n第一止盈：1.823\n第二止盈：1.729\n第三止盈：1.633\n止損：2.118\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:5,4"
+          }
+        },
+        {
+          "digest": "59d1c5a6a4b21467de02",
+          "msgId": 9,
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T03:32:02+00:00",
+          "at": "2026-11-15T03:32:02+00:00",
+          "entry": "市价",
+          "stopLoss": "0.172",
+          "targets": [
+            "0.1486"
+          ],
+          "preview": "#SOPH 市价进空 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 激進20x 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.133 止損：0.…",
+          "cardPayload": {
+            "symbol": "SOPH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.172",
+            "targets": [
+              "0.1486"
+            ],
+            "signalAt": "2026-11-15T03:32:02Z",
+            "body": "#SOPH  市价进空\n第一止盈：1.823\n第二止盈：1.729\n第三止盈：1.633\n止損：2.118\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.1486\n第二止盈：0.1409\n第三止盈：0.133\n止損：0.172",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:9,6,4"
+          }
+        },
+        {
+          "digest": "0ad8815ed84e7757a506",
+          "msgId": 14,
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T03:58:26+00:00",
+          "at": "2026-11-15T03:58:26+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00229",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#SOPH TP2觸发止盈平仓！✅ 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：1.823 第二止盈：1.729 第三止盈：1.633 止損：2.118 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 激進20x 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.13…",
+          "cardPayload": {
+            "symbol": "SOPH",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.00229",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-15T03:58:26Z",
+            "body": "#SOPH    TP2觸发止盈平仓！✅\n第一止盈：1.823\n第二止盈：1.729\n第三止盈：1.633\n止損：2.118\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.1486\n第二止盈：0.1409\n第三止盈：0.133\n止損：0.172\n#SOPH  市價進空\n第一止盈：0.00196\n第二止盈：0.00188\n第三止盈：0.0018\n止損：0.00229\n#SOPH   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:14,12,10,9,6"
+          }
+        },
+        {
+          "digest": "b623afa8394420cec691",
+          "msgId": 16,
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-15T04:43:54+00:00",
+          "at": "2026-11-15T04:43:54+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00229",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#SOPH TP3觸发止盈平仓！✅ 槓桿建議：穩健10x 激進20x 倉位建議：總資金的5% 第一止盈：0.1486 第二止盈：0.1409 第三止盈：0.133 止損：0.172 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #SOPH 市價進空 槓桿建議：穩健20x 激進25x 第一止盈：0.00196 第…",
+          "cardPayload": {
+            "symbol": "SOPH",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.00229",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-15T04:43:54Z",
+            "body": "#SOPH    TP3觸发止盈平仓！✅\n第一止盈：0.1486\n第二止盈：0.1409\n第三止盈：0.133\n止損：0.172\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#SOPH  市價進空\n第一止盈：0.00196\n第二止盈：0.00188\n第三止盈：0.0018\n止損：0.00229\n#SOPH   TP1觸發止盈平倉！✅\n#SOPH    TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:16,14,12,10,9"
+          }
+        },
+        {
+          "digest": "e9ef3440b64320e5c0ca",
+          "msgId": 19,
+          "phase": "initial",
+          "symbol": "ALLO",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-15T12:44:56+00:00",
+          "at": "2026-11-15T12:44:56+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00229",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑 #ALLO TP1觸發止盈平倉！✅ 收益率：+102.90🛍 槓桿：20x🕯 持倉時間：8個小時30分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "ALLO",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00229",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-15T12:44:56Z",
+            "body": "#ALLO   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:19,10"
+          }
+        },
+        {
+          "digest": "4b6827762387cc83fcdc",
+          "msgId": 21,
+          "phase": "update",
+          "symbol": "ALLO",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-15T15:21:52+00:00",
+          "at": "2026-11-15T15:21:52+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00229",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ALLO TP1觸发止盈平仓！✅ Seven獨家內部策略👑 收益率：+102.90🛍 槓桿：20x🕯 持倉時間：8個小時30分鐘✔️ Seven老師獨家策略群入口🔻 #PIEVERSE TP1觸發止盈平倉！✅ 收益率：+53.10🛍 槓桿：10x🕯 持倉時間：10個小時39分鐘✔️",
+          "cardPayload": {
+            "symbol": "ALLO",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00229",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-15T15:21:52Z",
+            "body": "#ALLO   TP1觸发止盈平仓！✅\n#PIEVERSE    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:19,10,21"
+          }
+        },
+        {
+          "digest": "a4ed5033c420fb861397",
+          "msgId": 24,
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-16T03:33:28+00:00",
+          "at": "2026-11-16T03:33:28+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#SOPH 市价进空 （轻仓） Seven獨家內部策略👑 #SOPH TP1觸發止盈平倉！✅ 收益率：+113.24🛍 槓桿：25x🕯 持倉時間：12分鐘✔️ Seven老師獨家策略群入口🔻 #SOPH TP2觸發止盈平倉！✅ 收益率：+211.88🛍 （利潤翻两倍） 持倉時間：24分鐘✔️ #SOPH TP3觸發止…",
+          "cardPayload": {
+            "symbol": "SOPH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-16T03:33:28Z",
+            "body": "#SOPH   市价进空 （轻仓）\n#SOPH   TP1觸發止盈平倉！✅\n#SOPH    TP2觸發止盈平倉！✅\n#SOPH    TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:24,16,14,12"
+          }
+        },
+        {
+          "digest": "841fb767b4ba64d5838e",
+          "msgId": 38,
+          "phase": "full",
+          "symbol": "SOPH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-16T06:05:07+00:00",
+          "at": "2026-11-16T06:05:07+00:00",
+          "entry": "价。",
+          "stopLoss": "0.001051",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#SOPH TP2觸发止盈平仓！✅ #SOPH 市價進空 （輕倉） 槓桿建議：穩健20x 激進25x 倉位建議：總資金的5% 第一止盈：0.000902 第二止盈：0.00086 第三止盈：0.00081 止損：0.001051 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.16…",
+          "cardPayload": {
+            "symbol": "SOPH",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.001051",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-16T06:05:07Z",
+            "body": "#SOPH    TP2觸发止盈平仓！✅\n#SOPH   市價進空 （輕倉）\n第一止盈：0.000902\n第二止盈：0.00086\n第三止盈：0.00081\n止損：0.001051\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#SOPH   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:38,30,26,24"
+          }
+        },
+        {
+          "digest": "fcaed2357e11c3eefbae",
+          "msgId": 42,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-17T03:40:39+00:00",
+          "at": "2026-11-17T03:40:39+00:00",
+          "entry": "市价",
+          "stopLoss": "0.001051",
+          "targets": [
+            "0.000902"
+          ],
+          "preview": "#BLESS 市价进空 （轻仓） 槓桿建議：穩健20x 激進25x 倉位建議：總資金的5% 第一止盈：0.000902 第二止盈：0.00086 第三止盈：0.00081 止損：0.001051 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.001051",
+            "targets": [
+              "0.000902"
+            ],
+            "signalAt": "2026-11-17T03:40:39Z",
+            "body": "#BLESS  市价进空  （轻仓）\n第一止盈：0.000902\n第二止盈：0.00086\n第三止盈：0.00081\n止損：0.001051\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:42,26"
+          }
+        },
+        {
+          "digest": "517eab5070728b64fd6a",
+          "msgId": 52,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-17T04:08:58+00:00",
+          "at": "2026-11-17T04:08:58+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0173",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#BLESS TP3觸发止盈平仓！✅ #BLESS 市價進空 （輕倉） 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.0134 第二止盈：0.0124 第三止盈：0.0112 止損：0.0173 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.17） #BLESS T…",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.0173",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-17T04:08:58Z",
+            "body": "#BLESS     TP3觸发止盈平仓！✅\n#BLESS  市價進空  （輕倉）\n第一止盈：0.0134\n第二止盈：0.0124\n第三止盈：0.0112\n止損：0.0173\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BLESS   TP1觸發止盈平倉！✅\n#BLESS     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:52,49,47,45,44"
+          }
+        },
+        {
+          "digest": "fa46dc99803fa77cfa81",
+          "msgId": 63,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-18T03:08:41+00:00",
+          "at": "2026-11-18T03:08:41+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0173",
+          "targets": [
+            "0.0124"
+          ],
+          "preview": "#BTC 市价进多 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.0134 第二止盈：0.0124 第三止盈：0.0112 止損：0.0173 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0173",
+            "targets": [
+              "0.0124"
+            ],
+            "signalAt": "2026-11-18T03:08:41Z",
+            "body": "#BTC  市价进多\n第一止盈：0.0134\n第二止盈：0.0124\n第三止盈：0.0112\n止損：0.0173\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:63,45,44"
+          }
+        },
+        {
+          "digest": "8f42c29f3aba2bca0dfe",
+          "msgId": 66,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-18T06:09:16+00:00",
+          "at": "2026-11-18T06:09:16+00:00",
+          "entry": "价。",
+          "stopLoss": "62800",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTC TP1觸发止盈平仓！✅ #BTC 市價進多 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：64769 第二止盈：65500 第三止盈：66500 止損：62800 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.18） 收益率：+103.81🛍 槓…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "62800",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-18T06:09:16Z",
+            "body": "#BTC   TP1觸发止盈平仓！✅\n#BTC  市價進多\n第一止盈：64769\n第二止盈：65500\n第三止盈：66500\n止損：62800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:66,64,63"
+          }
+        },
+        {
+          "digest": "a10985d24e2a0fa1e9a9",
+          "msgId": 67,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-18T07:10:41+00:00",
+          "at": "2026-11-18T07:10:41+00:00",
+          "entry": "市价",
+          "stopLoss": "62800",
+          "targets": [
+            "64769"
+          ],
+          "preview": "#BLESS 市价进空 （轻仓） Seven獨家內部策略👑（11.17） #BLESS TP1觸發止盈平倉！✅ 收益率：+74.78🛍 槓桿：10x🕯 持倉時間：2分鐘✔️ Seven老師獨家策略群入口🔻 #BLESS TP2觸發止盈平倉！✅ 收益率：+143.13🛍 （利潤翻倍） 持倉時間：5分鐘✔️ #BLESS…",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "62800",
+            "targets": [
+              "64769"
+            ],
+            "signalAt": "2026-11-18T07:10:41Z",
+            "body": "#BLESS  市价进空  （轻仓）\n#BLESS   TP1觸發止盈平倉！✅\n#BLESS     TP2觸發止盈平倉！✅\n#BLESS     TP3觸發止盈平倉！✅\n第一止盈：64769\n第二止盈：65500\n第三止盈：66500\n止損：62800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:67,64,52,49,47"
+          }
+        },
+        {
+          "digest": "395a6d852fb171e95c0c",
+          "msgId": 73,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-18T07:45:04+00:00",
+          "at": "2026-11-18T07:45:04+00:00",
+          "entry": "价。",
+          "stopLoss": "0.014",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BLESS TP1觸发止盈平仓！✅ 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：64769 第二止盈：65500 第三止盈：66500 止損：62800 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #BLESS 市價進空 （輕倉） 槓桿建議：穩健10x 第一止盈：0.0111 第二…",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.014",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-18T07:45:04Z",
+            "body": "#BLESS   TP1觸发止盈平仓！✅\n第一止盈：64769\n第二止盈：65500\n第三止盈：66500\n止損：62800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BLESS  市價進空  （輕倉）\n第一止盈：0.0111\n第二止盈：0.01035\n第三止盈：0.009\n止損：0.014",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:73,68,67,64"
+          }
+        },
+        {
+          "digest": "a50d8e7428bff79378b6",
+          "msgId": 87,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-18T08:35:47+00:00",
+          "at": "2026-11-18T08:35:47+00:00",
+          "entry": "价。",
+          "stopLoss": "0.014",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#BLESS TP2觸发止盈平仓！✅ #BLESS 市價進空 （輕倉） 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.0111 第二止盈：0.01035 第三止盈：0.009 止損：0.014 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.18） #BLESS TP…",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.014",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-18T08:35:47Z",
+            "body": "#BLESS     TP2觸发止盈平仓！✅\n#BLESS  市價進空  （輕倉）\n第一止盈：0.0111\n第二止盈：0.01035\n第三止盈：0.009\n止損：0.014\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BLESS   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:87,73,68,67"
+          }
+        },
+        {
+          "digest": "97cf25405c7f6f29c65d",
+          "msgId": 90,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-19T01:42:11+00:00",
+          "at": "2026-11-19T01:42:11+00:00",
+          "entry": "市价",
+          "stopLoss": "0.014",
+          "targets": [
+            "0.0111"
+          ],
+          "preview": "#BTC 市价进多 （轻仓） 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.0111 第二止盈：0.01035 第三止盈：0.009 止損：0.014 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.014",
+            "targets": [
+              "0.0111"
+            ],
+            "signalAt": "2026-11-19T01:42:11Z",
+            "body": "#BTC  市价进多  （轻仓）\n第一止盈：0.0111\n第二止盈：0.01035\n第三止盈：0.009\n止損：0.014\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:90,68"
+          }
+        },
+        {
+          "digest": "12a8dd94d63ec71fef16",
+          "msgId": 93,
+          "phase": "full",
+          "symbol": "PROS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-19T02:23:44+00:00",
+          "at": "2026-11-19T02:23:44+00:00",
+          "entry": "市价",
+          "stopLoss": "60900",
+          "targets": [
+            "63120"
+          ],
+          "preview": "#PROS 市价进空 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：63120 第二止盈：63900 第三止盈：64500 止損：60900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "PROS",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "60900",
+            "targets": [
+              "63120"
+            ],
+            "signalAt": "2026-11-19T02:23:44Z",
+            "body": "#PROS  市价进空\n第一止盈：63120\n第二止盈：63900\n第三止盈：64500\n止損：60900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:93,92"
+          }
+        },
+        {
+          "digest": "606ca1d1e328cab34a47",
+          "msgId": 98,
+          "phase": "full",
+          "symbol": "PROS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-19T03:37:34+00:00",
+          "at": "2026-11-19T03:37:34+00:00",
+          "entry": "价。",
+          "stopLoss": "0.74",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#PROS TP2觸发止盈平仓！✅ 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：63120 第二止盈：63900 第三止盈：64500 止損：60900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #PROS 市價進空 槓桿建議：穩健10x 激進20x 第一止盈：0.6128 第二止…",
+          "cardPayload": {
+            "symbol": "PROS",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.74",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-19T03:37:34Z",
+            "body": "#PROS     TP2觸发止盈平仓！✅\n第一止盈：63120\n第二止盈：63900\n第三止盈：64500\n止損：60900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#PROS  市價進空\n第一止盈：0.6128\n第二止盈：0.58\n第三止盈：0.54\n止損：0.74\n#PROS   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:98,96,94,93,92"
+          }
+        },
+        {
+          "digest": "434ef8eb7e7bd922b705",
+          "msgId": 100,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-19T03:51:05+00:00",
+          "at": "2026-11-19T03:51:05+00:00",
+          "entry": "价。",
+          "stopLoss": "0.74",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTC TP1觸发止盈平仓！✅ #BTC 市價進多 （輕倉） 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：63120 第二止盈：63900 第三止盈：64500 止損：60900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 激進20x 第一止盈：0.6128 …",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.74",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-19T03:51:05Z",
+            "body": "#BTC   TP1觸发止盈平仓！✅\n#BTC  市價進多  （輕倉）\n第一止盈：63120\n第二止盈：63900\n第三止盈：64500\n止損：60900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.6128\n第二止盈：0.58\n第三止盈：0.54\n止損：0.74",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:100,94,92,90"
+          }
+        },
+        {
+          "digest": "bcc594dbe52876b698a7",
+          "msgId": 107,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-19T08:54:52+00:00",
+          "at": "2026-11-19T08:54:52+00:00",
+          "entry": "市价",
+          "stopLoss": "0.74",
+          "targets": [
+            "0.6128"
+          ],
+          "preview": "#ICNT 市价进空 （轻仓） 槓桿建議：穩健10x 激進20x 倉位建議：總資金的5% 第一止盈：0.6128 第二止盈：0.58 第三止盈：0.54 止損：0.74 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.74",
+            "targets": [
+              "0.6128"
+            ],
+            "signalAt": "2026-11-19T08:54:52Z",
+            "body": "#ICNT  市价进空  （轻仓）\n第一止盈：0.6128\n第二止盈：0.58\n第三止盈：0.54\n止損：0.74\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:107,94"
+          }
+        },
+        {
+          "digest": "0baead7376529eb06529",
+          "msgId": 110,
+          "phase": "update",
+          "symbol": "ALLO",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-19T09:16:30+00:00",
+          "at": "2026-11-19T09:16:30+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00229",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ALLO TP1觸发止盈平仓！✅ Seven獨家內部策略👑（11.19） #BTC TP1觸發止盈平倉！✅ 收益率：+130.48🛍 槓桿：150x🕯 持倉時間：兩個小時7分鐘✔️ Seven老師獨家策略群入口🔻 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.371 第二止盈：0.355 …",
+          "cardPayload": {
+            "symbol": "ALLO",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00229",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-19T09:16:30Z",
+            "body": "#ALLO   TP1觸发止盈平仓！✅\n#BTC   TP1觸發止盈平倉！✅\n第一止盈：0.371\n第二止盈：0.355\n第三止盈：0.33\n止損：0.43\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BTC    TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:19,10,21,110,108"
+          }
+        },
+        {
+          "digest": "f0c7e3c2f75501878178",
+          "msgId": 119,
+          "phase": "full",
+          "symbol": "PROS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-20T01:40:36+00:00",
+          "at": "2026-11-20T01:40:36+00:00",
+          "entry": "价。",
+          "stopLoss": "位暴跌下來了",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#PROS TP3觸发止盈平仓！✅ 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.371 第二止盈：0.355 第三止盈：0.33 止損：0.43 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 新群止損的第一單 這單也提前有提醒過可以出 賺久了肯定難免會遇到損一單 不可能一單不損 這單…",
+          "cardPayload": {
+            "symbol": "PROS",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "位暴跌下來了",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-20T01:40:36Z",
+            "body": "#PROS    TP3觸发止盈平仓！✅\n第一止盈：0.371\n第二止盈：0.355\n第三止盈：0.33\n止損：0.43\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n新群止損的第一單\n媽的真被做局了 剛好打到我止損位暴跌下來了\n早知道把止損撤銷等一會兒就好了 操了",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:119,114,113,108"
+          }
+        },
+        {
+          "digest": "b970398978463e068b98",
+          "msgId": 120,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-20T01:57:26+00:00",
+          "at": "2026-11-20T01:57:26+00:00",
+          "entry": "市价",
+          "stopLoss": "的第一单",
+          "targets": [],
+          "preview": "#ETH 市价进多 新群止損的第一單 這單也提前有提醒過可以出 賺久了肯定難免會遇到損一單 不可能一單不損 這單出局 等我下一單帶你們回血",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "的第一单",
+            "targets": [],
+            "signalAt": "2026-11-20T01:57:26Z",
+            "body": "#ETH  市价进多\n新群止損的第一單",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:120,113"
+          }
+        },
+        {
+          "digest": "01cff8eccc709759c0c7",
+          "msgId": 124,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-20T03:07:59+00:00",
+          "at": "2026-11-20T03:07:59+00:00",
+          "entry": "价。",
+          "stopLoss": "1683",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ETH TP1觸发止盈平仓！✅ #ETH 市價進多 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：1747 第二止盈：1768 第三止盈：1791 止損：1683 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.20） 收益率：+125.71🛍 槓桿：15…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1683",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-20T03:07:59Z",
+            "body": "#ETH   TP1觸发止盈平仓！✅\n#ETH  市價進多\n第一止盈：1747\n第二止盈：1768\n第三止盈：1791\n止損：1683\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:124,121,120"
+          }
+        },
+        {
+          "digest": "64bf68b478dc9f1a5904",
+          "msgId": 130,
+          "phase": "full",
+          "symbol": "CYBER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-20T08:08:01+00:00",
+          "at": "2026-11-20T08:08:01+00:00",
+          "entry": "市价",
+          "stopLoss": "1683",
+          "targets": [
+            "1747"
+          ],
+          "preview": "#CYBER 市价进多 （轻仓） 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：1747 第二止盈：1768 第三止盈：1791 止損：1683 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "CYBER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1683",
+            "targets": [
+              "1747"
+            ],
+            "signalAt": "2026-11-20T08:08:01Z",
+            "body": "#CYBER  市价进多  （轻仓）\n第一止盈：1747\n第二止盈：1768\n第三止盈：1791\n止損：1683\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:130,121"
+          }
+        },
+        {
+          "digest": "c702bba65631080a43eb",
+          "msgId": 141,
+          "phase": "initial",
+          "symbol": "CYBER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-20T08:30:55+00:00",
+          "at": "2026-11-20T08:30:55+00:00",
+          "entry": "价。",
+          "stopLoss": "0.213",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#CYBER TP3觸發止盈平倉！✅ 收益率： +720.87🛍 （利潤翻七倍） 持倉時間：14分鐘✔️",
+          "cardPayload": {
+            "symbol": "CYBER",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.213",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-20T08:30:55Z",
+            "body": "#CYBER     TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:141,140,137,132"
+          }
+        },
+        {
+          "digest": "937df9f5195436f22ffe",
+          "msgId": 144,
+          "phase": "update",
+          "symbol": "CYBER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-22T07:15:29+00:00",
+          "at": "2026-11-22T07:15:29+00:00",
+          "entry": "价。",
+          "stopLoss": "0.213",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#CYBER TP3觸发止盈平仓！✅ Seven獨家內部策略👑（11.20） #CYBER TP1觸發止盈平倉！✅ 收益率：+207.46🛍 槓桿：50x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻 #CYBER TP2觸發止盈平倉！✅ 收益率： +406.53🛍 （利潤翻四倍） 持倉時間：8分鐘✔️ 收…",
+          "cardPayload": {
+            "symbol": "CYBER",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.213",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-22T07:15:29Z",
+            "body": "#CYBER     TP3觸发止盈平仓！✅\n#CYBER    TP1觸發止盈平倉！✅\n#CYBER     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:141,140,137,132,144"
+          }
+        },
+        {
+          "digest": "bb0d025c92f3b7ea5948",
+          "msgId": 145,
+          "phase": "full",
+          "symbol": "SKYAI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-22T07:18:40+00:00",
+          "at": "2026-11-22T07:18:40+00:00",
+          "entry": "价。",
+          "stopLoss": "0.049",
+          "targets": [
+            "0.0383"
+          ],
+          "preview": "第一止盈：0.0383 第二止盈：0.0362 第三止盈：0.03 止损：0.049 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #SKYAI 市價進空 槓桿建議：穩健10x 倉位建議：總資金的5%",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.049",
+            "targets": [
+              "0.0383"
+            ],
+            "signalAt": "2026-11-22T07:18:40Z",
+            "body": "第一止盈：0.0383\n第二止盈：0.0362\n第三止盈：0.03\n止损：0.049\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#SKYAI  市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:145,144"
+          }
+        },
+        {
+          "digest": "f50994947f23495e75d1",
+          "msgId": 150,
+          "phase": "full",
+          "symbol": "SKYAI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-22T08:45:28+00:00",
+          "at": "2026-11-22T08:45:28+00:00",
+          "entry": "市价",
+          "stopLoss": "0.049",
+          "targets": [
+            "0.0383"
+          ],
+          "preview": "#SKYAI 市價進空 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.0383 第二止盈：0.0362 第三止盈：0.03 止損：0.049 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #SKYAI 📉",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.049",
+            "targets": [
+              "0.0383"
+            ],
+            "signalAt": "2026-11-22T08:45:28Z",
+            "body": "#SKYAI  市價進空\n第一止盈：0.0383\n第二止盈：0.0362\n第三止盈：0.03\n止損：0.049\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#SKYAI  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:150,145,144"
+          }
+        },
+        {
+          "digest": "19ccf4122c5df47f6c50",
+          "msgId": 171,
+          "phase": "initial",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-23T03:08:27+00:00",
+          "at": "2026-11-23T03:08:27+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#BTC 市價進多",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-11-23T03:08:27Z",
+            "body": "#BTC  市價進多",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:171"
+          }
+        },
+        {
+          "digest": "b26cbfe7e8f4a9cba010",
+          "msgId": 172,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-23T03:11:02+00:00",
+          "at": "2026-11-23T03:11:02+00:00",
+          "entry": "价。",
+          "stopLoss": "58900",
+          "targets": [
+            "61187"
+          ],
+          "preview": "第一止盈：61187 第二止盈：62000 第三止盈：63000 止损：58900 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #BTC 市價進多 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5%",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "58900",
+            "targets": [
+              "61187"
+            ],
+            "signalAt": "2026-11-23T03:11:02Z",
+            "body": "第一止盈：61187\n第二止盈：62000\n第三止盈：63000\n止损：58900\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#BTC  市價進多",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:172,171"
+          }
+        },
+        {
+          "digest": "620668ada719b1d400ce",
+          "msgId": 174,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-23T03:18:15+00:00",
+          "at": "2026-11-23T03:18:15+00:00",
+          "entry": "价。",
+          "stopLoss": "58900",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTC TP1觸发止盈平仓！✅ #BTC 市價進多 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61187 第二止盈：62000 第三止盈：63000 止損：58900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.23） 收益率：+110.56🛍 槓…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "58900",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-23T03:18:15Z",
+            "body": "#BTC     TP1觸发止盈平仓！✅\n#BTC  市價進多\n第一止盈：61187\n第二止盈：62000\n第三止盈：63000\n止損：58900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:174,172,171"
+          }
+        },
+        {
+          "digest": "12b9d07385bfff87d1de",
+          "msgId": 177,
+          "phase": "full",
+          "symbol": "IDOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-23T09:21:33+00:00",
+          "at": "2026-11-23T09:21:33+00:00",
+          "entry": "市价",
+          "stopLoss": "58900",
+          "targets": [
+            "61187"
+          ],
+          "preview": "#IDOL 市价进多 （轻仓） 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61187 第二止盈：62000 第三止盈：63000 止損：58900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "IDOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58900",
+            "targets": [
+              "61187"
+            ],
+            "signalAt": "2026-11-23T09:21:33Z",
+            "body": "#IDOL  市价进多  （轻仓）\n第一止盈：61187\n第二止盈：62000\n第三止盈：63000\n止損：58900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:177,172"
+          }
+        },
+        {
+          "digest": "1c30e5f049f126ecd591",
+          "msgId": 181,
+          "phase": "full",
+          "symbol": "IDOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-23T09:50:10+00:00",
+          "at": "2026-11-23T09:50:10+00:00",
+          "entry": "价。",
+          "stopLoss": "0.013",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#IDOL TP1觸发止盈平仓！✅ 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61187 第二止盈：62000 第三止盈：63000 止損：58900 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #IDOL 市價進多 （輕倉） 槓桿建議：穩健10x 第一止盈：0.01764 第二止…",
+          "cardPayload": {
+            "symbol": "IDOL",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.013",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-23T09:50:10Z",
+            "body": "#IDOL    TP1觸发止盈平仓！✅\n第一止盈：61187\n第二止盈：62000\n第三止盈：63000\n止損：58900\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#IDOL  市價進多  （輕倉）\n第一止盈：0.01764\n第二止盈：0.0185\n第三止盈：0.021\n止損：0.013",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:181,178,177,172"
+          }
+        },
+        {
+          "digest": "12c1d61dfe3034886b81",
+          "msgId": 184,
+          "phase": "initial",
+          "symbol": "BTC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-23T14:04:37+00:00",
+          "at": "2026-11-23T14:04:37+00:00",
+          "entry": "价。",
+          "stopLoss": "0.013",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#BTC TP2觸發止盈平倉！✅ 收益率： +310.07🛍 （利潤翻三倍） 持倉時間：10個小時48分鐘✔️",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.013",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-23T14:04:37Z",
+            "body": "#BTC       TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:184,178,174,172"
+          }
+        },
+        {
+          "digest": "a57c8b012d383ee1abee",
+          "msgId": 185,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-23T14:07:05+00:00",
+          "at": "2026-11-23T14:07:05+00:00",
+          "entry": "价。",
+          "stopLoss": "0.013",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#BTC TP2觸发止盈平仓！✅ Seven獨家內部策略👑（11.23） #BTC TP1觸發止盈平倉！✅ 收益率：+110.56🛍 槓桿：150x🕯 持倉時間：5分鐘✔️ Seven老師獨家策略群入口🔻 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.01764 第二止盈：0.0185 第三止盈：0.0…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.013",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-23T14:07:05Z",
+            "body": "#BTC       TP2觸发止盈平仓！✅\n#BTC     TP1觸發止盈平倉！✅\n第一止盈：0.01764\n第二止盈：0.0185\n第三止盈：0.021\n止損：0.013\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BTC       TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:184,178,174,172,185"
+          }
+        },
+        {
+          "digest": "1834a6fe295a2d43cc02",
+          "msgId": 186,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-24T02:06:34+00:00",
+          "at": "2026-11-24T02:06:34+00:00",
+          "entry": "市价",
+          "stopLoss": "0.013",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#BTC 市价进多 Seven獨家內部策略👑（11.23） #BTC TP1觸發止盈平倉！✅ 收益率：+110.56🛍 槓桿：150x🕯 持倉時間：5分鐘✔️ Seven老師獨家策略群入口🔻 槓桿建議：穩健10x 倉位建議：總資金的5% 第一止盈：0.01764 第二止盈：0.0185 第三止盈：0.021 止損：0…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.013",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-24T02:06:34Z",
+            "body": "#BTC  市价进多\n#BTC     TP1觸發止盈平倉！✅\n第一止盈：0.01764\n第二止盈：0.0185\n第三止盈：0.021\n止損：0.013\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BTC       TP2觸發止盈平倉！✅\n#BTC       TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:186,185,184,178,174"
+          }
+        },
+        {
+          "digest": "3bf8b181c3bbf9c3826e",
+          "msgId": 190,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-24T06:16:25+00:00",
+          "at": "2026-11-24T06:16:25+00:00",
+          "entry": "市价",
+          "stopLoss": "58800",
+          "targets": [
+            "61233"
+          ],
+          "preview": "#MMT 市价进多 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61233 第二止盈：62000 第三止盈：63010 止損：58800 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58800",
+            "targets": [
+              "61233"
+            ],
+            "signalAt": "2026-11-24T06:16:25Z",
+            "body": "#MMT  市价进多\n第一止盈：61233\n第二止盈：62000\n第三止盈：63010\n止損：58800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:190,187"
+          }
+        },
+        {
+          "digest": "be2754f5cbd415ad3007",
+          "msgId": 196,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-24T07:05:49+00:00",
+          "at": "2026-11-24T07:05:49+00:00",
+          "entry": "价。",
+          "stopLoss": "0.225",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#MMT TP2觸发止盈平仓！✅ 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61233 第二止盈：62000 第三止盈：63010 止損：58800 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #MMT 市價進多 槓桿建議：穩健20x 50x 第一止盈：0.2593 第二止盈：0.…",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.225",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-24T07:05:49Z",
+            "body": "#MMT      TP2觸发止盈平仓！✅\n第一止盈：61233\n第二止盈：62000\n第三止盈：63010\n止損：58800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#MMT  市價進多\n第一止盈：0.2593\n第二止盈：0.27\n第三止盈：0.285\n止損：0.225\n#MMT    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:196,194,192,191,190"
+          }
+        },
+        {
+          "digest": "180d29fdf3def805b0e7",
+          "msgId": 200,
+          "phase": "full",
+          "symbol": "LISTA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-25T02:09:38+00:00",
+          "at": "2026-11-25T02:09:38+00:00",
+          "entry": "市价",
+          "stopLoss": "0.225",
+          "targets": [
+            "0.27"
+          ],
+          "preview": "#LISTA 市价进多 （轻仓） 槓桿建議：穩健50x 激進150x 倉位建議：總資金的5% 第一止盈：61233 第二止盈：62000 第三止盈：63010 止損：58800 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健20x 50x 第一止盈：0.2593 第二止盈：0.27 第三止盈：0.…",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.225",
+            "targets": [
+              "0.27"
+            ],
+            "signalAt": "2026-11-25T02:09:38Z",
+            "body": "#LISTA  市价进多  （轻仓）\n第一止盈：61233\n第二止盈：62000\n第三止盈：63010\n止損：58800\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.2593\n第二止盈：0.27\n第三止盈：0.285\n止損：0.225",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:200,192,191,187"
+          }
+        },
+        {
+          "digest": "0df6c9f2e20f8a4bed62",
+          "msgId": 207,
+          "phase": "full",
+          "symbol": "BIGTIME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-25T06:10:47+00:00",
+          "at": "2026-11-25T06:10:47+00:00",
+          "entry": "市价",
+          "stopLoss": "0.089",
+          "targets": [
+            "0.1043"
+          ],
+          "preview": "#BIGTIME 市价进多 （轻仓） 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.1043 第二止盈：0.1084 第三止盈：0.115 止損：0.089 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BIGTIME",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.089",
+            "targets": [
+              "0.1043"
+            ],
+            "signalAt": "2026-11-25T06:10:47Z",
+            "body": "#BIGTIME  市价进多  （轻仓）\n第一止盈：0.1043\n第二止盈：0.1084\n第三止盈：0.115\n止損：0.089\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:207,202"
+          }
+        },
+        {
+          "digest": "50b311a02579981bd2d3",
+          "msgId": 217,
+          "phase": "full",
+          "symbol": "BIGTIME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-25T06:35:41+00:00",
+          "at": "2026-11-25T06:35:41+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00554",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#BIGTIME TP3觸发止盈平仓！✅ #BIGTIME 市價進多 （輕倉） 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.00646 第二止盈：0.00672 第三止盈：0.0071 止損：0.00554 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11…",
+          "cardPayload": {
+            "symbol": "BIGTIME",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.00554",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-25T06:35:41Z",
+            "body": "#BIGTIME   TP3觸发止盈平仓！✅\n#BIGTIME  市價進多  （輕倉）\n第一止盈：0.00646\n第二止盈：0.00672\n第三止盈：0.0071\n止損：0.00554\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BIGTIME    TP1觸發止盈平倉！✅\n#BIGTIME   TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:217,215,211,208,207"
+          }
+        },
+        {
+          "digest": "71ddeb46203f80f4cc2c",
+          "msgId": 226,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-25T08:26:12+00:00",
+          "at": "2026-11-25T08:26:12+00:00",
+          "entry": "价。",
+          "stopLoss": "0.013",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#BTC TP2觸发止盈平仓！✅ Seven獨家內部策略👑（11.25） #LISTA TP1觸發止盈平倉！✅ 收益率：+207.95🛍 槓桿：50x🕯 持倉時間：5個小時30分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.013",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-25T08:26:12Z",
+            "body": "#BTC       TP2觸发止盈平仓！✅\n#LISTA    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:184,178,174,172,185"
+          }
+        },
+        {
+          "digest": "2568c8eac07ff567b5e2",
+          "msgId": 228,
+          "phase": "initial",
+          "symbol": "LISTA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-25T12:00:37+00:00",
+          "at": "2026-11-25T12:00:37+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#LISTA TP2觸發止盈平倉！✅ 收益率： +405.94🛍 （利潤翻四倍） 持倉時間：9個小時28分鐘✔️",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-25T12:00:37Z",
+            "body": "#LISTA      TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:228,226"
+          }
+        },
+        {
+          "digest": "f1c6a6b049c1320fcb54",
+          "msgId": 230,
+          "phase": "update",
+          "symbol": "LISTA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-26T01:01:34+00:00",
+          "at": "2026-11-26T01:01:34+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#LISTA TP2觸发止盈平仓！✅ Seven獨家內部策略👑（11.25） #LISTA TP1觸發止盈平倉！✅ 收益率：+207.95🛍 槓桿：50x🕯 持倉時間：5個小時30分鐘✔️ Seven老師獨家策略群入口🔻 收益率： +405.94🛍 （利潤翻四倍） 持倉時間：9個小時28分鐘✔️ #LISTA TP3…",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-26T01:01:34Z",
+            "body": "#LISTA      TP2觸发止盈平仓！✅\n#LISTA    TP1觸發止盈平倉！✅\n#LISTA      TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:228,226,230"
+          }
+        },
+        {
+          "digest": "fb903e21227ac0a30e8a",
+          "msgId": 231,
+          "phase": "full",
+          "symbol": "BIGTIME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-26T01:51:41+00:00",
+          "at": "2026-11-26T01:51:41+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#BIGTIME 市价进多 （轻仓） #BIGTIME TP2觸發止盈平倉！✅ 收益率： +414.98🛍 （利潤翻四倍） 持倉時間：7分鐘✔️ #BIGTIME TP3觸發止盈平倉！✅ 收益率： +721.19🛍 （利潤翻七倍） 持倉時間：10分鐘✔️",
+          "cardPayload": {
+            "symbol": "BIGTIME",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-11-26T01:51:41Z",
+            "body": "#BIGTIME   市价进多 （轻仓）\n#BIGTIME   TP2觸發止盈平倉！✅\n#BIGTIME   TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:231,217,215"
+          }
+        },
+        {
+          "digest": "e09b47c27b1bc664d13d",
+          "msgId": 237,
+          "phase": "full",
+          "symbol": "BIGTIME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-26T02:20:20+00:00",
+          "at": "2026-11-26T02:20:20+00:00",
+          "entry": "市价",
+          "stopLoss": "0.00531",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BIGTIME TP1觸发止盈平仓！✅ #BIGTIME 市價進多 （輕倉） 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.00621 第二止盈：0.00645 第三止盈：0.0068 止損：0.00531 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #BIGTIME 📈 Seve…",
+          "cardPayload": {
+            "symbol": "BIGTIME",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.00531",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-26T02:20:20Z",
+            "body": "#BIGTIME     TP1觸发止盈平仓！✅\n#BIGTIME   市價進多 （輕倉）\n第一止盈：0.00621\n第二止盈：0.00645\n第三止盈：0.0068\n止損：0.00531\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BIGTIME  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:237,235,232,231"
+          }
+        },
+        {
+          "digest": "0847d955fc4f2cb97ef6",
+          "msgId": 238,
+          "phase": "full",
+          "symbol": "ELSA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-26T03:53:51+00:00",
+          "at": "2026-11-26T03:53:51+00:00",
+          "entry": "市价",
+          "stopLoss": "0.00531",
+          "targets": [
+            "0.00621"
+          ],
+          "preview": "#ELSA 市价进空 槓桿建議：穩健20x 激進50x 倉位建議：總資金的5% 第一止盈：0.00621 第二止盈：0.00645 第三止盈：0.0068 止損：0.00531 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ELSA",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.00531",
+            "targets": [
+              "0.00621"
+            ],
+            "signalAt": "2026-11-26T03:53:51Z",
+            "body": "#ELSA  市价进空\n第一止盈：0.00621\n第二止盈：0.00645\n第三止盈：0.0068\n止損：0.00531\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:238,232"
+          }
+        },
+        {
+          "digest": "9d3f18481298c837f5e7",
+          "msgId": 246,
+          "phase": "full",
+          "symbol": "ELSA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-26T05:17:12+00:00",
+          "at": "2026-11-26T05:17:12+00:00",
+          "entry": "市价",
+          "stopLoss": "0.132",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ELSA TP1觸发止盈平仓！✅ #ELSA 市價進空 槓桿建議：穩健20x 第一止盈：0.1082 第二止盈：0.102 第三止盈：0.09 止損：0.132 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ELSA 📉 Seven獨家內部策略👑（11.26） 收益率：+105.24🛍 槓桿：20x🕯 持倉…",
+          "cardPayload": {
+            "symbol": "ELSA",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.132",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-26T05:17:12Z",
+            "body": "#ELSA    TP1觸发止盈平仓！✅\n#ELSA  市價進空\n第一止盈：0.1082\n第二止盈：0.102\n第三止盈：0.09\n止損：0.132\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ELSA  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:246,242,239,238"
+          }
+        },
+        {
+          "digest": "560004fd4b7b0dab5bdf",
+          "msgId": 256,
+          "phase": "full",
+          "symbol": "OPG",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-27T01:55:47+00:00",
+          "at": "2026-11-27T01:55:47+00:00",
+          "entry": "市价",
+          "stopLoss": "0.132",
+          "targets": [
+            "0.1082"
+          ],
+          "preview": "#OPG 市价进空 槓桿建議：穩健20x 第一止盈：0.1082 第二止盈：0.102 第三止盈：0.09 止損：0.132 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "OPG",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.132",
+            "targets": [
+              "0.1082"
+            ],
+            "signalAt": "2026-11-27T01:55:47Z",
+            "body": "#OPG  市价进空\n第一止盈：0.1082\n第二止盈：0.102\n第三止盈：0.09\n止損：0.132\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:256,239"
+          }
+        },
+        {
+          "digest": "126d4255d8394b06c593",
+          "msgId": 261,
+          "phase": "full",
+          "symbol": "OPG",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-27T03:58:22+00:00",
+          "at": "2026-11-27T03:58:22+00:00",
+          "entry": "市价",
+          "stopLoss": "0.199",
+          "targets": [
+            "0.1652"
+          ],
+          "preview": "#OPG 市價進空 槓桿建議：穩健20x 第一止盈：0.1652 第二止盈：0.156 第三止盈：0.139 止損：0.199 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #OPG 📉",
+          "cardPayload": {
+            "symbol": "OPG",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.199",
+            "targets": [
+              "0.1652"
+            ],
+            "signalAt": "2026-11-27T03:58:22Z",
+            "body": "#OPG  市價進空\n第一止盈：0.1652\n第二止盈：0.156\n第三止盈：0.139\n止損：0.199\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#OPG  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:261,257,256"
+          }
+        },
+        {
+          "digest": "a7e2b7c3475a5dc76323",
+          "msgId": 263,
+          "phase": "full",
+          "symbol": "OPG",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-27T10:25:44+00:00",
+          "at": "2026-11-27T10:25:44+00:00",
+          "entry": "市价",
+          "stopLoss": "0.199",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#OPG TP1觸发止盈平仓！✅ #OPG 市價進空 槓桿建議：穩健20x 第一止盈：0.1652 第二止盈：0.156 第三止盈：0.139 止損：0.199 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #OPG 📉 Seven獨家內部策略👑（11.27） 收益率：+101.14🛍 槓桿：20x🕯 持倉時間…",
+          "cardPayload": {
+            "symbol": "OPG",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.199",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-27T10:25:44Z",
+            "body": "#OPG    TP1觸发止盈平仓！✅\n#OPG  市價進空\n第一止盈：0.1652\n第二止盈：0.156\n第三止盈：0.139\n止損：0.199\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#OPG  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:263,261,257,256"
+          }
+        },
+        {
+          "digest": "6bfcd62ed660878d3850",
+          "msgId": 265,
+          "phase": "full",
+          "symbol": "SENT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-28T06:13:08+00:00",
+          "at": "2026-11-28T06:13:08+00:00",
+          "entry": "市价",
+          "stopLoss": "0.199",
+          "targets": [
+            "0.1652"
+          ],
+          "preview": "#SENT 市价进空 槓桿建議：穩健20x 第一止盈：0.1652 第二止盈：0.156 第三止盈：0.139 止損：0.199 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "SENT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.199",
+            "targets": [
+              "0.1652"
+            ],
+            "signalAt": "2026-11-28T06:13:08Z",
+            "body": "#SENT   市价进空\n第一止盈：0.1652\n第二止盈：0.156\n第三止盈：0.139\n止損：0.199\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:265,257"
+          }
+        },
+        {
+          "digest": "0fc10b96d352ed0eddb8",
+          "msgId": 270,
+          "phase": "full",
+          "symbol": "EVAA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-29T20:56:05+00:00",
+          "at": "2026-11-29T20:56:05+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0277",
+          "targets": [
+            "0.0229"
+          ],
+          "preview": "#EVAA 市价进空 （轻仓） 槓桿建議：穩健20x 第一止盈：0.0229 第二止盈：0.0217 第三止盈：0.02 止損：0.0277 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "EVAA",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.0277",
+            "targets": [
+              "0.0229"
+            ],
+            "signalAt": "2026-11-29T20:56:05Z",
+            "body": "#EVAA  市价进空 （轻仓）\n第一止盈：0.0229\n第二止盈：0.0217\n第三止盈：0.02\n止損：0.0277\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:270,266"
+          }
+        },
+        {
+          "digest": "01c34d8086cc808d6178",
+          "msgId": 273,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-29T21:40:27+00:00",
+          "at": "2026-11-29T21:40:27+00:00",
+          "entry": "市价",
+          "stopLoss": "8.15",
+          "targets": [
+            "5.774"
+          ],
+          "preview": "#ICNT 市价进空 槓桿建議：穩健20x 第一止盈：0.0229 第二止盈：0.0217 第三止盈：0.02 止損：0.0277 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健10x 第一止盈：5.774 第二止盈：4.8 第三止盈：3.6 止損：8.15",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "8.15",
+            "targets": [
+              "5.774"
+            ],
+            "signalAt": "2026-11-29T21:40:27Z",
+            "body": "#ICNT  市价进空\n第一止盈：0.0229\n第二止盈：0.0217\n第三止盈：0.02\n止損：0.0277\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：5.774\n第二止盈：4.8\n第三止盈：3.6\n止損：8.15",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:273,271,266"
+          }
+        },
+        {
+          "digest": "1d55af35a3db162aeceb",
+          "msgId": 279,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T01:33:15+00:00",
+          "at": "2026-11-30T01:33:15+00:00",
+          "entry": "市价",
+          "stopLoss": "移動到前高8.71 到了就出掉",
+          "targets": [
+            "0.331"
+          ],
+          "preview": "槓桿建議：穩健10x 第一止盈：5.774 第二止盈：4.8 第三止盈：3.6 止損：8.15 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ICNT 市價進空 槓桿建議：穩健20x 激進50x 第一止盈：0.331 第二止盈：0.317 第三止盈：0.296 止損：0.38 止損移動到前高8.71 到了就出…",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "移動到前高8.71 到了就出掉",
+            "targets": [
+              "0.331"
+            ],
+            "signalAt": "2026-11-30T01:33:15Z",
+            "body": "第一止盈：5.774\n第二止盈：4.8\n第三止盈：3.6\n止損：8.15\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ICNT  市價進空\n第一止盈：0.331\n第二止盈：0.317\n第三止盈：0.296\n止損：0.38\n止損移動到前高8.71 到了就出掉\n#ICNT  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:279,276,274,273,271"
+          }
+        },
+        {
+          "digest": "977606470c50eabdd3b1",
+          "msgId": 280,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:22:40+00:00",
+          "at": "2026-11-30T02:22:40+00:00",
+          "entry": "市价",
+          "stopLoss": "移動到前高8.71 到了就出掉",
+          "targets": [
+            "0.331"
+          ],
+          "preview": "#BTC 市价进多 槓桿建議：穩健10x 第一止盈：5.774 第二止盈：4.8 第三止盈：3.6 止損：8.15 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健20x 激進50x 第一止盈：0.331 第二止盈：0.317 第三止盈：0.296 止損：0.38 止損移動到前高8.71 到了就出掉",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "移動到前高8.71 到了就出掉",
+            "targets": [
+              "0.331"
+            ],
+            "signalAt": "2026-11-30T02:22:40Z",
+            "body": "#BTC  市价进多\n第一止盈：5.774\n第二止盈：4.8\n第三止盈：3.6\n止損：8.15\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.331\n第二止盈：0.317\n第三止盈：0.296\n止損：0.38\n止損移動到前高8.71 到了就出掉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:280,276,274,271"
+          }
+        },
+        {
+          "digest": "2de5599be86cc6e33729",
+          "msgId": 285,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:45:53+00:00",
+          "at": "2026-11-30T02:45:53+00:00",
+          "entry": "市价",
+          "stopLoss": "58000",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTC TP1觸发止盈平仓！✅ 止損移動到前高8.71 到了就出掉 #BTC 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：60340 第二止盈：61090 第三止盈：62000 止損：58000 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #BTC 📈 Seven獨家內部策略👑（11.30） 收…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58000",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-30T02:45:53Z",
+            "body": "#BTC    TP1觸发止盈平仓！✅\n止損移動到前高8.71 到了就出掉\n#BTC  市價進多\n第一止盈：60340\n第二止盈：61090\n第三止盈：62000\n止損：58000\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#BTC  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:285,283,281,280,276"
+          }
+        },
+        {
+          "digest": "2e694b5bf7791f2d9ad5",
+          "msgId": 294,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T05:12:50+00:00",
+          "at": "2026-11-30T05:12:50+00:00",
+          "entry": "价。",
+          "stopLoss": "58000",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ICNT TP1觸发止盈平仓！✅ #ICNT 📉 槓桿建議：穩健50x 激進150x 第一止盈：60340 第二止盈：61090 第三止盈：62000 止損：58000 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.30） 收益率：+207.06🛍 槓桿：50x🕯 持倉時間：7…",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "58000",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-11-30T05:12:50Z",
+            "body": "#ICNT   TP1觸发止盈平仓！✅\n#ICNT  📉\n第一止盈：60340\n第二止盈：61090\n第三止盈：62000\n止損：58000\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:294,281,279"
+          }
+        },
+        {
+          "digest": "f0f71e97936304f78987",
+          "msgId": 295,
+          "phase": "full",
+          "symbol": "SPACE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T10:13:04+00:00",
+          "at": "2026-11-30T10:13:04+00:00",
+          "entry": "市价",
+          "stopLoss": "58000",
+          "targets": [
+            "60340"
+          ],
+          "preview": "#SPACE 市价进空 槓桿建議：穩健50x 激進150x 第一止盈：60340 第二止盈：61090 第三止盈：62000 止損：58000 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "SPACE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "58000",
+            "targets": [
+              "60340"
+            ],
+            "signalAt": "2026-11-30T10:13:04Z",
+            "body": "#SPACE  市价进空\n第一止盈：60340\n第二止盈：61090\n第三止盈：62000\n止損：58000\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:295,281"
+          }
+        },
+        {
+          "digest": "8daeb95239aaf6442729",
+          "msgId": 310,
+          "phase": "full",
+          "symbol": "SPACE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T12:13:13+00:00",
+          "at": "2026-11-30T12:13:13+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00632",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#SPACE TP2觸发止盈平仓！✅ #SPACE 市價進空 槓桿建議：穩健20x 第一止盈：0.0052 第二止盈：0.00478 第三止盈：0.00439 止損：0.00632 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（11.30） #SPACE TP1觸發止盈平倉！✅ 收益率…",
+          "cardPayload": {
+            "symbol": "SPACE",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.00632",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-30T12:13:13Z",
+            "body": "#SPACE   TP2觸发止盈平仓！✅\n#SPACE  市價進空\n第一止盈：0.0052\n第二止盈：0.00478\n第三止盈：0.00439\n止損：0.00632\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#SPACE   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:310,299,296,295"
+          }
+        },
+        {
+          "digest": "d2e4b112441f7312e5fd",
+          "msgId": 313,
+          "phase": "initial",
+          "symbol": "ICNT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-30T14:57:50+00:00",
+          "at": "2026-11-30T14:57:50+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00632",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ICNT TP2觸發止盈平倉！✅ 收益率： +409.78🛍 （利潤翻四倍） 持倉時間：17個小時9分鐘✔️",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00632",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-11-30T14:57:50Z",
+            "body": "#ICNT      TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:313,296,294"
+          }
+        },
+        {
+          "digest": "667c1a9bd071ec99e222",
+          "msgId": 316,
+          "phase": "update",
+          "symbol": "ICNT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-01T01:34:27+00:00",
+          "at": "2026-12-01T01:34:27+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00632",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ICNT TP2觸发止盈平仓！✅ 槓桿建議：穩健20x 第一止盈：0.0052 第二止盈：0.00478 第三止盈：0.00439 止損：0.00632 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 收益率： +409.78🛍 （利潤翻四倍） 持倉時間：17個小時9分鐘✔️ #ICNT TP3觸發止盈平倉！✅…",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00632",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-01T01:34:27Z",
+            "body": "#ICNT      TP2觸发止盈平仓！✅\n第一止盈：0.0052\n第二止盈：0.00478\n第三止盈：0.00439\n止損：0.00632\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ICNT     TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:313,296,294,316"
+          }
+        },
+        {
+          "digest": "af100d2e0dee79a63830",
+          "msgId": 317,
+          "phase": "initial",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:05:40+00:00",
+          "at": "2026-12-01T02:05:40+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#ETH 市價進多",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-01T02:05:40Z",
+            "body": "#ETH  市價進多",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:317"
+          }
+        },
+        {
+          "digest": "e8fe2507efa8ea0dbe0a",
+          "msgId": 318,
+          "phase": "update",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:09:33+00:00",
+          "at": "2026-12-01T02:09:33+00:00",
+          "entry": "价。",
+          "stopLoss": "1610",
+          "targets": [
+            "1676"
+          ],
+          "preview": "第一止盈：1676 第二止盈：1696 第三止盈：1720 止损：1610 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #ETH 市價進多 槓桿建議：穩健50x 激進150x",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1610",
+            "targets": [
+              "1676"
+            ],
+            "signalAt": "2026-12-01T02:09:33Z",
+            "body": "第一止盈：1676\n第二止盈：1696\n第三止盈：1720\n止损：1610\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#ETH  市價進多",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:318,317"
+          }
+        },
+        {
+          "digest": "d5258c6119e81168ede3",
+          "msgId": 322,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:40:44+00:00",
+          "at": "2026-12-01T02:40:44+00:00",
+          "entry": "价。",
+          "stopLoss": "1610",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ETH TP1觸发止盈平仓！✅ #ETH 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：1676 第二止盈：1696 第三止盈：1720 止損：1610 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.1） 收益率：+245.67🛍 槓桿：150x🕯 持倉時間：15分鐘…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1610",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-01T02:40:44Z",
+            "body": "#ETH   TP1觸发止盈平仓！✅\n#ETH  市價進多\n第一止盈：1676\n第二止盈：1696\n第三止盈：1720\n止損：1610\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:322,318,317"
+          }
+        },
+        {
+          "digest": "68169d1706c934ce42a5",
+          "msgId": 334,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T03:57:41+00:00",
+          "at": "2026-12-01T03:57:41+00:00",
+          "entry": "市价",
+          "stopLoss": "1610",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ETH 📈📈 #ETH 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：1676 第二止盈：1696 第三止盈：1720 止損：1610 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.1） #ETH TP1觸發止盈平倉！✅ 收益率：+245.67🛍 槓桿：150x🕯 持…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1610",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-01T03:57:41Z",
+            "body": "#ETH  📈📈\n#ETH  市價進多\n第一止盈：1676\n第二止盈：1696\n第三止盈：1720\n止損：1610\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ETH   TP1觸發止盈平倉！✅\n#ETH        TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:334,323,322,318,317"
+          }
+        },
+        {
+          "digest": "3f2d612e876e312a13be",
+          "msgId": 338,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T06:58:10+00:00",
+          "at": "2026-12-01T06:58:10+00:00",
+          "entry": "市价",
+          "stopLoss": "1610",
+          "targets": [
+            "1676"
+          ],
+          "preview": "#RIVER 市价进多 槓桿建議：穩健50x 激進150x 第一止盈：1676 第二止盈：1696 第三止盈：1720 止損：1610 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1610",
+            "targets": [
+              "1676"
+            ],
+            "signalAt": "2026-12-01T06:58:10Z",
+            "body": "#RIVER  市价进多\n第一止盈：1676\n第二止盈：1696\n第三止盈：1720\n止損：1610\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:338,318"
+          }
+        },
+        {
+          "digest": "a1e8ee3cd7d07e806272",
+          "msgId": 342,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T07:32:03+00:00",
+          "at": "2026-12-01T07:32:03+00:00",
+          "entry": "市价",
+          "stopLoss": "0.97",
+          "targets": [
+            "1.246"
+          ],
+          "preview": "#RIVER 市價進多 槓桿建議：穩健20x 第一止盈：1.246 第二止盈：1.34 第三止盈：1.45 止損：0.97 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #RIVER 📈",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.97",
+            "targets": [
+              "1.246"
+            ],
+            "signalAt": "2026-12-01T07:32:03Z",
+            "body": "#RIVER  市價進多\n第一止盈：1.246\n第二止盈：1.34\n第三止盈：1.45\n止損：0.97\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#RIVER  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:342,339,338"
+          }
+        },
+        {
+          "digest": "54cbf6810a3c69603ff7",
+          "msgId": 343,
+          "phase": "full",
+          "symbol": "ACE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T09:08:32+00:00",
+          "at": "2026-12-01T09:08:32+00:00",
+          "entry": "市价",
+          "stopLoss": "0.97",
+          "targets": [
+            "1.246"
+          ],
+          "preview": "#ACE 市价进空 （轻仓） 槓桿建議：穩健20x 第一止盈：1.246 第二止盈：1.34 第三止盈：1.45 止損：0.97 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ACE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.97",
+            "targets": [
+              "1.246"
+            ],
+            "signalAt": "2026-12-01T09:08:32Z",
+            "body": "#ACE  市价进空  （轻仓）\n第一止盈：1.246\n第二止盈：1.34\n第三止盈：1.45\n止損：0.97\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:343,339"
+          }
+        },
+        {
+          "digest": "81a13b23cf7e50e9d7f3",
+          "msgId": 347,
+          "phase": "full",
+          "symbol": "ACE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T10:30:58+00:00",
+          "at": "2026-12-01T10:30:58+00:00",
+          "entry": "市价",
+          "stopLoss": "0.101",
+          "targets": [
+            "0.0782"
+          ],
+          "preview": "槓桿建議：穩健20x 第一止盈：1.246 第二止盈：1.34 第三止盈：1.45 止損：0.97 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ACE 市價進空 （輕倉） 槓桿建議：穩健10x 第一止盈：0.0782 第二止盈：0.0691 第三止盈：0.062 止損：0.101 #ACE 📉",
+          "cardPayload": {
+            "symbol": "ACE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.101",
+            "targets": [
+              "0.0782"
+            ],
+            "signalAt": "2026-12-01T10:30:58Z",
+            "body": "第一止盈：1.246\n第二止盈：1.34\n第三止盈：1.45\n止損：0.97\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ACE  市價進空  （輕倉）\n第一止盈：0.0782\n第二止盈：0.0691\n第三止盈：0.062\n止損：0.101\n#ACE 📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:347,344,343,339"
+          }
+        },
+        {
+          "digest": "491722c74eb04c160573",
+          "msgId": 352,
+          "phase": "update",
+          "symbol": "ICNT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-01T13:10:40+00:00",
+          "at": "2026-12-01T13:10:40+00:00",
+          "entry": "价。",
+          "stopLoss": "0.00632",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ICNT TP2觸发止盈平仓！✅ 槓桿建議：穩健10x 第一止盈：0.0782 第二止盈：0.0691 第三止盈：0.062 止損：0.101 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ETH TP3觸發止盈平倉！✅ 收益率： +552.46🛍 （利潤翻五倍） 持倉時間：10個小時47分鐘✔️",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.00632",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-01T13:10:40Z",
+            "body": "#ICNT      TP2觸发止盈平仓！✅\n第一止盈：0.0782\n第二止盈：0.0691\n第三止盈：0.062\n止損：0.101\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ETH       TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:313,296,294,316,352"
+          }
+        },
+        {
+          "digest": "d31657c7769476993d4f",
+          "msgId": 353,
+          "phase": "full",
+          "symbol": "FIGHT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-02T01:47:26+00:00",
+          "at": "2026-12-02T01:47:26+00:00",
+          "entry": "市价",
+          "stopLoss": "0.101",
+          "targets": [
+            "0.0782"
+          ],
+          "preview": "#FIGHT 市价进空 槓桿建議：穩健10x 第一止盈：0.0782 第二止盈：0.0691 第三止盈：0.062 止損：0.101 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.101",
+            "targets": [
+              "0.0782"
+            ],
+            "signalAt": "2026-12-02T01:47:26Z",
+            "body": "#FIGHT 市价进空\n第一止盈：0.0782\n第二止盈：0.0691\n第三止盈：0.062\n止損：0.101\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:353,344"
+          }
+        },
+        {
+          "digest": "2b953a4dbadb5dc797dd",
+          "msgId": 359,
+          "phase": "full",
+          "symbol": "FIGHT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-02T02:23:09+00:00",
+          "at": "2026-12-02T02:23:09+00:00",
+          "entry": "市价",
+          "stopLoss": "0.033",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#FIGHT TP1觸发止盈平仓！✅ #FIGHT 市價進空 槓桿建議：穩健10x 第一止盈：0.0259 第二止盈：0.0232 第三止盈：0.02 止損：0.033 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #FIGHT 📉 Seven獨家內部策略👑（12.2） 收益率：+54.26🛍 槓桿：10x🕯 …",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.033",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-02T02:23:09Z",
+            "body": "#FIGHT    TP1觸发止盈平仓！✅\n#FIGHT 市價進空\n第一止盈：0.0259\n第二止盈：0.0232\n第三止盈：0.02\n止損：0.033\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#FIGHT  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:359,357,354,353"
+          }
+        },
+        {
+          "digest": "387379e61f3f85818bb9",
+          "msgId": 361,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T07:46:20+00:00",
+          "at": "2026-12-02T07:46:20+00:00",
+          "entry": "市价",
+          "stopLoss": "0.033",
+          "targets": [
+            "0.0259"
+          ],
+          "preview": "#ETH 市价进多 （轻仓） #ETH TP3觸發止盈平倉！✅ 收益率： +552.46🛍 （利潤翻五倍） 持倉時間：10個小時47分鐘✔️ 槓桿建議：穩健10x 第一止盈：0.0259 第二止盈：0.0232 第三止盈：0.02 止損：0.033 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.033",
+            "targets": [
+              "0.0259"
+            ],
+            "signalAt": "2026-12-02T07:46:20Z",
+            "body": "#ETH  市价进多  （轻仓）\n#ETH       TP3觸發止盈平倉！✅\n第一止盈：0.0259\n第二止盈：0.0232\n第三止盈：0.02\n止損：0.033\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:361,354,352"
+          }
+        },
+        {
+          "digest": "a08ccf957967c4d35718",
+          "msgId": 366,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T08:14:36+00:00",
+          "at": "2026-12-02T08:14:36+00:00",
+          "entry": "价。",
+          "stopLoss": "1615",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ETH TP1觸发止盈平仓！✅ #ETH 市價進多 （輕倉） 槓桿建議：穩健50x 激進150x 第一止盈：1684 第二止盈：1704 第三止盈：1730 止損：1615 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.2） 收益率：+224.00🛍 槓桿：150x🕯 持倉時間…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1615",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-02T08:14:36Z",
+            "body": "#ETH    TP1觸发止盈平仓！✅\n#ETH  市價進多  （輕倉）\n第一止盈：1684\n第二止盈：1704\n第三止盈：1730\n止損：1615\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:366,362,361"
+          }
+        },
+        {
+          "digest": "dee9fb492da612a1def0",
+          "msgId": 380,
+          "phase": "initial",
+          "symbol": "FIGHT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-02T14:49:55+00:00",
+          "at": "2026-12-02T14:49:55+00:00",
+          "entry": "价。",
+          "stopLoss": "1615",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#FIGHT TP2觸發止盈平倉！✅ 收益率： +152.85🛍 （利潤翻倍） 持倉時間：11個小時7分鐘✔️",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "1615",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-02T14:49:55Z",
+            "body": "#FIGHT     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:380,362"
+          }
+        },
+        {
+          "digest": "5ff6fbaed59e7e0ef786",
+          "msgId": 381,
+          "phase": "update",
+          "symbol": "MEME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T02:16:45+00:00",
+          "at": "2026-12-03T02:16:45+00:00",
+          "entry": "市价",
+          "stopLoss": "1615",
+          "targets": [
+            "1684"
+          ],
+          "preview": "#MEME 市价进多 （轻仓） 槓桿建議：穩健50x 激進150x 第一止盈：1684 第二止盈：1704 第三止盈：1730 止損：1615 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "MEME",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1615",
+            "targets": [
+              "1684"
+            ],
+            "signalAt": "2026-12-03T02:16:45Z",
+            "body": "#MEME  市价进多 （轻仓）\n第一止盈：1684\n第二止盈：1704\n第三止盈：1730\n止損：1615\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:381,362"
+          }
+        },
+        {
+          "digest": "8ac5c1ec55823af9e3e0",
+          "msgId": 383,
+          "phase": "full",
+          "symbol": "MEME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T02:20:08+00:00",
+          "at": "2026-12-03T02:20:08+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0005",
+          "targets": [
+            "0.000587"
+          ],
+          "preview": "第一止盈：0.000587 第二止盈：0.000616 第三止盈：0.000656 止损：0.0005 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #MEME 市價進多 （輕倉） 槓桿建議：穩健20x 激進25x",
+          "cardPayload": {
+            "symbol": "MEME",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.0005",
+            "targets": [
+              "0.000587"
+            ],
+            "signalAt": "2026-12-03T02:20:08Z",
+            "body": "第一止盈：0.000587\n第二止盈：0.000616\n第三止盈：0.000656\n止损：0.0005\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#MEME  市價進多 （輕倉）",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:383,381"
+          }
+        },
+        {
+          "digest": "fbdfc7a96f875715e75d",
+          "msgId": 394,
+          "phase": "full",
+          "symbol": "MEME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T03:59:57+00:00",
+          "at": "2026-12-03T03:59:57+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0005",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#MEME TP2觸发止盈平仓！✅ #MEME 市價進多 （輕倉） 槓桿建議：穩健20x 激進25x 第一止盈：0.000587 第二止盈：0.000616 第三止盈：0.000656 止損：0.0005 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.3） #MEME TP1觸發…",
+          "cardPayload": {
+            "symbol": "MEME",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.0005",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-03T03:59:57Z",
+            "body": "#MEME     TP2觸发止盈平仓！✅\n#MEME  市價進多 （輕倉）\n第一止盈：0.000587\n第二止盈：0.000616\n第三止盈：0.000656\n止損：0.0005\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#MEME    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:394,386,383,381"
+          }
+        },
+        {
+          "digest": "23345d37f78cff653707",
+          "msgId": 395,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T06:23:10+00:00",
+          "at": "2026-12-03T06:23:10+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0005",
+          "targets": [
+            "0.000587"
+          ],
+          "preview": "#ETH 市价进多 槓桿建議：穩健20x 激進25x 第一止盈：0.000587 第二止盈：0.000616 第三止盈：0.000656 止損：0.0005 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0005",
+            "targets": [
+              "0.000587"
+            ],
+            "signalAt": "2026-12-03T06:23:10Z",
+            "body": "#ETH   市价进多\n第一止盈：0.000587\n第二止盈：0.000616\n第三止盈：0.000656\n止損：0.0005\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:395,383"
+          }
+        },
+        {
+          "digest": "d0b7d9b60acf4bf12247",
+          "msgId": 399,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T06:49:01+00:00",
+          "at": "2026-12-03T06:49:01+00:00",
+          "entry": "价。",
+          "stopLoss": "1546",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ETH TP1觸发止盈平仓！✅ #ETH 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：1608 第二止盈：1626 第三止盈：1650 止損：1546 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.3） 收益率：+146.75🛍 槓桿：150x🕯 持倉時間：13分鐘…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1546",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-03T06:49:01Z",
+            "body": "#ETH    TP1觸发止盈平仓！✅\n#ETH   市價進多\n第一止盈：1608\n第二止盈：1626\n第三止盈：1650\n止損：1546\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:399,396,395"
+          }
+        },
+        {
+          "digest": "1fa2044b813712831138",
+          "msgId": 403,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T02:41:16+00:00",
+          "at": "2026-12-04T02:41:16+00:00",
+          "entry": "市价",
+          "stopLoss": "1546",
+          "targets": [
+            "1608"
+          ],
+          "preview": "#ZEC 市价进空 槓桿建議：穩健50x 激進150x 第一止盈：1608 第二止盈：1626 第三止盈：1650 止損：1546 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1546",
+            "targets": [
+              "1608"
+            ],
+            "signalAt": "2026-12-04T02:41:16Z",
+            "body": "#ZEC  市价进空\n第一止盈：1608\n第二止盈：1626\n第三止盈：1650\n止損：1546\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:403,396"
+          }
+        },
+        {
+          "digest": "857fc0bccd36b3faee62",
+          "msgId": 407,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T03:11:19+00:00",
+          "at": "2026-12-04T03:11:19+00:00",
+          "entry": "市价",
+          "stopLoss": "1015",
+          "targets": [
+            "917"
+          ],
+          "preview": "槓桿建議：穩健50x 激進150x 第一止盈：1608 第二止盈：1626 第三止盈：1650 止損：1546 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ZEC 市價進空 第一止盈：917 第二止盈：890 第三止盈：850 止損：1015 #ZEC 📉",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1015",
+            "targets": [
+              "917"
+            ],
+            "signalAt": "2026-12-04T03:11:19Z",
+            "body": "第一止盈：1608\n第二止盈：1626\n第三止盈：1650\n止損：1546\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ZEC  市價進空\n第一止盈：917\n第二止盈：890\n第三止盈：850\n止損：1015\n#ZEC  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:407,404,403,396"
+          }
+        },
+        {
+          "digest": "f9dc19d2cd764b24a8d4",
+          "msgId": 413,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T06:05:06+00:00",
+          "at": "2026-12-04T06:05:06+00:00",
+          "entry": "市价",
+          "stopLoss": "1015",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ZEC TP2觸发止盈平仓！✅ #ZEC 市價進空 槓桿建議：穩健50x 激進150x 第一止盈：917 第二止盈：890 第三止盈：850 止損：1015 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ZEC 📉 Seven獨家內部策略👑（12.4） #ZEC TP1觸發止盈平倉！✅ 收益率：+201.1…",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1015",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-04T06:05:06Z",
+            "body": "#ZEC      TP2觸发止盈平仓！✅\n#ZEC  市價進空\n第一止盈：917\n第二止盈：890\n第三止盈：850\n止損：1015\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ZEC  📉\n#ZEC    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:413,409,407,404,403"
+          }
+        },
+        {
+          "digest": "d044db47ed3bc224de20",
+          "msgId": 416,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T06:41:27+00:00",
+          "at": "2026-12-04T06:41:27+00:00",
+          "entry": "市价",
+          "stopLoss": "1015",
+          "targets": [
+            "917"
+          ],
+          "preview": "#BTC 市价进多 槓桿建議：穩健50x 激進150x 第一止盈：917 第二止盈：890 第三止盈：850 止損：1015 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1015",
+            "targets": [
+              "917"
+            ],
+            "signalAt": "2026-12-04T06:41:27Z",
+            "body": "#BTC   市价进多\n第一止盈：917\n第二止盈：890\n第三止盈：850\n止損：1015\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:416,404"
+          }
+        },
+        {
+          "digest": "d0bc911287612c49cd1c",
+          "msgId": 421,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T09:42:31+00:00",
+          "at": "2026-12-04T09:42:31+00:00",
+          "entry": "价。",
+          "stopLoss": "0.766",
+          "targets": [
+            "0.6046"
+          ],
+          "preview": "第一止盈：0.6046 第二止盈：0.568 第三止盈：0.47 止损：0.766 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #BTC 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：52719 第二止盈：53400 第三止盈：54500 止損：50500 槓桿建議：穩健10x",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.766",
+            "targets": [
+              "0.6046"
+            ],
+            "signalAt": "2026-12-04T09:42:31Z",
+            "body": "第一止盈：0.6046\n第二止盈：0.568\n第三止盈：0.47\n止损：0.766\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#BTC   市價進多\n第一止盈：52719\n第二止盈：53400\n第三止盈：54500\n止損：50500",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:421,417,416"
+          }
+        },
+        {
+          "digest": "3e75c5f1e0e2ba8cc6d4",
+          "msgId": 431,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-05T00:54:42+00:00",
+          "at": "2026-12-05T00:54:42+00:00",
+          "entry": "价。",
+          "stopLoss": "0.766",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.4） #O TP1觸發止盈平倉！✅ 收益率：+51.16🛍 槓桿：10x🕯 持倉時間：13個小時7分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.766",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-05T00:54:42Z",
+            "body": "#O    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:431,421"
+          }
+        },
+        {
+          "digest": "7cad46f63f3611b5abc8",
+          "msgId": 432,
+          "phase": "update",
+          "symbol": null,
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-05T00:56:14+00:00",
+          "at": "2026-12-05T00:56:14+00:00",
+          "entry": "价。",
+          "stopLoss": "0.766",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#O TP1觸发止盈平仓！✅ 槓桿建議：穩健10x 第一止盈：0.6046 第二止盈：0.568 第三止盈：0.47 止損：0.766 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.4） 收益率：+51.16🛍 槓桿：10x🕯 持倉時間：13個小時7分鐘✔️ Seven老師獨家策…",
+          "cardPayload": {
+            "symbol": "",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.766",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-05T00:56:14Z",
+            "body": "#O    TP1觸发止盈平仓！✅\n第一止盈：0.6046\n第二止盈：0.568\n第三止盈：0.47\n止損：0.766\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#O      TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:431,421,432"
+          }
+        },
+        {
+          "digest": "260437fd6e2c3ba7ed79",
+          "msgId": 434,
+          "phase": "initial",
+          "symbol": "ZEC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-05T03:10:41+00:00",
+          "at": "2026-12-05T03:10:41+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#ZEC TP3超額觸發止盈平倉！✅ 收益率： +1061.38🛍 （內部群十倍單） 持倉時間：1天零16分鐘✔️",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-05T03:10:41Z",
+            "body": "#ZEC      TP3超額觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:434,432,431"
+          }
+        },
+        {
+          "digest": "b3a988f2acd24f8db4e4",
+          "msgId": 435,
+          "phase": "update",
+          "symbol": "PARTI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T05:33:41+00:00",
+          "at": "2026-12-05T05:33:41+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#PARTI 市价进空 Seven獨家內部策略👑（12.4） #O TP1觸發止盈平倉！✅ 收益率：+51.16🛍 槓桿：10x🕯 持倉時間：13個小時7分鐘✔️ Seven老師獨家策略群入口🔻 #O TP2觸發止盈平倉！✅ 收益率： +108.60🛍 （利潤翻倍） 持倉時間：13個小時28分鐘✔️",
+          "cardPayload": {
+            "symbol": "PARTI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-05T05:33:41Z",
+            "body": "#PARTI   市价进空\n#O    TP1觸發止盈平倉！✅\n#O      TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:435,432,431"
+          }
+        },
+        {
+          "digest": "59c91998065e1b5c90f6",
+          "msgId": 436,
+          "phase": "full",
+          "symbol": "PARTI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T05:36:40+00:00",
+          "at": "2026-12-05T05:36:40+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0355",
+          "targets": [
+            "0.0287"
+          ],
+          "preview": "第一止盈：0.0287 第二止盈：0.027 第三止盈：0.024 止损：0.0355 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 Seven獨家內部策略👑（12.4） #O TP1觸發止盈平倉！✅ 收益率：+51.16🛍 槓桿：10x🕯 持倉時間：13個小時7分鐘✔️ Seven老師獨家策略群入口🔻 #O …",
+          "cardPayload": {
+            "symbol": "PARTI",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.0355",
+            "targets": [
+              "0.0287"
+            ],
+            "signalAt": "2026-12-05T05:36:40Z",
+            "body": "第一止盈：0.0287\n第二止盈：0.027\n第三止盈：0.024\n止损：0.0355\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#O    TP1觸發止盈平倉！✅\n#O      TP2觸發止盈平倉！✅\n#PARTI   市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:436,435,432,431"
+          }
+        },
+        {
+          "digest": "095aeb6f37d0665fec85",
+          "msgId": 440,
+          "phase": "full",
+          "symbol": "PARTI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T10:35:14+00:00",
+          "at": "2026-12-05T10:35:14+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0355",
+          "targets": [
+            "0.0287"
+          ],
+          "preview": "Seven獨家內部策略👑（12.4） #O TP1觸發止盈平倉！✅ 收益率：+51.16🛍 槓桿：10x🕯 持倉時間：13個小時7分鐘✔️ Seven老師獨家策略群入口🔻 #O TP2觸發止盈平倉！✅ 收益率： +108.60🛍 （利潤翻倍） 持倉時間：13個小時28分鐘✔️ #PARTI 市價進空 槓桿建議：穩健2…",
+          "cardPayload": {
+            "symbol": "PARTI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.0355",
+            "targets": [
+              "0.0287"
+            ],
+            "signalAt": "2026-12-05T10:35:14Z",
+            "body": "#O    TP1觸發止盈平倉！✅\n#O      TP2觸發止盈平倉！✅\n#PARTI   市價進空\n第一止盈：0.0287\n第二止盈：0.027\n第三止盈：0.024\n止損：0.0355\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#PARTI  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:440,436,435,432,431"
+          }
+        },
+        {
+          "digest": "69600b5462d380ff2bae",
+          "msgId": 442,
+          "phase": "full",
+          "symbol": "PARTI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T15:12:14+00:00",
+          "at": "2026-12-05T15:12:14+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0355",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#PARTI TP1觸发止盈平仓！✅ #O TP2觸發止盈平倉！✅ 收益率： +108.60🛍 （利潤翻倍） 持倉時間：13個小時28分鐘✔️ #PARTI 市價進空 槓桿建議：穩健20x 第一止盈：0.0287 第二止盈：0.027 第三止盈：0.024 止損：0.0355 穩健操作建議：第一止盈觸發後 將止損價移…",
+          "cardPayload": {
+            "symbol": "PARTI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.0355",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-05T15:12:14Z",
+            "body": "#PARTI   TP1觸发止盈平仓！✅\n#O      TP2觸發止盈平倉！✅\n#PARTI   市價進空\n第一止盈：0.0287\n第二止盈：0.027\n第三止盈：0.024\n止損：0.0355\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#PARTI  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:442,440,436,435,432"
+          }
+        },
+        {
+          "digest": "e490781ec5a4365b2a1f",
+          "msgId": 448,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T02:04:40+00:00",
+          "at": "2026-12-07T02:04:40+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0355",
+          "targets": [
+            "0.0287"
+          ],
+          "preview": "#BTC 市价进空 槓桿建議：穩健20x 第一止盈：0.0287 第二止盈：0.027 第三止盈：0.024 止損：0.0355 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.0355",
+            "targets": [
+              "0.0287"
+            ],
+            "signalAt": "2026-12-07T02:04:40Z",
+            "body": "#BTC  市价进空\n第一止盈：0.0287\n第二止盈：0.027\n第三止盈：0.024\n止損：0.0355\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:448,436"
+          }
+        },
+        {
+          "digest": "03b36484c7fe91bbd375",
+          "msgId": 451,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T02:57:58+00:00",
+          "at": "2026-12-07T02:57:58+00:00",
+          "entry": "市价",
+          "stopLoss": "48609",
+          "targets": [
+            "46633"
+          ],
+          "preview": "#POWER 市价进空 槓桿建議：穩健20x 第一止盈：0.0287 第二止盈：0.027 第三止盈：0.024 止損：0.0355 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健50x 激進150x 第一止盈：46633 第二止盈：46039 第三止盈：45099 止損：48609",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "48609",
+            "targets": [
+              "46633"
+            ],
+            "signalAt": "2026-12-07T02:57:58Z",
+            "body": "#POWER  市价进空\n第一止盈：0.0287\n第二止盈：0.027\n第三止盈：0.024\n止損：0.0355\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：46633\n第二止盈：46039\n第三止盈：45099\n止損：48609",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:451,450,436"
+          }
+        },
+        {
+          "digest": "e8cea6130971b80d41c8",
+          "msgId": 462,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T03:30:31+00:00",
+          "at": "2026-12-07T03:30:31+00:00",
+          "entry": "价。",
+          "stopLoss": "0.213",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#POWER TP2觸发止盈平仓！✅ 槓桿建議：穩健50x 激進150x 第一止盈：46633 第二止盈：46039 第三止盈：45099 止損：48609 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #POWER 市價進空 槓桿建議：穩健20x 第一止盈：0.1732 第二止盈：0.164 第三止盈：0.1…",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.213",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-07T03:30:31Z",
+            "body": "#POWER   TP2觸发止盈平仓！✅\n第一止盈：46633\n第二止盈：46039\n第三止盈：45099\n止損：48609\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#POWER  市價進空\n第一止盈：0.1732\n第二止盈：0.164\n第三止盈：0.145\n止損：0.213\n#POWER   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:462,456,453,452,451"
+          }
+        },
+        {
+          "digest": "3e403645620d390eea13",
+          "msgId": 463,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T07:21:49+00:00",
+          "at": "2026-12-07T07:21:49+00:00",
+          "entry": "市价",
+          "stopLoss": "0.213",
+          "targets": [
+            "0.164"
+          ],
+          "preview": "#STRK 市价进空 槓桿建議：穩健20x 第一止盈：0.1732 第二止盈：0.164 第三止盈：0.145 止損：0.213 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.213",
+            "targets": [
+              "0.164"
+            ],
+            "signalAt": "2026-12-07T07:21:49Z",
+            "body": "#STRK  市价进空\n第一止盈：0.1732\n第二止盈：0.164\n第三止盈：0.145\n止損：0.213\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:463,453,452"
+          }
+        },
+        {
+          "digest": "5459bee1c82c563849d9",
+          "msgId": 469,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T08:01:10+00:00",
+          "at": "2026-12-07T08:01:10+00:00",
+          "entry": "市价",
+          "stopLoss": "0.07",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#STRK TP1觸发止盈平仓！✅ #STRK 市價進空 槓桿建議：穩健20x 激進50x 第一止盈：0.0635 第二止盈：0.0617 第三止盈：0.059 止損：0.07 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #STRK 📉 Seven獨家內部策略👑（12.7） 收益率：+203.77🛍 槓桿：7…",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.07",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-07T08:01:10Z",
+            "body": "#STRK    TP1觸发止盈平仓！✅\n#STRK  市價進空\n第一止盈：0.0635\n第二止盈：0.0617\n第三止盈：0.059\n止損：0.07\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#STRK  📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:469,467,465,463"
+          }
+        },
+        {
+          "digest": "7cc35defa80e026d8c80",
+          "msgId": 478,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T09:09:13+00:00",
+          "at": "2026-12-07T09:09:13+00:00",
+          "entry": "市价",
+          "stopLoss": "0.07",
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#STRK TP3超額觸发止盈平仓！✅ 槓桿建議：穩健20x 激進50x 第一止盈：0.0635 第二止盈：0.0617 第三止盈：0.059 止損：0.07 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #STRK 📉 Seven獨家內部策略👑（12.7） #STRK TP1觸發止盈平倉！✅ 收益率：+203…",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.07",
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-07T09:09:13Z",
+            "body": "#STRK     TP3超額觸发止盈平仓！✅\n第一止盈：0.0635\n第二止盈：0.0617\n第三止盈：0.059\n止損：0.07\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#STRK  📉\n#STRK    TP1觸發止盈平倉！✅\n#STRK     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:478,473,469,467,465"
+          }
+        },
+        {
+          "digest": "ba26a71552e73ddb15da",
+          "msgId": 480,
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-07T11:26:20+00:00",
+          "at": "2026-12-07T11:26:20+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER TP3觸發止盈平倉！✅ 收益率： +414.81🛍 （利潤翻四倍） 持倉時間：7個小時40分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-07T11:26:20Z",
+            "body": "#POWER   TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:480"
+          }
+        },
+        {
+          "digest": "4adff87faa92628db8d3",
+          "msgId": 481,
+          "phase": "update",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T01:51:41+00:00",
+          "at": "2026-12-08T01:51:41+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER 市价进空 #POWER TP3觸發止盈平倉！✅ 收益率： +414.81🛍 （利潤翻四倍） 持倉時間：7個小時40分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-08T01:51:41Z",
+            "body": "#POWER   市价进空\n#POWER   TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:481,480"
+          }
+        },
+        {
+          "digest": "9aabc6b3b72fa62cf4c1",
+          "msgId": 482,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T01:52:49+00:00",
+          "at": "2026-12-08T01:52:49+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "0.1227"
+          ],
+          "preview": "第一止盈：0.1227 #POWER TP3觸發止盈平倉！✅ 收益率： +414.81🛍 （利潤翻四倍） 持倉時間：7個小時40分鐘✔️ #POWER 市價進空 槓桿建議：穩健20x",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "0.1227"
+            ],
+            "signalAt": "2026-12-08T01:52:49Z",
+            "body": "第一止盈：0.1227\n#POWER   TP3觸發止盈平倉！✅\n#POWER   市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:482,481,480"
+          }
+        },
+        {
+          "digest": "e1972a8ed098bf48b023",
+          "msgId": 494,
+          "phase": "full",
+          "symbol": "SKYAI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T03:38:50+00:00",
+          "at": "2026-12-08T03:38:50+00:00",
+          "entry": "市价",
+          "stopLoss": "0.148",
+          "targets": [
+            "0.116"
+          ],
+          "preview": "#SKYAI 市价进空 槓桿建議：穩健20x 第一止盈：0.1227 第二止盈：0.116 第三止盈：0.11 止損：0.148 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.148",
+            "targets": [
+              "0.116"
+            ],
+            "signalAt": "2026-12-08T03:38:50Z",
+            "body": "#SKYAI   市价进空\n第一止盈：0.1227\n第二止盈：0.116\n第三止盈：0.11\n止損：0.148\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:494,483,482"
+          }
+        },
+        {
+          "digest": "67d3f0a9d812771dd535",
+          "msgId": 498,
+          "phase": "full",
+          "symbol": "SKYAI",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T06:27:19+00:00",
+          "at": "2026-12-08T06:27:19+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0492",
+          "targets": [
+            "0.0382"
+          ],
+          "preview": "槓桿建議：穩健20x 第一止盈：0.1227 第二止盈：0.116 第三止盈：0.11 止損：0.148 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #SKYAI 市價進空 槓桿建議：穩健10x 第一止盈：0.0382 第二止盈：0.0353 第三止盈：0.03 止損：0.0492 #SKYAI 📉",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.0492",
+            "targets": [
+              "0.0382"
+            ],
+            "signalAt": "2026-12-08T06:27:19Z",
+            "body": "第一止盈：0.1227\n第二止盈：0.116\n第三止盈：0.11\n止損：0.148\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#SKYAI   市價進空\n第一止盈：0.0382\n第二止盈：0.0353\n第三止盈：0.03\n止損：0.0492\n#SKYAI   📉",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:498,495,494,483,482"
+          }
+        },
+        {
+          "digest": "ba821b5bba4d6b08f712",
+          "msgId": 501,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T08:21:01+00:00",
+          "at": "2026-12-08T08:21:01+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0492",
+          "targets": [
+            "0.0382"
+          ],
+          "preview": "#ZETA 市价进多 （風險大 轻仓操作） 槓桿建議：穩健10x 第一止盈：0.0382 第二止盈：0.0353 第三止盈：0.03 止損：0.0492 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0492",
+            "targets": [
+              "0.0382"
+            ],
+            "signalAt": "2026-12-08T08:21:01Z",
+            "body": "#ZETA  市价进多 （風險大 轻仓操作）\n第一止盈：0.0382\n第二止盈：0.0353\n第三止盈：0.03\n止損：0.0492\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:501,495"
+          }
+        },
+        {
+          "digest": "61e1120f3d792db900a9",
+          "msgId": 506,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T08:48:47+00:00",
+          "at": "2026-12-08T08:48:47+00:00",
+          "entry": "市价",
+          "stopLoss": "先不帶 要出我會通知",
+          "targets": [
+            "0.0932"
+          ],
+          "preview": "#ZETA 市價進多 （風險大 輕倉操作） 槓桿建議：穩健20x 激進50x 第一止盈：0.0932 第二止盈：0.0972 第三止盈：0.101 止損：先不帶 要出我會通知 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ZETA 📈",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "先不帶 要出我會通知",
+            "targets": [
+              "0.0932"
+            ],
+            "signalAt": "2026-12-08T08:48:47Z",
+            "body": "#ZETA  市價進多 （風險大 輕倉操作）\n第一止盈：0.0932\n第二止盈：0.0972\n第三止盈：0.101\n止損：先不帶  要出我會通知\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ZETA  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:506,502,501"
+          }
+        },
+        {
+          "digest": "2e75b295cb665946e783",
+          "msgId": 519,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T09:13:15+00:00",
+          "at": "2026-12-08T09:13:15+00:00",
+          "entry": "市价",
+          "stopLoss": "先不帶 要出我會通知",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ZETA TP1觸发止盈平仓！✅ 槓桿建議：穩健20x 激進50x 第一止盈：0.0932 第二止盈：0.0972 第三止盈：0.101 止損：先不帶 要出我會通知 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ZETA 📈 Seven獨家內部策略👑（12.8第三單） 收益率：+278.25🛍 槓桿：50x…",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "先不帶 要出我會通知",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T09:13:15Z",
+            "body": "#ZETA      TP1觸发止盈平仓！✅\n第一止盈：0.0932\n第二止盈：0.0972\n第三止盈：0.101\n止損：先不帶  要出我會通知\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ZETA  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:519,506,502"
+          }
+        },
+        {
+          "digest": "5e8f579b65385066c129",
+          "msgId": 520,
+          "phase": "initial",
+          "symbol": "TRUST",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T12:46:39+00:00",
+          "at": "2026-12-08T12:46:39+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#TRUST 市價進空",
+          "cardPayload": {
+            "symbol": "TRUST",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-08T12:46:39Z",
+            "body": "#TRUST  市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:520"
+          }
+        },
+        {
+          "digest": "00d50be9951e4fbb49b3",
+          "msgId": 521,
+          "phase": "update",
+          "symbol": "TRUST",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T12:48:02+00:00",
+          "at": "2026-12-08T12:48:02+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "0.0555"
+          ],
+          "preview": "第一止盈：0.0555 #TRUST 市價進空 槓桿建議：穩健10x",
+          "cardPayload": {
+            "symbol": "TRUST",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "0.0555"
+            ],
+            "signalAt": "2026-12-08T12:48:02Z",
+            "body": "第一止盈：0.0555\n#TRUST  市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:521,520"
+          }
+        },
+        {
+          "digest": "5e02d824cf92a20b1886",
+          "msgId": 522,
+          "phase": "full",
+          "symbol": "TRUST",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T12:49:40+00:00",
+          "at": "2026-12-08T12:49:40+00:00",
+          "entry": "价。",
+          "stopLoss": "0.068",
+          "targets": [
+            "0.052"
+          ],
+          "preview": "第二止盈：0.052 第三止盈：0.046 止损：0.068 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #TRUST 市價進空 槓桿建議：穩健10x 第一止盈：0.0555",
+          "cardPayload": {
+            "symbol": "TRUST",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.068",
+            "targets": [
+              "0.052"
+            ],
+            "signalAt": "2026-12-08T12:49:40Z",
+            "body": "第二止盈：0.052\n第三止盈：0.046\n止损：0.068\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#TRUST  市價進空\n第一止盈：0.0555",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:522,521,520"
+          }
+        },
+        {
+          "digest": "a805f3a44e5865ab20de",
+          "msgId": 527,
+          "phase": "full",
+          "symbol": "ENA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T01:56:42+00:00",
+          "at": "2026-12-09T01:56:42+00:00",
+          "entry": "市价",
+          "stopLoss": "0.068",
+          "targets": [
+            "0.052"
+          ],
+          "preview": "#ENA 市价进空 槓桿建議：穩健10x 第一止盈：0.0555 第二止盈：0.052 第三止盈：0.046 止損：0.068 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.068",
+            "targets": [
+              "0.052"
+            ],
+            "signalAt": "2026-12-09T01:56:42Z",
+            "body": "#ENA  市价进空\n第一止盈：0.0555\n第二止盈：0.052\n第三止盈：0.046\n止損：0.068\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:527,522,521"
+          }
+        },
+        {
+          "digest": "b644bcf61f70304c5b1f",
+          "msgId": 530,
+          "phase": "full",
+          "symbol": "ENA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T02:26:55+00:00",
+          "at": "2026-12-09T02:26:55+00:00",
+          "entry": "价。",
+          "stopLoss": "0.117",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ENA TP1觸发止盈平仓！✅ 槓桿建議：穩健10x 第一止盈：0.0555 第二止盈：0.052 第三止盈：0.046 止損：0.068 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ENA 市價進空 槓桿建議：穩健20x 激進75x 第一止盈：0.1063 第二止盈：0.102 第三止盈：0.099 止…",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.117",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-09T02:26:55Z",
+            "body": "#ENA      TP1觸发止盈平仓！✅\n第一止盈：0.0555\n第二止盈：0.052\n第三止盈：0.046\n止損：0.068\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ENA  市價進空\n第一止盈：0.1063\n第二止盈：0.102\n第三止盈：0.099\n止損：0.117",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:530,528,527,522,521"
+          }
+        },
+        {
+          "digest": "781e59ccfc3df72d2fba",
+          "msgId": 539,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T07:41:07+00:00",
+          "at": "2026-12-09T07:41:07+00:00",
+          "entry": "市价",
+          "stopLoss": "0.117",
+          "targets": [
+            "0.1063"
+          ],
+          "preview": "#ZETA 市价进多 (轻仓） 槓桿建議：穩健10x 第一止盈：0.0555 第二止盈：0.052 第三止盈：0.046 止損：0.068 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健20x 激進75x 第一止盈：0.1063 第二止盈：0.102 第三止盈：0.099 止損：0.117",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.117",
+            "targets": [
+              "0.1063"
+            ],
+            "signalAt": "2026-12-09T07:41:07Z",
+            "body": "#ZETA   市价进多   (轻仓）\n第一止盈：0.0555\n第二止盈：0.052\n第三止盈：0.046\n止損：0.068\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.1063\n第二止盈：0.102\n第三止盈：0.099\n止損：0.117",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:539,528,522,521"
+          }
+        },
+        {
+          "digest": "987ca4de281faa424fd8",
+          "msgId": 548,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T08:14:39+00:00",
+          "at": "2026-12-09T08:14:39+00:00",
+          "entry": "价。",
+          "stopLoss": "0.041",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ZETA TP2觸发止盈平仓！✅ #ZETA 市價進多 (輕倉） 槓桿建議：穩健20x 激進50x 第一止盈：0.0486 第二止盈：0.051 第三止盈：0.0532 止損：0.041 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.9第二單） #ZETA TP1觸發止盈平倉！…",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.041",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-09T08:14:39Z",
+            "body": "#ZETA    TP2觸发止盈平仓！✅\n#ZETA   市價進多   (輕倉）\n第一止盈：0.0486\n第二止盈：0.051\n第三止盈：0.0532\n止損：0.041\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ZETA      TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:548,544,541,540,539"
+          }
+        },
+        {
+          "digest": "9c43719f820c605652d6",
+          "msgId": 549,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T08:24:11+00:00",
+          "at": "2026-12-09T08:24:11+00:00",
+          "entry": "市价",
+          "stopLoss": "0.041",
+          "targets": [
+            "0.051"
+          ],
+          "preview": "#BTC 市价进空 槓桿建議：穩健20x 激進50x 第一止盈：0.0486 第二止盈：0.051 第三止盈：0.0532 止損：0.041 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.041",
+            "targets": [
+              "0.051"
+            ],
+            "signalAt": "2026-12-09T08:24:11Z",
+            "body": "#BTC   市价进空\n第一止盈：0.0486\n第二止盈：0.051\n第三止盈：0.0532\n止損：0.041\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:549,541,540"
+          }
+        },
+        {
+          "digest": "5401e67450f2d3e691e0",
+          "msgId": 553,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T14:23:50+00:00",
+          "at": "2026-12-09T14:23:50+00:00",
+          "entry": "价。",
+          "stopLoss": "50000",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ENA TP2觸發止盈平倉！✅ 收益率： +506.67🛍 （利潤翻五倍） 持倉時間：9個小時33分鐘✔️",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "50000",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-09T14:23:50Z",
+            "body": "#ENA    TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:553,550"
+          }
+        },
+        {
+          "digest": "3ec2f7500e3e50885f0c",
+          "msgId": 554,
+          "phase": "update",
+          "symbol": "IOTX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T16:01:48+00:00",
+          "at": "2026-12-09T16:01:48+00:00",
+          "entry": "市价",
+          "stopLoss": "50000",
+          "targets": [
+            "47798"
+          ],
+          "preview": "#IOTX 市价进空 槓桿建議：穩健50x 激進150x 第一止盈：47798 第二止盈：47251 第三止盈：46126 止損：50000 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "50000",
+            "targets": [
+              "47798"
+            ],
+            "signalAt": "2026-12-09T16:01:48Z",
+            "body": "#IOTX  市价进空\n第一止盈：47798\n第二止盈：47251\n第三止盈：46126\n止損：50000\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:554,550"
+          }
+        },
+        {
+          "digest": "a98765275e2555f77d40",
+          "msgId": 555,
+          "phase": "full",
+          "symbol": "IOTX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T16:05:01+00:00",
+          "at": "2026-12-09T16:05:01+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0046",
+          "targets": [
+            "0.00399"
+          ],
+          "preview": "第一止盈：0.00399 第二止盈：0.0038 第三止盈：0.00356 止损：0.0046 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 槓桿建議：穩健50x 激進150x 第一止盈：47798 第二止盈：47251 第三止盈：46126 止損：50000 #IOTX 市價進空 槓桿建議：穩健20x 激進5…",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.0046",
+            "targets": [
+              "0.00399"
+            ],
+            "signalAt": "2026-12-09T16:05:01Z",
+            "body": "第一止盈：0.00399\n第二止盈：0.0038\n第三止盈：0.00356\n止损：0.0046\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n第一止盈：47798\n第二止盈：47251\n第三止盈：46126\n止損：50000\n#IOTX  市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:555,554,550"
+          }
+        },
+        {
+          "digest": "590bae0c37f3fc273b2d",
+          "msgId": 563,
+          "phase": "full",
+          "symbol": "IOTX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T17:14:51+00:00",
+          "at": "2026-12-09T17:14:51+00:00",
+          "entry": "价。",
+          "stopLoss": "0.0046",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#IOTX TP1觸发止盈平仓！✅ #IOTX 市價進空 槓桿建議：穩健20x 激進50x 第一止盈：0.00399 第二止盈：0.0038 第三止盈：0.00356 止損：0.0046 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.10） 收益率：+214.98🛍 槓桿：50x…",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.0046",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-09T17:14:51Z",
+            "body": "#IOTX       TP1觸发止盈平仓！✅\n#IOTX  市價進空\n第一止盈：0.00399\n第二止盈：0.0038\n第三止盈：0.00356\n止損：0.0046\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:563,555,554"
+          }
+        },
+        {
+          "digest": "5ad02e7470b62b2919de",
+          "msgId": 569,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:36:29+00:00",
+          "at": "2026-12-10T01:36:29+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#ENA TP3觸發止盈平倉！✅ 收益率： +718.53🛍 （利潤翻七倍） 持倉時間：17個小時1分鐘✔️",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T01:36:29Z",
+            "body": "#ENA    TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:569"
+          }
+        },
+        {
+          "digest": "8b9a2683a39298bcd2df",
+          "msgId": 570,
+          "phase": "update",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:37:13+00:00",
+          "at": "2026-12-10T01:37:13+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#ENA TP3觸发止盈平仓！✅ Seven獨家內部策略👑（12.10） #IOTX TP1觸發止盈平倉！✅ 收益率：+214.98🛍 槓桿：50x🕯 持倉時間：1個小時7分鐘✔️ Seven老師獨家策略群入口🔻 收益率： +718.53🛍 （利潤翻七倍） 持倉時間：17個小時1分鐘✔️ #IOTX TP2觸發止盈平…",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T01:37:13Z",
+            "body": "#ENA    TP3觸发止盈平仓！✅\n#IOTX       TP1觸發止盈平倉！✅\n#IOTX     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:569,570,563"
+          }
+        },
+        {
+          "digest": "a06a7d8b7c8ec56c6c2d",
+          "msgId": 571,
+          "phase": "initial",
+          "symbol": "IOTX",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:38:08+00:00",
+          "at": "2026-12-10T01:38:08+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#IOTX TP3觸發止盈平倉！✅ 收益率： +724.23🛍 （利潤翻七倍） 持倉時間：8個小時59分鐘✔️",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T01:38:08Z",
+            "body": "#IOTX     TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:571,570,563"
+          }
+        },
+        {
+          "digest": "3023fb3710e7f235dcbb",
+          "msgId": 572,
+          "phase": "update",
+          "symbol": "IOTX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:04:37+00:00",
+          "at": "2026-12-10T02:04:37+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#IOTX TP3觸发止盈平仓！✅ Seven獨家內部策略👑（12.10） #IOTX TP1觸發止盈平倉！✅ 收益率：+214.98🛍 槓桿：50x🕯 持倉時間：1個小時7分鐘✔️ Seven老師獨家策略群入口🔻 #IOTX TP2觸發止盈平倉！✅ 收益率： +435.98🛍 （利潤翻四倍） 收益率： +724.2…",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T02:04:37Z",
+            "body": "#IOTX     TP3觸发止盈平仓！✅\n#IOTX       TP1觸發止盈平倉！✅\n#IOTX     TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:571,570,563,572"
+          }
+        },
+        {
+          "digest": "6c45c28561e97a71d8a1",
+          "msgId": 573,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:09:05+00:00",
+          "at": "2026-12-10T02:09:05+00:00",
+          "entry": "价。",
+          "stopLoss": "1420",
+          "targets": [
+            "1486"
+          ],
+          "preview": "第一止盈：1486 第二止盈：1503 第三止盈：1530 止损：1420 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #ETH 市價進多 槓桿建議：穩健50x 激進150x",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1420",
+            "targets": [
+              "1486"
+            ],
+            "signalAt": "2026-12-10T02:09:05Z",
+            "body": "第一止盈：1486\n第二止盈：1503\n第三止盈：1530\n止损：1420\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#ETH   市價進多",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:573,572"
+          }
+        },
+        {
+          "digest": "cb396d840be5f2b0e010",
+          "msgId": 577,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:40:30+00:00",
+          "at": "2026-12-10T02:40:30+00:00",
+          "entry": "市价",
+          "stopLoss": "1420",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ETH TP1觸发止盈平仓！✅ #ETH 市價進多 槓桿建議：穩健50x 激進150x 第一止盈：1486 第二止盈：1503 第三止盈：1530 止損：1420 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 #ETH 📈 Seven獨家內部策略👑（12.10第二單） 收益率：+161.19🛍 槓桿：150x…",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1420",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-10T02:40:30Z",
+            "body": "#ETH     TP1觸发止盈平仓！✅\n#ETH   市價進多\n第一止盈：1486\n第二止盈：1503\n第三止盈：1530\n止損：1420\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#ETH  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:577,575,573,572"
+          }
+        },
+        {
+          "digest": "97a3ba44a9293e182b1c",
+          "msgId": 578,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-10T08:18:23+00:00",
+          "at": "2026-12-10T08:18:23+00:00",
+          "entry": "市价",
+          "stopLoss": "1420",
+          "targets": [
+            "1486"
+          ],
+          "preview": "#POWER 市价进空 槓桿建議：穩健50x 激進150x 第一止盈：1486 第二止盈：1503 第三止盈：1530 止損：1420 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1420",
+            "targets": [
+              "1486"
+            ],
+            "signalAt": "2026-12-10T08:18:23Z",
+            "body": "#POWER  市价进空\n第一止盈：1486\n第二止盈：1503\n第三止盈：1530\n止損：1420\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:578,573"
+          }
+        },
+        {
+          "digest": "eca8c6dd41fa0d43835f",
+          "msgId": 585,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-10T08:43:33+00:00",
+          "at": "2026-12-10T08:43:33+00:00",
+          "entry": "价。",
+          "stopLoss": "0.108",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#POWER TP2觸发止盈平仓！✅ #POWER 市價進空 槓桿建議：穩健20x 第一止盈：0.0888 第二止盈：0.084 第三止盈：0.0745 止損：0.108 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.10第三單） #POWER TP1觸發止盈平倉！✅ 收益率：+…",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.108",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-10T08:43:33Z",
+            "body": "#POWER      TP2觸发止盈平仓！✅\n#POWER  市價進空\n第一止盈：0.0888\n第二止盈：0.084\n第三止盈：0.0745\n止損：0.108\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#POWER    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:585,583,580,578"
+          }
+        },
+        {
+          "digest": "0b729b11ec034e1d6363",
+          "msgId": 592,
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T13:20:29+00:00",
+          "at": "2026-12-10T13:20:29+00:00",
+          "entry": "价。",
+          "stopLoss": "0.108",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER TP3觸發止盈平倉！✅ 收益率： +411.51🛍 （利潤翻四倍） 持倉時間：4個小時47分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "0.108",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T13:20:29Z",
+            "body": "#POWER      TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:592,585,583,580"
+          }
+        },
+        {
+          "digest": "67e89babcd3a3a968a54",
+          "msgId": 593,
+          "phase": "update",
+          "symbol": "WOO",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T02:21:09+00:00",
+          "at": "2026-12-11T02:21:09+00:00",
+          "entry": "市价",
+          "stopLoss": "0.108",
+          "targets": [
+            "0.0888"
+          ],
+          "preview": "#WOO 市价进空 槓桿建議：穩健20x 第一止盈：0.0888 第二止盈：0.084 第三止盈：0.0745 止損：0.108 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "WOO",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.108",
+            "targets": [
+              "0.0888"
+            ],
+            "signalAt": "2026-12-11T02:21:09Z",
+            "body": "#WOO   市价进空\n第一止盈：0.0888\n第二止盈：0.084\n第三止盈：0.0745\n止損：0.108\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:593,580"
+          }
+        },
+        {
+          "digest": "0ecb22c0c72708dba07e",
+          "msgId": 594,
+          "phase": "full",
+          "symbol": "WOO",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T02:25:15+00:00",
+          "at": "2026-12-11T02:25:15+00:00",
+          "entry": "价。",
+          "stopLoss": "0.01688",
+          "targets": [
+            "0.01222"
+          ],
+          "preview": "第一止盈：0.01222 第二止盈：0.01131 第三止盈：0.0077 止损：0.01688 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #WOO 市價進空 槓桿建議：穩健5x",
+          "cardPayload": {
+            "symbol": "WOO",
+            "direction": "short",
+            "entry": "价。",
+            "stopLoss": "0.01688",
+            "targets": [
+              "0.01222"
+            ],
+            "signalAt": "2026-12-11T02:25:15Z",
+            "body": "第一止盈：0.01222\n第二止盈：0.01131\n第三止盈：0.0077\n止损：0.01688\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#WOO   市價進空",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:594,593"
+          }
+        },
+        {
+          "digest": "3ba78937df79bd51f4ff",
+          "msgId": 595,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T03:29:38+00:00",
+          "at": "2026-12-11T03:29:38+00:00",
+          "entry": "市价",
+          "stopLoss": "0.01688",
+          "targets": [
+            "0.01222"
+          ],
+          "preview": "#BTC 市价进多 槓桿建議：穩健5x 第一止盈：0.01222 第二止盈：0.01131 第三止盈：0.0077 止損：0.01688 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.01688",
+            "targets": [
+              "0.01222"
+            ],
+            "signalAt": "2026-12-11T03:29:38Z",
+            "body": "#BTC   市价进多\n第一止盈：0.01222\n第二止盈：0.01131\n第三止盈：0.0077\n止損：0.01688\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:595,594"
+          }
+        },
+        {
+          "digest": "6c09f29827eada28281f",
+          "msgId": 600,
+          "phase": "full",
+          "symbol": "TAG",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T06:40:28+00:00",
+          "at": "2026-12-11T06:40:28+00:00",
+          "entry": "市价",
+          "stopLoss": "45120",
+          "targets": [
+            "47144"
+          ],
+          "preview": "#TAG 市价进空 槓桿建議：穩健5x 第一止盈：0.01222 第二止盈：0.01131 第三止盈：0.0077 止損：0.01688 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健50x 激進150x 第一止盈：47144 第二止盈：47620 第三止盈：49000 止損：45120",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "45120",
+            "targets": [
+              "47144"
+            ],
+            "signalAt": "2026-12-11T06:40:28Z",
+            "body": "#TAG   市价进空\n第一止盈：0.01222\n第二止盈：0.01131\n第三止盈：0.0077\n止損：0.01688\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：47144\n第二止盈：47620\n第三止盈：49000\n止損：45120",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:600,596,594"
+          }
+        },
+        {
+          "digest": "81d26a7d171c4f361a55",
+          "msgId": 603,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T07:38:32+00:00",
+          "at": "2026-12-11T07:38:32+00:00",
+          "entry": "市价",
+          "stopLoss": "0.000986",
+          "targets": [
+            "0.000811"
+          ],
+          "preview": "#AT 市价进多 （轻仓）風險很大 注意仓位 槓桿建議：穩健5x 第一止盈：0.01222 第二止盈：0.01131 第三止盈：0.0077 止損：0.01688 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健50x 激進150x 第一止盈：47144 第二止盈：47620 第三止盈：49000 …",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.000986",
+            "targets": [
+              "0.000811"
+            ],
+            "signalAt": "2026-12-11T07:38:32Z",
+            "body": "#AT   市价进多  （轻仓）風險很大 注意仓位\n第一止盈：0.01222\n第二止盈：0.01131\n第三止盈：0.0077\n止損：0.01688\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：47144\n第二止盈：47620\n第三止盈：49000\n止損：45120\n第一止盈：0.000811\n第二止盈：0.000765\n第三止盈：0.00068\n止損：0.000986",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:603,601,596,594"
+          }
+        },
+        {
+          "digest": "e88b098fb28b8a7ebcd8",
+          "msgId": 611,
+          "phase": "initial",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T07:52:37+00:00",
+          "at": "2026-12-11T07:52:37+00:00",
+          "entry": "价。",
+          "stopLoss": "先不帶 要出我會通知",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.11第二單） #TAG TP1觸發止盈平倉！✅ 收益率：+104.25🛍 槓桿：20x🕯 持倉時間：1個小時4分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "先不帶 要出我會通知",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-11T07:52:37Z",
+            "body": "#TAG    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:611,605,604"
+          }
+        },
+        {
+          "digest": "793e2217c801ea7708f8",
+          "msgId": 613,
+          "phase": "update",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T08:04:50+00:00",
+          "at": "2026-12-11T08:04:50+00:00",
+          "entry": "价。",
+          "stopLoss": "先不帶 要出我會通知",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#TAG TP1觸发止盈平仓！✅ 槓桿建議：穩健20x 激進50x 第一止盈：0.115 第二止盈：0.122 第三止盈：0.126 止損：先不帶 要出我會通知 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 Seven獨家內部策略👑（12.11第一單） #AT TP1觸發止盈平倉！✅ 收益率：+235.72🛍 …",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": "价。",
+            "stopLoss": "先不帶 要出我會通知",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-11T08:04:50Z",
+            "body": "#TAG    TP1觸发止盈平仓！✅\n第一止盈：0.115\n第二止盈：0.122\n第三止盈：0.126\n止損：先不帶 要出我會通知\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n#AT    TP1觸發止盈平倉！✅\n#AT          TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:611,605,604,613,610"
+          }
+        },
+        {
+          "digest": "f6c35b8a7e9254606bd5",
+          "msgId": 620,
+          "phase": "initial",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T09:09:02+00:00",
+          "at": "2026-12-11T09:09:02+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#TAG TP2觸發止盈平倉！✅ 收益率： +211.78🛍 （利潤翻兩倍） 持倉時間：1個小時59分鐘✔️",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-11T09:09:02Z",
+            "body": "#TAG        TP2觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:620,611"
+          }
+        },
+        {
+          "digest": "fb4ced955f63a7271b3a",
+          "msgId": 622,
+          "phase": "update",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T09:22:44+00:00",
+          "at": "2026-12-11T09:22:44+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#TAG TP2觸发止盈平仓！✅ 收益率： +211.78🛍 （利潤翻兩倍） 持倉時間：1個小時59分鐘✔️ #TAG TP3觸發止盈平倉！✅ 收益率： +410.47🛍 （利潤翻四倍） 持倉時間：2個小時33分鐘✔️",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-11T09:22:44Z",
+            "body": "#TAG        TP2觸发止盈平仓！✅\n#TAG        TP3觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:620,611,622"
+          }
+        },
+        {
+          "digest": "68fbfc8dae3bca7d08ac",
+          "msgId": 626,
+          "phase": "initial",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T10:04:15+00:00",
+          "at": "2026-12-11T10:04:15+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#BTC 📈",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-11T10:04:15Z",
+            "body": "#BTC  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:626"
+          }
+        },
+        {
+          "digest": "d117ece72814a2701008",
+          "msgId": 630,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T11:30:52+00:00",
+          "at": "2026-12-11T11:30:52+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTC TP1觸发止盈平仓！✅ #BTC 📈 Seven獨家內部策略👑（12.11第三單） 收益率：+141.72🛍 槓桿：150x🕯 持倉時間：7個小時48分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-11T11:30:52Z",
+            "body": "#BTC    TP1觸发止盈平仓！✅\n#BTC  📈",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:630,626"
+          }
+        },
+        {
+          "digest": "d9438ba772e20ae00784",
+          "msgId": 632,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T04:05:05+00:00",
+          "at": "2026-12-12T04:05:05+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#BTC TP2觸发止盈平仓！✅ #BTC 📈 Seven獨家內部策略👑（12.11第三單） #BTC TP1觸發止盈平倉！✅ 收益率：+141.72🛍 槓桿：150x🕯 持倉時間：7個小時48分鐘✔️ Seven老師獨家策略群入口🔻 收益率： +303.40🛍 （利潤翻三倍） 持倉時間：22個小時✔️",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-12T04:05:05Z",
+            "body": "#BTC        TP2觸发止盈平仓！✅\n#BTC  📈\n#BTC    TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:632,630,626"
+          }
+        },
+        {
+          "digest": "d5d6397ff2d53cc08648",
+          "msgId": 633,
+          "phase": "initial",
+          "symbol": "BTW",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T06:21:58+00:00",
+          "at": "2026-12-12T06:21:58+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#BTW 市價進多 (輕倉）",
+          "cardPayload": {
+            "symbol": "BTW",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-12T06:21:58Z",
+            "body": "#BTW  市價進多   (輕倉）",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:633"
+          }
+        },
+        {
+          "digest": "f73d3e20450a5e01fbf4",
+          "msgId": 635,
+          "phase": "update",
+          "symbol": "BTW",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T06:25:30+00:00",
+          "at": "2026-12-12T06:25:30+00:00",
+          "entry": "价。",
+          "stopLoss": "1.98",
+          "targets": [
+            "3.6048"
+          ],
+          "preview": "第一止盈：3.6048 第二止盈：3.9657 第三止盈：4.9 止损：1.98 穩健操作建議：第一止盈觸发後 將止损价移至进场价。 #BTW 市價進多 (輕倉） 槓桿建議：穩健5x",
+          "cardPayload": {
+            "symbol": "BTW",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "1.98",
+            "targets": [
+              "3.6048"
+            ],
+            "signalAt": "2026-12-12T06:25:30Z",
+            "body": "第一止盈：3.6048\n第二止盈：3.9657\n第三止盈：4.9\n止损：1.98\n穩健操作建議：第一止盈觸发後 將止损价移至进场价。\n#BTW  市價進多   (輕倉）",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:635,633"
+          }
+        },
+        {
+          "digest": "bd2d9309b5debb812a8e",
+          "msgId": 636,
+          "phase": "full",
+          "symbol": "XPL",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-12T06:28:50+00:00",
+          "at": "2026-12-12T06:28:50+00:00",
+          "entry": "市价",
+          "stopLoss": "1.98",
+          "targets": [
+            "3.6048"
+          ],
+          "preview": "#XPL 市价进空 槓桿建議：穩健5x 第一止盈：3.6048 第二止盈：3.9657 第三止盈：4.9 止損：1.98 穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+          "cardPayload": {
+            "symbol": "XPL",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1.98",
+            "targets": [
+              "3.6048"
+            ],
+            "signalAt": "2026-12-12T06:28:50Z",
+            "body": "#XPL  市价进空\n第一止盈：3.6048\n第二止盈：3.9657\n第三止盈：4.9\n止損：1.98\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:636,635"
+          }
+        },
+        {
+          "digest": "1dd3d2ea18fc4dc0cad4",
+          "msgId": 642,
+          "phase": "full",
+          "symbol": "BTW",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T08:27:02+00:00",
+          "at": "2026-12-12T08:27:02+00:00",
+          "entry": "价。",
+          "stopLoss": "0.028",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTW TP1觸发止盈平仓！✅ #BTW 市價進多 (輕倉） 槓桿建議：穩健5x 第一止盈：3.6048 第二止盈：3.9657 第三止盈：4.9 止損：1.98 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健20x 激進50x 第一止盈：0.02408 第二止盈：0.023 第三止盈：0.02…",
+          "cardPayload": {
+            "symbol": "BTW",
+            "direction": "long",
+            "entry": "价。",
+            "stopLoss": "0.028",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-12T08:27:02Z",
+            "body": "#BTW   TP1觸发止盈平仓！✅\n#BTW  市價進多   (輕倉）\n第一止盈：3.6048\n第二止盈：3.9657\n第三止盈：4.9\n止損：1.98\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.02408\n第二止盈：0.023\n第三止盈：0.0215\n止損：0.028",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:642,637,635,633"
+          }
+        },
+        {
+          "digest": "1f56aad669377f2e90e7",
+          "msgId": 646,
+          "phase": "full",
+          "symbol": "BTW",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T10:26:11+00:00",
+          "at": "2026-12-12T10:26:11+00:00",
+          "entry": "市价",
+          "stopLoss": "0.028",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#BTW 🔼🔼 槓桿建議：穩健5x 第一止盈：3.6048 第二止盈：3.9657 第三止盈：4.9 止損：1.98 穩健操作建議：第一止盈觸發後 將止損價移至進場價。 槓桿建議：穩健20x 激進50x 第一止盈：0.02408 第二止盈：0.023 第三止盈：0.0215 止損：0.028 Seven獨家內部策略👑…",
+          "cardPayload": {
+            "symbol": "BTW",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.028",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-12T10:26:11Z",
+            "body": "#BTW   🔼🔼\n第一止盈：3.6048\n第二止盈：3.9657\n第三止盈：4.9\n止損：1.98\n穩健操作建議：第一止盈觸發後 將止損價移至進場價。\n第一止盈：0.02408\n第二止盈：0.023\n第三止盈：0.0215\n止損：0.028\n#BTW   TP1觸發止盈平倉！✅",
+            "channelId": "-1004431244373",
+            "sourceRef": "tg:-1004431244373:646,642,637,635"
+          }
+        }
+      ],
+      "incremental": {
+        "fetchGaps": 1,
+        "messagesFetchedNew": 472,
+        "messagesSkippedExisting": 0,
+        "messagesReplayed": 472,
+        "messagesInWindow": 472
+      },
+      "dedupDropped": 84,
+      "error": null
+    }
+  ],
+  "ranking": [
+    {
+      "chatId": "-1004431244373",
+      "name": "-1004431244373",
+      "cardEmitCount": 148,
+      "parsedSignalCount": 148,
+      "tradeLikeCount": 232,
+      "messageCount": 438
+    }
+  ]
+}

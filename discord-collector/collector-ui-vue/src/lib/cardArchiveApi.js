@@ -75,6 +75,14 @@ export async function fetchArchiveCards(opts = {}) {
   };
 }
 
+/** 特别关注频道 id（Telegram chatId + copy_lead_*） */
+export async function fetchFavoriteArchiveChannelIds() {
+  const res = await fetch("/api/cards/favorite-channels");
+  const j = await readOkJson(res, "加载特别关注频道失败");
+  const list = Array.isArray(j.channelIds) ? j.channelIds : [];
+  return list.map((x) => String(x ?? "").trim()).filter(Boolean);
+}
+
 /** @param {import("./cardArchiveApi.js").ArchiveCard} card */
 export function canDeleteArchiveCard(card) {
   const st = String(card?.sourceType ?? "").trim().toLowerCase();

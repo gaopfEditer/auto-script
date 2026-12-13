@@ -1,6 +1,7 @@
 /**
  * 从 python-ai-operate 拉取币安带单卡片与回合汇总，写入 data/binance-copy-sig。
  */
+import { compareRankRowsByTotalPnl } from "./copy-lead-rank-sort.js";
 import { createLogger } from "./logger.js";
 import { config } from "./config.js";
 import {
@@ -17,6 +18,7 @@ import {
   isCopySettlementOpen,
 } from "./binance-copy-open-snapshot.js";
 import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
+import { applyCopyExcursionPricesToRow } from "./binance-copy-exit-resolve.js";
 import {
   buildCopyLeadProfile,
   mergeEnabledCopyLeadsIntoRankList,
@@ -217,8 +219,9 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     row.ref_entry_px = pricing.refEntry;
     row.entry_px_kind = pricing.entry_px_kind ?? "mark_at_open";
   }
-  if (snapshotOverlay) return applyCopySnapshotOverlay(row, snapshotOverlay);
-  return row;
+  const withPrices = applyCopyExcursionPricesToRow(row, card);
+  if (snapshotOverlay) return applyCopySnapshotOverlay(withPrices, snapshotOverlay);
+  return withPrices;
 }
 
 /**
@@ -244,7 +247,10 @@ function buildRankPayload(cards, leadNames, extras = {}) {
     const pay = buildBloggerPayload(name, leadCards, null, {}, {}, { sigRange, leadId: lid });
     const s = pay.stat;
     const count = Number(s.count) || 0;
-    const total_pnl_pct = bloggerCumulativeReturnPct(pay);
+    const officialR = Number(s.r);
+    const total_pnl_pct =
+      bloggerCumulativeReturnPct(pay) ??
+      (Number.isFinite(officialR) ? Math.round(officialR * 100) / 100 : null);
     return {
       name,
       leadId: lid,
@@ -258,7 +264,7 @@ function buildRankPayload(cards, leadNames, extras = {}) {
       ranked: count >= minCount,
     };
   });
-  list.sort((a, b) => (b.r || 0) - (a.r || 0));
+  list.sort(compareRankRowsByTotalPnl);
   const open = (cards || []).filter((c) => isCopySettlementOpen(c)).length;
   return {
     list,
@@ -631,6 +637,12 @@ export async function syncBinanceCopySigLocal(opts = {}) {
         bloggerLeadId,
       });
       await saveBinanceCopySigBlogger(name, range, blogger);
+      try {
+        const { persistBloggerDisplayCache } = await import("./kolvip-sig-blogger-display-persist.js");
+        await persistBloggerDisplayCache(name, range, "binance_copy", blogger, syncedAt);
+      } catch {
+        /* optional */
+      }
       bloggersDone += 1;
       allNames.add(name);
     }
@@ -659,7 +671,40 @@ export async function syncBinanceCopySigLocal(opts = {}) {
       : "币安带单 bapi · 开平配对回合（Console enrich）",
   });
 
-  return { ok: true, ...meta, bloggerCount: allNames.size, bloggersDone, nightlyOpenSnapshots };
+  /** @type {Record<string, unknown>} */
+  let cardsArchive = { skipped: true, reason: "not_run" };
+  try {
+    const { syncOperateCopyCardsToArchive } = await import("./binance-copy-cards-archive-sync.js");
+    cardsArchive = await syncOperateCopyCardsToArchive(mergedPool, {});
+  } catch (e) {
+    log.warn(`带单卡归档 /cards: ${/** @type {Error} */ (e).message}`);
+    cardsArchive = { ok: false, error: /** @type {Error} */ (e).message };
+  }
+
+  /** @type {Record<string, unknown>} */
+  let copyLeadProfiles = { skipped: true };
+  try {
+    const { refreshCopyLeadProfilesCatalog } = await import("./copy-lead-profiles-store.js");
+    const cat = await refreshCopyLeadProfilesCatalog();
+    copyLeadProfiles = {
+      ok: true,
+      count: Array.isArray(cat.leads) ? cat.leads.length : 0,
+      nextReviewAt: cat.nextReviewAt,
+    };
+  } catch (e) {
+    log.warn(`带单员画像归档: ${/** @type {Error} */ (e).message}`);
+    copyLeadProfiles = { ok: false, error: /** @type {Error} */ (e).message };
+  }
+
+  return {
+    ok: true,
+    ...meta,
+    bloggerCount: allNames.size,
+    bloggersDone,
+    nightlyOpenSnapshots,
+    cardsArchive,
+    copyLeadProfiles,
+  };
 }
 
 /**

@@ -362,7 +362,7 @@ export const config = {
     String(process.env.CARD_TOAST_POSITION ?? "bottom-right").toLowerCase() === "top-right"
       ? "top-right"
       : "bottom-right",
-  collectUiPort: Number(process.env.COLLECTOR_UI_PORT ?? 3851),
+  collectUiPort: Number(process.env.COLLECTOR_UI_PORT ?? 5178),
   requiredTopLevelKeys: (process.env.COLLECTOR_REQUIRED_KEYS ?? "")
     .split(",")
     .map((s) => s.trim())

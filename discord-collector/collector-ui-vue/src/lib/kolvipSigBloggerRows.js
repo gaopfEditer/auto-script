@@ -1,5 +1,9 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
 import { buildOpenNotionalMeta, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
+import {
+  annotateBloggerRowYieldAnomaly,
+  rowCountsForYieldStats,
+} from "./kolvipSigYieldAnomaly.js";
 
 /** @param {unknown} raw */
 function blankTime(raw) {
@@ -53,8 +57,30 @@ export function sanitizeHistoryRowCloseFields(row) {
   }
 
   if (isSettled) {
+    if (
+      hasExit &&
+      Number.isFinite(openMs) &&
+      Number.isFinite(closeMs) &&
+      closeMs < openMs - 60_000
+    ) {
+      const aligned = tryAlignCloseMsToOpenTimeline(openMs, closeMs);
+      if (aligned >= openMs - 60_000) {
+        next.close_time = new Date(aligned).toISOString();
+      }
+      return next;
+    }
     if (closeMissing) {
+      if (hasExit) {
+        return next;
+      }
       next.close_time = null;
+    } else if (
+      Number.isFinite(openMs) &&
+      Number.isFinite(closeMs) &&
+      closeMs < openMs - 60_000
+    ) {
+      next.close_time = null;
+      next.exit_px = null;
     } else if (closeLooksCopied && exitLooksCopied) {
       next.close_time = null;
       next.exit_px = null;
@@ -70,6 +96,16 @@ export function sanitizeHistoryRowCloseFields(row) {
 }
 
 const MS_HOUR = 3_600_000;
+const MS_8H = 8 * MS_HOUR;
+
+/** @param {number} openMs @param {number} closeMs */
+function tryAlignCloseMsToOpenTimeline(openMs, closeMs) {
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs >= openMs - 60_000) {
+    return closeMs;
+  }
+  const shifted = closeMs + MS_8H;
+  return shifted >= openMs - 60_000 ? shifted : closeMs;
+}
 
 export const MERGE_OPEN_WINDOW_MS = MS_HOUR;
 export const MERGE_TAG_ADD = "短期加仓";
@@ -96,12 +132,67 @@ export function rowSymbolKey(row) {
  * @returns {"long"|"short"|"unknown"}
  */
 export function rowSideKind(side) {
-  const raw = String(side ?? "").toLowerCase();
-  if (raw === "long" || raw === "1" || raw === "buy" || raw === "多") return "long";
-  if (raw === "short" || raw === "-1" || raw === "sell" || raw === "空") return "short";
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "long";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "short";
+  const raw = plain.toLowerCase();
+  if (raw === "long" || raw === "1" || raw === "buy") {
+    return "long";
+  }
+  if (raw === "short" || raw === "-1" || raw === "sell") {
+    return "short";
+  }
+  if (/做多|开多|偏多|多单/.test(plain)) return "long";
+  if (/做空|开空|偏空|空单/.test(plain)) return "short";
   const n = Number(side);
   if (Number.isFinite(n)) return n > 0 ? "long" : "short";
   return "unknown";
+}
+
+/** @param {unknown} side */
+export function formatBloggerSideLabel(side) {
+  const plain = String(side ?? "").trim();
+  if (plain === "多" || plain === "做多" || plain === "开多") return "多";
+  if (plain === "空" || plain === "做空" || plain === "开空") return "空";
+  const raw = plain.toLowerCase();
+  if (raw === "mixed") return "多/空";
+  const kind = rowSideKind(side);
+  if (kind === "long") return "多";
+  if (kind === "short") return "空";
+  return "–";
+}
+
+/** @param {unknown} side */
+export function isBloggerSideLong(side) {
+  const raw = String(side ?? "").trim().toLowerCase();
+  if (raw === "mixed") return true;
+  const kind = rowSideKind(side);
+  if (kind === "long") return true;
+  if (kind === "short") return false;
+  return Number(side) > 0;
+}
+
+/**
+ * 结算价相对入场与 outcome 推断方向（修正库里 direction 与价路径不一致）。
+ * @param {unknown} outcome
+ * @param {number} entry
+ * @param {number} exit
+ */
+export function inferSideFromOutcomeAndPrices(outcome, entry, exit) {
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) {
+    return null;
+  }
+  const up = exit > entry * 1.000_001;
+  const down = exit < entry * 0.999_999;
+  if (!up && !down) return null;
+  const oc = String(outcome ?? "").toLowerCase();
+  const win = oc === "take_profit";
+  const loss = oc === "stop_loss";
+  if (win && down) return "short";
+  if (win && up) return "long";
+  if (loss && up) return "short";
+  if (loss && down) return "long";
+  return null;
 }
 
 /**
@@ -135,19 +226,84 @@ export function reconcileBloggerRowYield(row) {
   const next = { ...row };
   const r = Number(next.r);
   const pnl = Number(next.pnl_pct);
-  const fromPx = priceMovePnlPct(next);
   const status = String(next.status ?? "");
   const isOpen = status === "open" || next.settlement_state === "unsettled" || next.pnl_kind === "snapshot";
+  const entryN = Number(next.entry_px ?? next.entry_price);
+  const exitN = Number(next.exit_px ?? next.exit_price);
+  if (
+    !isOpen &&
+    next.side_locked !== true &&
+    Number.isFinite(entryN) &&
+      entryN > 0 &&
+      Number.isFinite(exitN) &&
+      exitN > 0
+  ) {
+    const inferred = inferSideFromOutcomeAndPrices(
+      next.outcome ?? (status === "done" ? "take_profit" : ""),
+      entryN,
+      exitN,
+    );
+    if (inferred) {
+      const label = inferred === "short" ? "空" : "多";
+      if (rowSideKind(next.side) !== inferred) {
+        next.side = label;
+        next.side_inferred_from_prices = true;
+      }
+    }
+  }
+
+  const fromPx = priceMovePnlPct(next);
+
+  /** 币安带单镜像行：盈亏以 Operate copy_settlement 的 ROE 为准，不用价幅覆盖。 */
+  const copyTradeRow =
+    String(next.lead_id ?? "").trim() !== "" ||
+    String(next.sourceTag ?? "") === "实时带单" ||
+    String(next.sourceTag ?? "") === "币安带单";
+
+  if (
+    !isOpen &&
+    (!Number.isFinite(exitN) || exitN <= 0) &&
+    Number.isFinite(pnl) &&
+    Math.abs(pnl) > 20
+  ) {
+    if (next.pnl_pct_leveraged == null) next.pnl_pct_leveraged = pnl;
+    next.pnl_pct = null;
+    next.r = null;
+    next.yield_missing_exit = true;
+  }
 
   if (fromPx != null) {
+    const pnlMissing = !Number.isFinite(pnl);
+    if (copyTradeRow && !pnlMissing && !isOpen) {
+      if (next.yield_basis == null) next.yield_basis = "copy_settlement_roe";
+    } else {
     const rMissing = !Number.isFinite(r);
     const rZeroed = Number.isFinite(r) && Math.abs(r) < 0.0001 && Math.abs(fromPx) > 0.02;
-    const pnlMissing = !Number.isFinite(pnl);
     const pnlZeroed = Number.isFinite(pnl) && Math.abs(pnl) < 0.0001 && Math.abs(fromPx) > 0.02;
-    if (pnlMissing || pnlZeroed) next.pnl_pct = fromPx;
-    if (!isOpen && (rMissing || rZeroed) && (pnlMissing || pnlZeroed)) {
+    const signMismatch =
+      !pnlMissing &&
+      Math.sign(pnl) !== 0 &&
+      Math.sign(fromPx) !== 0 &&
+      Math.sign(pnl) !== Math.sign(fromPx);
+    const leverageSkew =
+      !pnlMissing &&
+      (Math.abs(pnl) > Math.max(25, Math.abs(fromPx) * 1.8 + 0.5) ||
+        (Math.abs(pnl) > 15 && Math.abs(fromPx) < 8 && Math.abs(pnl) > Math.abs(fromPx) * 2.5));
+    const preferPx =
+      pnlMissing ||
+      pnlZeroed ||
+      (!isOpen && (signMismatch || leverageSkew || Number.isFinite(exitN)));
+    if (preferPx) {
+      if (leverageSkew || signMismatch) {
+        if (Number.isFinite(pnl)) next.pnl_pct_leveraged = pnl;
+      }
+      next.pnl_pct = fromPx;
+      next.yield_basis = "price_move_1x";
+    }
+    if (!isOpen && (rMissing || rZeroed || preferPx)) {
       next.r = fromPx;
       next.r_from_prices = true;
+    }
     }
   }
 
@@ -158,6 +314,26 @@ export function reconcileBloggerRowYield(row) {
       next.r = null;
     }
   }
+  if (
+    copyTradeRow &&
+    !isOpen &&
+    String(next.status ?? "") === "done" &&
+    Number.isFinite(entryN) &&
+    entryN > 0 &&
+    Number.isFinite(exitN) &&
+    exitN > 0 &&
+    Math.abs(entryN - exitN) / entryN < 1e-6 &&
+    Number.isFinite(pnl2) &&
+    Math.abs(pnl2) > 0.02 &&
+    !next.exit_from_kline &&
+    !next.prices_from_path_excursion
+  ) {
+    next.exit_px_stale_placeholder = true;
+  } else if (next.exit_from_kline) {
+    delete next.exit_px_stale_placeholder;
+  }
+
+  next.side_display = formatBloggerSideLabel(next.side);
   return next;
 }
 
@@ -342,6 +518,27 @@ function clusterAvgExitPx(sorted) {
  * @param {Array<Record<string, unknown>>} sorted earliest-first
  */
 function recomputeMergedClusterYield(sorted) {
+  const copyCluster =
+    sorted.length > 0 &&
+    sorted.every((r) => String(r?.lead_id ?? "").trim() !== "");
+  if (copyCluster) {
+    const pnls = sorted
+      .map((r) => Number(reconcileBloggerRowYield(r).pnl_pct))
+      .filter((p) => Number.isFinite(p));
+    const entryPx = clusterAvgEntryPx(sorted);
+    const isOpen = clusterRowIsOpen(sorted);
+  const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
+    if (pnls.length) {
+      const sum = pnls.reduce((s, v) => s + v, 0);
+      const val = Math.round(sum * 100) / 100;
+      return {
+        pnl_pct: val,
+        r: isOpen ? null : val,
+        entry_px: entryPx,
+        ...(isOpen ? { mark_price: exitPx } : { exit_px: exitPx }),
+      };
+    }
+  }
   const entryPx = clusterAvgEntryPx(sorted);
   const side = sorted[0]?.side;
   const isOpen = clusterRowIsOpen(sorted);
@@ -456,6 +653,20 @@ function buildMergedClusterRow(cluster) {
  * @param {Array<Record<string, unknown>>} rows
  * @param {{ windowMs?: number }} [opts]
  */
+function shouldMergeBloggerRowCluster(cluster) {
+  if (!Array.isArray(cluster) || cluster.length <= 1) return false;
+  const doneRows = cluster.filter((r) => String(r.status ?? "") === "done");
+  const openRows = cluster.filter((r) => String(r.status ?? "") === "open");
+  if (openRows.length && doneRows.length) return false;
+  if (doneRows.length > 1) {
+    const closeKeys = new Set(
+      doneRows.map((r) => String(r.close_time ?? "").trim()).filter(Boolean),
+    );
+    if (closeKeys.size > 1) return false;
+  }
+  return true;
+}
+
 export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
   const windowMs = Number(opts.windowMs) > 0 ? Number(opts.windowMs) : MERGE_OPEN_WINDOW_MS;
   const list = (Array.isArray(rows) ? rows : []).map((r) => reconcileBloggerRowYield({ ...r }));
@@ -478,7 +689,11 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     let clusterStart = NaN;
     const flush = () => {
       if (!cluster.length) return;
-      out.push(cluster.length === 1 ? cluster[0] : buildMergedClusterRow(cluster));
+      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster)) {
+        for (const row of cluster) out.push(row);
+      } else {
+        out.push(buildMergedClusterRow(cluster));
+      }
       cluster = [];
       clusterStart = NaN;
     };
@@ -546,6 +761,11 @@ export function formatBloggerYieldPct(row, opts = {}) {
   if (refOnly && !row?.exit_from_kline && !row?.entry_from_kline) {
     return `${base}（按参考开仓价）`;
   }
+  const copyDone =
+    String(row?.lead_id ?? "").trim() !== "" && String(row?.status ?? "") === "done";
+  if (copyDone) {
+    return `${base}（ROE）`;
+  }
   return base;
 }
 
@@ -572,6 +792,20 @@ export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) 
 }
 
 /**
+ * @param {Record<string, unknown>|null|undefined} row
+ * @param {(n: number|null|undefined) => string} [fmtPrice]
+ */
+export function formatBloggerExitPx(row, fmtPrice = (n) => String(n ?? "–")) {
+  if (!row || typeof row !== "object") return "–";
+  if (row.exit_px_stale_placeholder && !row.exit_from_kline) return "–";
+  const exit = row.exit_px ?? row.exit_price;
+  if (exit != null && exit !== "" && Number.isFinite(Number(exit)) && Number(exit) > 0) {
+    return fmtPrice(Number(exit));
+  }
+  return "–";
+}
+
+/**
  * @param {Array<Record<string, unknown>>} history
  */
 export function computeCumulativeReturnPct(history) {
@@ -579,6 +813,7 @@ export function computeCumulativeReturnPct(history) {
   let sum = 0;
   let n = 0;
   for (const h of rows) {
+    if (!rowCountsForYieldStats(h)) continue;
     const y = rowDisplayYieldPct(h);
     if (y == null || !Number.isFinite(y)) continue;
     sum += y;
@@ -591,11 +826,65 @@ export function computeCumulativeReturnPct(history) {
 /**
  * @param {Array<Record<string, unknown>>} history
  */
+export function computeHistoryYieldSummary(history) {
+  const rows = Array.isArray(history) ? history : [];
+  let count = 0;
+  for (const h of rows) {
+    if (!rowCountsForYieldStats(h)) continue;
+    const y = rowDisplayYieldPct(h);
+    if (y == null || !Number.isFinite(y)) continue;
+    count += 1;
+  }
+  const total = computeCumulativeReturnPct(history);
+  return { total, count };
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} openRows
+ * @param {number|null|undefined} snapshotTotal
+ */
+function sumOpenFloatingYieldPct(openRows, snapshotTotal) {
+  const rows = Array.isArray(openRows) ? openRows : [];
+  let sum = 0;
+  let has = false;
+  for (const r of rows) {
+    const p = Number(r.pnl_pct);
+    if (Number.isFinite(p)) {
+      sum += p;
+      has = true;
+    }
+  }
+  if (has) return Math.round(sum * 100) / 100;
+  if (snapshotTotal != null && Number.isFinite(Number(snapshotTotal))) {
+    return Math.round(Number(snapshotTotal) * 100) / 100;
+  }
+  return null;
+}
+
+/**
+ * 明细 KPI「累计收益」与榜单 total_pnl_pct：已结算收益 % 之和 + 未平浮动 % 之和。
+ * @param {Array<Record<string, unknown>>} history
+ * @param {Array<Record<string, unknown>>} open
+ * @param {{ snapshotTotal?: number|null }} [opts]
+ */
+export function computeDetailTotalPnlPct(history, open, opts = {}) {
+  const hist = computeCumulativeReturnPct(history);
+  const openTotal = sumOpenFloatingYieldPct(open, opts.snapshotTotal);
+  if (hist == null && openTotal == null) return null;
+  const h = hist ?? 0;
+  const o = openTotal ?? 0;
+  return Math.round((h + o) * 100) / 100;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} history
+ */
 export function computeLocalPayoffRatio(history) {
   const rows = Array.isArray(history) ? history : [];
   const wins = [];
   const losses = [];
   for (const h of rows) {
+    if (!rowCountsForYieldStats(h)) continue;
     const y = rowDisplayYieldPct(h);
     if (y == null || !Number.isFinite(y)) continue;
     if (y > 0.01) wins.push(y);
@@ -618,6 +907,7 @@ export function computeMaxLoseStreak(history) {
   let best = 0;
   let cur = 0;
   for (const h of rows) {
+    if (!rowCountsForYieldStats(h)) continue;
     const y = rowDisplayYieldPct(h);
     if (y != null && Number.isFinite(y) && y < -0.01) {
       cur += 1;
@@ -643,6 +933,13 @@ export function bloggerCumulativeReturnPct(detail) {
   return cum != null && Number.isFinite(Number(cum)) ? Number(cum) : null;
 }
 
+/** Operate 带单镜像：胜率/笔数/盈亏比以 stat 为准，不用 Telegram 价幅 KPI 重算。 */
+export function isCopyLeadOfficialStat(stat) {
+  if (!stat || typeof stat !== "object") return false;
+  const tag = String(stat.sourceTag ?? "");
+  return tag === "实时带单" || tag === "币安带单";
+}
+
 export function enrichBloggerDetailForDisplay(detail) {
   if (!detail || typeof detail !== "object") return detail;
   const out = { ...detail };
@@ -659,11 +956,15 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   let open = openRaw.map((r) => reconcileBloggerRowYield({ ...r }));
   let history = historyRaw.map((r) =>
-    sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
+    annotateBloggerRowYieldAnomaly(
+      sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
+    ),
   );
 
   open = mergeBloggerRowsBySymbolOpenWindow(open);
-  history = mergeBloggerRowsBySymbolOpenWindow(history);
+  history = mergeBloggerRowsBySymbolOpenWindow(
+    history.map((r) => annotateBloggerRowYieldAnomaly({ ...r })),
+  );
 
   if (latestSnap) {
     latestSnap = alignPnlSnapshotLatestToOpenRows(open, latestSnap);
@@ -694,12 +995,39 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (out.stat && typeof out.stat === "object") {
     const stat = { ...out.stat };
-    if (history.length) {
+    const anomN = history.filter((r) => r?.yield_anomaly).length;
+    if (anomN > 0) {
+      stat.yield_anomaly_count = anomN;
+      stat.yield_anomaly_note = `${anomN} 笔价量异常已排除累计收益`;
+    }
+    const copyOfficial = isCopyLeadOfficialStat(stat);
+    if (history.length && !copyOfficial) {
       const ratio = computeLocalPayoffRatio(history);
       if (ratio != null) stat.pl = String(ratio);
-      const cum = computeCumulativeReturnPct(history);
-      if (cum != null) stat.total_pnl_pct = cum;
-    } else {
+      let localCount = 0;
+      let localWins = 0;
+      for (const r of history) {
+        if (String(r.status ?? "") !== "done") continue;
+        const y = rowDisplayYieldPct(r);
+        if (y == null || !Number.isFinite(y)) continue;
+        localCount += 1;
+        if (y > 0.01) localWins += 1;
+      }
+      const telegramKpi =
+        String(stat.sourceTag ?? "") === "Telegram" ||
+        history.some((r) => String(r?.source ?? "").includes("backfill"));
+      if (telegramKpi && localCount > 0) {
+        stat.count = localCount;
+        stat.wins = localWins;
+        stat.losses = localCount - localWins;
+        stat.win_rate = Math.round((localWins / localCount) * 1000) / 10;
+        const histCum = computeCumulativeReturnPct(history);
+        if (histCum != null && Number.isFinite(histCum)) {
+          stat.r = Math.round(histCum * 100) / 100;
+          stat.pl = `${Math.round(histCum * 10) / 10}%`;
+        }
+      }
+    } else if (!history.length) {
       const pl = String(stat.pl ?? "").trim();
       const looksLikeU = /U$/i.test(pl);
       if (!pl || pl === "–" || looksLikeU) {
@@ -722,6 +1050,14 @@ export function enrichBloggerDetailForDisplay(detail) {
     ) {
       stat.wins_losses_note = `赢亏数为本地可核对 ${wins + losses} 笔；已结算 ${count} 笔含官方汇总`;
     }
+    const snapTotal =
+      latestSnap?.total_unrealized_pnl_pct != null
+        ? Number(latestSnap.total_unrealized_pnl_pct)
+        : null;
+    const detailTotal = computeDetailTotalPnlPct(history, open, {
+      snapshotTotal: snapTotal,
+    });
+    if (detailTotal != null) stat.total_pnl_pct = detailTotal;
     out.stat = stat;
   }
 

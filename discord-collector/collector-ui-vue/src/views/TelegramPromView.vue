@@ -318,7 +318,7 @@ async function readJson(r) {
     throw new Error(
       text
         ? `HTTP ${r.status}: ${text.slice(0, 160)}`
-        : `HTTP ${r.status}（collect:ui 未响应，请检查 :3851）`,
+        : `HTTP ${r.status}（后端未响应，请运行 pnpm run dev:ui-vue）`,
     );
   }
   if (!text.trim()) {

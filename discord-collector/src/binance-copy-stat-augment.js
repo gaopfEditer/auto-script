@@ -37,12 +37,41 @@ export function augmentCopyStatFromLeadRow(sigRange, fromCards, leadRow) {
   const applyOfficial =
     leadCount > cardCount &&
     (cardCount <= 0 || leadCount <= cardCount * 1.15 + 2 || sigRange === "all");
+  const officialR =
+    lr.sum_actual_r != null && Number.isFinite(Number(lr.sum_actual_r))
+      ? Number(lr.sum_actual_r)
+      : null;
+  const cardsR = Number(fromCards.sumR) || 0;
+  const countsAligned =
+    cardCount > 0 &&
+    leadCount > 0 &&
+    leadCount <= cardCount * 1.15 + 2 &&
+    cardCount <= leadCount * 1.15 + 2;
+
   if (sigRange === "7" || sigRange === "30") {
+    /** 卡片无 actual_r（sumR≈0）但 Operate 窗口汇总有 R：近 7/30 天常见，不能用价幅零覆盖后的本地和。 */
+    if (
+      officialR != null &&
+      Math.abs(cardsR) < 0.01 &&
+      Math.abs(officialR) > 0.01 &&
+      (applyOfficial || countsAligned)
+    ) {
+      return {
+        ...fromCards,
+        count: Math.max(cardCount, leadCount),
+        sumR: officialR,
+        sumU: lr.sum_net_u != null ? Number(lr.sum_net_u) : fromCards.sumU,
+        winRate:
+          lr.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))
+            ? Number(lr.win_rate_pct)
+            : fromCards.winRate,
+      };
+    }
     if (!applyOfficial) return fromCards;
     return {
       ...fromCards,
       count: leadCount,
-      sumR: lr.sum_actual_r != null ? Number(lr.sum_actual_r) : fromCards.sumR,
+      sumR: officialR != null ? officialR : fromCards.sumR,
       sumU: lr.sum_net_u != null ? Number(lr.sum_net_u) : fromCards.sumU,
       winRate:
         lr.win_rate_pct != null && Number.isFinite(Number(lr.win_rate_pct))

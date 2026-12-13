@@ -3,7 +3,7 @@ import { contentAccessRequestHeaders } from "./httpAccessHeaders.js";
 
 /**
  * @param {string} name
- * @param {'7'|'30'|'all'} range
+ * @param {'7'|'30'|'180'|'all'} range
  */
 export async function fetchCopyLeadProfile(name, range = "30") {
   const q = new URLSearchParams({ name, range });

@@ -55,6 +55,7 @@ export function resolveEvalRangeMs(range, fromRaw, toRaw) {
     "14d": 14,
     "30d": 30,
     "90d": 90,
+    "180d": 180,
   };
   const days = map[r] ?? 1;
   const startOfDay = new Date();
@@ -281,12 +282,13 @@ export function buildEvalCardListItems(cards) {
 /** Telegram 群组评估窗口标注时区（滚动窗口以当前时刻为右界）。 */
 export const TELEGRAM_GROUP_EVAL_TZ = "Asia/Shanghai";
 
-/** 三窗口：近 30 天滚动 / 近 7 天滚动 / 全量历史（评估口径与 /eval 一致）。 */
+/** 四窗口：7d / 30d / 180d（Show 近半年）/ 全量（评估口径与 /eval 一致）。 */
 export function resolveTelegramGroupEvalWindows() {
   const now = Date.now();
   const month = resolveEvalRangeMs("30d");
   const week = resolveEvalRangeMs("7d");
-  const toMs = Math.max(now, month.toMs, week.toMs);
+  const halfYear = resolveEvalRangeMs("180d");
+  const toMs = Math.max(now, month.toMs, week.toMs, halfYear.toMs);
   return {
     month: {
       key: "month",
@@ -299,6 +301,13 @@ export function resolveTelegramGroupEvalWindows() {
       key: "week",
       label: "七天",
       fromMs: week.fromMs,
+      toMs,
+      timezone: TELEGRAM_GROUP_EVAL_TZ,
+    },
+    halfYear: {
+      key: "halfYear",
+      label: "近半年",
+      fromMs: halfYear.fromMs,
       toMs,
       timezone: TELEGRAM_GROUP_EVAL_TZ,
     },

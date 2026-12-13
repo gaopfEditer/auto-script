@@ -12,8 +12,13 @@ export async function fetchKolvipSigMeta() {
  * @param {KolvipSigRange} range
  * @param {string} [sources] 例 kolvip,copy,telegram
  */
-export async function fetchKolvipSigRank(range = "30", sources = "kolvip,copy,telegram") {
+export async function fetchKolvipSigRank(
+  range = "30",
+  sources = "kolvip,copy,telegram",
+  opts = {},
+) {
   const q = new URLSearchParams({ range, sources });
+  if (opts.refresh) q.set("refresh", "1");
   const res = await fetch(`/api/kolvip/sig/rank?${q}`, {
     cache: "no-store",
     headers: contentAccessRequestHeaders(),
@@ -31,13 +36,49 @@ export async function fetchKolvipSigRank(range = "30", sources = "kolvip,copy,te
  * @param {string} [sources]
  * @param {string} [sigSource]
  */
-export async function fetchKolvipSigBlogger(name, range = "30", sources = "kolvip,copy,telegram", sigSource = "") {
+/**
+ * @param {string} name
+ * @param {KolvipSigRange} range
+ * @param {string} [sources]
+ * @param {string} [sigSource]
+ * @param {{ timePrices?: 'skip'|'full'|'1', light?: boolean, refresh?: boolean }} [opts]
+ */
+export async function fetchKolvipSigBlogger(
+  name,
+  range = "30",
+  sources = "kolvip,copy,telegram",
+  sigSource = "",
+  opts = {},
+) {
   const q = new URLSearchParams({ name, range, sources });
   if (sigSource) q.set("sigSource", sigSource);
-  const res = await fetch(`/api/kolvip/sig/blogger?${q}`, {
-    cache: "no-store",
-    headers: contentAccessRequestHeaders(),
-  });
+  if (opts.light) q.set("light", "1");
+  if (opts.refresh) q.set("refresh", "1");
+  if (opts.timePrices === "skip") q.set("timePrices", "skip");
+  else if (opts.timePrices === "full" || opts.timePrices === "1") q.set("timePrices", "1");
+  const timeoutMs =
+    opts.timePrices === "full" || opts.timePrices === "1"
+      ? opts.light
+        ? 90_000
+        : 180_000
+      : 90_000;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(`/api/kolvip/sig/blogger?${q}`, {
+      cache: "no-store",
+      headers: contentAccessRequestHeaders(),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") {
+      throw new Error(`博主详情超时（>${Math.round(timeoutMs / 1000)}s），请稍后再试或减少窗口`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   return readJsonResponse(res, "加载博主详情失败");
 }
 

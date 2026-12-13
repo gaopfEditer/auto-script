@@ -18,15 +18,38 @@ import {
   sanitizeCopyLeadConfig,
 } from "./copy-lead-profile.js";
 import { loadTelegramSigBlogger, loadTelegramSigRank } from "./telegram-sig-store.js";
-import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
-import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
 import {
-  bloggerCumulativeReturnPct,
+  loadCopyLeadProfilesCatalog,
+  loadStoredCopyLeadProfile,
+} from "./copy-lead-profiles-store.js";
+import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
+import { bloggerCumulativeReturnPct } from "./kolvip-sig-blogger-display.js";
+import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
+import { hydrateCopyBloggerDetailExcursionPrices } from "./binance-copy-blogger-hydrate.js";
+import {
   enrichBloggerDetailForDisplay,
 } from "./kolvip-sig-blogger-display.js";
 import { fetchKolvipRealtimePrices } from "./kolvip-sig-realtime-prices.js";
 import { enrichBloggerDetailTimePrices } from "./kolvip-sig-blogger-time-prices.js";
-import { ensureTelegramSigRange, syncTelegramSigLocal } from "./telegram-sig-sync.js";
+import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
+import {
+  normalizeTelegramChatIdKey,
+  readTelegramChannelProfiles,
+} from "./telegram-channel-profiles.js";
+import {
+  applyBackfillOverlayToTelegramRank,
+  ensureTelegramSigRange,
+  syncTelegramSigLocal,
+} from "./telegram-sig-sync.js";
+import {
+  countOpenPositionsFromBloggerData,
+  isBloggerDisplayCacheFresh,
+  loadBloggerDisplayCache,
+  loadBloggerSourceSyncedAt,
+  mergeFreshTimePricesCacheIntoDisplay,
+  OPEN_POSITION_RECOMPUTE_MS,
+  saveBloggerDisplayCache,
+} from "./kolvip-sig-display-cache.js";
 import { createLogger } from "./logger.js";
 
 const log = createLogger("kolvip-sig-api");
@@ -49,37 +72,73 @@ import {
 
 const RANGE_OK = new Set(["7", "30", "180", "all"]);
 
+/** @param {Record<string, unknown>} r */
+function isBinanceCopyRankRow(r) {
+  return (
+    r.sigSource === "binance_copy" ||
+    r.sourceTag === "实时带单" ||
+    r.sourceTag === "币安带单"
+  );
+}
+
 /**
- * 旧 rank 镜像无 total_pnl_pct 时，从已存 blogger 明细按展示层重算（与右侧累计收益一致）。
+ * 仅从带单博主镜像 stat 读累计 %，不做全量 enrich（榜单路径须快）。
+ * @param {Record<string, unknown>|null|undefined} blogger
+ */
+function copyBloggerStatTotalPnlPct(blogger) {
+  if (!blogger || typeof blogger !== "object") return null;
+  const stat = blogger.stat;
+  if (stat && typeof stat === "object") {
+    const cum = Number(stat.total_pnl_pct);
+    if (Number.isFinite(cum)) return cum;
+  }
+  return null;
+}
+
+/**
+ * 旧 rank 镜像无 total_pnl_pct 时，从已存带单博主 stat 补齐（仅 binance_copy 行）。
  * @param {unknown[]} list
  * @param {string} range
  */
 async function enrichCopyRankRowsCumulativeYield(list, range) {
   const rows = Array.isArray(list) ? list : [];
-  /** @type {unknown[]} */
-  const out = [];
-  for (const row of rows) {
-    if (!row || typeof row !== "object") {
-      out.push(row);
-      continue;
-    }
+  /** @type {number[]} */
+  const idxNeed = [];
+  /** @type {string[]} */
+  const namesNeed = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || typeof row !== "object") continue;
     const r = /** @type {Record<string, unknown>} */ (row);
-    if (r.total_pnl_pct != null && Number.isFinite(Number(r.total_pnl_pct))) {
-      out.push(row);
-      continue;
-    }
+    if (!isBinanceCopyRankRow(r)) continue;
+    const tn = Number(r.total_pnl_pct);
+    const rr = Number(r.r);
+    const needsCum =
+      !Number.isFinite(tn) ||
+      (tn === 0 && Number.isFinite(rr) && Math.abs(rr) > 0.01) ||
+      (Number.isFinite(rr) && Math.abs(tn - rr) < 0.01);
+    if (!needsCum) continue;
     const name = String(r.name ?? "").trim();
-    if (!name) {
-      out.push(row);
-      continue;
-    }
-    const blogger = await loadBinanceCopySigBlogger(name, range);
-    const cum = bloggerCumulativeReturnPct(blogger);
-    if (cum != null) {
-      out.push({ ...r, total_pnl_pct: cum });
-    } else {
-      out.push(row);
-    }
+    if (!name) continue;
+    idxNeed.push(i);
+    namesNeed.push(name);
+  }
+  if (!idxNeed.length) return rows;
+  const cumPatches = await Promise.all(
+    namesNeed.map(async (name) => {
+      const blogger = await loadBinanceCopySigBlogger(name, range);
+      return (
+        bloggerCumulativeReturnPct(blogger) ?? copyBloggerStatTotalPnlPct(blogger)
+      );
+    }),
+  );
+  const out = [...rows];
+  for (let j = 0; j < idxNeed.length; j++) {
+    const cum = cumPatches[j];
+    if (cum == null) continue;
+    const i = idxNeed[j];
+    const r = /** @type {Record<string, unknown>} */ (out[i]);
+    out[i] = { ...r, total_pnl_pct: cum };
   }
   return out;
 }
@@ -140,7 +199,11 @@ async function loadMergedSigRank(range, sources, access = null) {
     chunks.push(tagged);
   }
   if (sources.telegram) {
-    const raw = await loadTelegramSigRank(range);
+    let raw = await loadTelegramSigRank(range);
+    raw = applyBackfillOverlayToTelegramRank(
+      /** @type {Record<string, unknown>|null} */ (raw),
+      range,
+    );
     chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "telegram", "Telegram"));
   }
   const merged = mergeSigRankPayloads(chunks);
@@ -173,7 +236,26 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
       if (data) return { data, sigSource: "binance_copy" };
     }
     if (key === "telegram" && sources.telegram) {
-      const data = await loadTelegramSigBlogger(name, range);
+      const profiles = readTelegramChannelProfiles();
+      const ch = (profiles.channels || []).find(
+        (c) => String(c.name || "").trim() === String(name).trim(),
+      );
+      const chatId = normalizeTelegramChatIdKey(ch?.chatId);
+      const overlay = chatId ? buildTelegramSigOverlayForChat(chatId, range) : null;
+      let data = await loadTelegramSigBlogger(name, range);
+      if (overlay?.stat?.count) {
+        data = {
+          stat: overlay.stat,
+          history: overlay.history,
+          open: Array.isArray(data?.open) && data.open.length ? data.open : overlay.open,
+        };
+      } else if (!data && overlay) {
+        data = {
+          stat: overlay.stat,
+          history: overlay.history,
+          open: overlay.open,
+        };
+      }
       if (data) return { data, sigSource: "telegram" };
     }
   }
@@ -197,15 +279,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
     try {
       const range = String(req.query.range ?? "30").trim();
       if (!RANGE_OK.has(range)) {
-        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
+        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | 180 | all" });
         return;
       }
       const access = await resolveContentAccess(req, cardStore);
       const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
       const refresh = String(req.query.refresh ?? "") === "1";
-      if (sources.telegram && cardStore) {
+      if (sources.telegram && cardStore && refresh) {
         try {
-          await ensureTelegramSigRange(cardStore, range, { force: refresh });
+          await ensureTelegramSigRange(cardStore, range, { force: true });
         } catch (e) {
           log.warn(`Telegram 榜单现算失败: ${/** @type {Error} */ (e).message}`);
         }
@@ -236,6 +318,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
     }
   });
 
+  app.get("/api/kolvip/sig/copy-lead-profiles", async (_req, res) => {
+    try {
+      const catalog = await loadCopyLeadProfilesCatalog();
+      res.json({ ok: true, local: true, catalog });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
+    }
+  });
+
   app.get("/api/kolvip/sig/copy-profile", async (req, res) => {
     try {
       const name = String(req.query.name ?? "").trim();
@@ -245,7 +336,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
         return;
       }
       if (!RANGE_OK.has(range)) {
-        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
+        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | 180 | all" });
         return;
       }
       const access = await resolveContentAccess(req, cardStore);
@@ -257,12 +348,41 @@ export function registerKolvipSigRoutes(app, cardStore) {
         });
         return;
       }
+      const stored = await loadStoredCopyLeadProfile(name, range);
+      if (stored) {
+        res.json({
+          ok: true,
+          name,
+          range,
+          local: true,
+          sigSource: stored.sigSource || "binance_copy",
+          profile: stored,
+          profileSource: "stored_catalog",
+        });
+        return;
+      }
       const blogger = await loadBinanceCopySigBlogger(name, range);
       if (!blogger) {
-        res.status(404).json({
-          ok: false,
-          error: `本地尚无带单员「${name}」窗口 ${range} 画像，请先同步「实时带单」`,
+        const tg = await loadTelegramSigBlogger(name, range).catch(() => null);
+        if (!tg) {
+          res.status(404).json({
+            ok: false,
+            error: `本地尚无带单员「${name}」窗口 ${range} 画像，请先同步「实时带单」或 Telegram`,
+          });
+          return;
+        }
+        const profile = buildCopyLeadProfile({
+          name,
+          sigRange: range,
+          history: tg.history,
+          open: tg.open,
+          stat: tg.stat,
+          leadRow: null,
+          leadConfig: null,
+          syncedAt: String(tg.syncedAt ?? ""),
+          window: tg.window,
         });
+        res.json({ ok: true, name, range, local: true, sigSource: "telegram", profile });
         return;
       }
       const index = await loadBinanceCopyLeadsIndex();
@@ -317,11 +437,14 @@ export function registerKolvipSigRoutes(app, cardStore) {
         return;
       }
       if (!RANGE_OK.has(range)) {
-        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | all" });
+        res.status(400).json({ ok: false, error: "range 须为 7 | 30 | 180 | all" });
         return;
       }
       const access = await resolveContentAccess(req, cardStore);
       const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
+      if (sigSource === "binance_copy") sources.copy = true;
+      else if (sigSource === "kolvip") sources.kolvip = true;
+      else if (sigSource === "telegram" || sigSource === "tg") sources.telegram = true;
       if (access.limited && sources.copy && !sources.kolvip && !sources.telegram) {
         if (!isAoyingBloggerName(name)) {
           res.status(403).json({
@@ -335,10 +458,15 @@ export function registerKolvipSigRoutes(app, cardStore) {
       const wantsTg =
         sources.telegram && (sigSource === "telegram" || !sigSource || sigSource === "tg");
       if (wantsTg && cardStore) {
-        try {
-          await ensureTelegramSigRange(cardStore, range);
-        } catch (e) {
-          log.warn(`Telegram 博主现算失败: ${/** @type {Error} */ (e).message}`);
+        const tgCached = await loadTelegramSigBlogger(name, range);
+        const hasLocalTg =
+          Array.isArray(tgCached?.history) && tgCached.history.length > 0;
+        if (!hasLocalTg) {
+          try {
+            await ensureTelegramSigRange(cardStore, range);
+          } catch (e) {
+            log.warn(`Telegram 博主现算失败: ${/** @type {Error} */ (e).message}`);
+          }
         }
       }
       let hit = await loadMergedSigBlogger(name, range, sources, sigSource);
@@ -356,6 +484,197 @@ export function registerKolvipSigRoutes(app, cardStore) {
           error: `本地尚无博主「${name}」窗口 ${range}，请先同步对应数据源`,
         });
         return;
+      }
+      const refresh = String(req.query.refresh ?? "") === "1";
+      const light = String(req.query.light ?? "") === "1";
+      const wantTimePrices =
+        String(req.query.timePrices ?? "").toLowerCase() === "1" ||
+        String(req.query.timePrices ?? "").toLowerCase() === "full";
+      const sourceSyncedAt = await loadBloggerSourceSyncedAt(hit.sigSource, name, range);
+      const openCount = countOpenPositionsFromBloggerData(hit.data);
+      if (light && wantTimePrices && !refresh) {
+        const cachedTp = await loadBloggerDisplayCache({
+          name,
+          range,
+          sigSource: hit.sigSource,
+          light: true,
+          timePrices: true,
+        });
+        if (cachedTp?.payload && typeof cachedTp.payload === "object") {
+          const freshTp = isBloggerDisplayCacheFresh(cachedTp, { sourceSyncedAt, openCount });
+          if (freshTp) {
+            let memberAccessTp = "full";
+            if (access.limited && hit.sigSource === "kolvip") {
+              const kolvipOnly = await loadMergedSigRank(
+                range,
+                { kolvip: true, copy: false, telegram: false },
+                access,
+              );
+              const top10 = kolvipTop10BloggerNames(
+                Array.isArray(kolvipOnly?.list) ? kolvipOnly.list : [],
+              );
+              memberAccessTp = kolvipBloggerMemberAccess(name, "kolvip", top10);
+            }
+            if (access.limited && hit.sigSource === "binance_copy" && !isAoyingBloggerName(name)) {
+              res.status(403).json({
+                ok: false,
+                error: "非会员实时带单仅开放「熬鹰」博主",
+                contentAccess: "limited",
+              });
+              return;
+            }
+            const cachedDisplay = enrichBloggerDetailForDisplay(
+              /** @type {Record<string, unknown>} */ ({ ...cachedTp.payload }),
+            );
+            const fromCache = applySigBloggerAccess(
+              /** @type {Record<string, unknown>} */ (cachedDisplay),
+              access,
+              { name, sigSource: hit.sigSource, memberAccess: memberAccessTp },
+            );
+            res.json({
+              ok: true,
+              name,
+              range,
+              local: true,
+              sigSource: hit.sigSource,
+              displayReady: true,
+              cacheStatus: "hit",
+              timePricesCache: true,
+              computedAt: cachedTp.computedAt ?? null,
+              sourceSyncedAt,
+              ...fromCache,
+            });
+            return;
+          }
+        }
+      }
+      if (light && !wantTimePrices && !refresh && hit?.sigSource !== "binance_copy") {
+        const cached = await loadBloggerDisplayCache({
+          name,
+          range,
+          sigSource: hit.sigSource,
+          light: true,
+          timePrices: false,
+        });
+        if (cached?.payload && typeof cached.payload === "object") {
+          const liveHist = Array.isArray(hit.data?.history) ? hit.data.history.length : 0;
+          const cachedHist = Array.isArray(cached.payload?.history)
+            ? cached.payload.history.length
+            : 0;
+          const cacheTooShort = liveHist > 0 && cachedHist < liveHist;
+          const fresh =
+            !cacheTooShort && isBloggerDisplayCacheFresh(cached, { sourceSyncedAt, openCount });
+          if (cacheTooShort) {
+            const cachedTp = await loadBloggerDisplayCache({
+              name,
+              range,
+              sigSource: hit.sigSource,
+              light: true,
+              timePrices: true,
+            });
+            const tpHist = Array.isArray(cachedTp?.payload?.history)
+              ? cachedTp.payload.history.length
+              : 0;
+            if (
+              cachedTp?.payload &&
+              isBloggerDisplayCacheFresh(cachedTp, { sourceSyncedAt, openCount }) &&
+              tpHist >= liveHist
+            ) {
+              let memberAccessEarly = "full";
+              if (access.limited && hit.sigSource === "kolvip") {
+                const kolvipOnly = await loadMergedSigRank(
+                  range,
+                  { kolvip: true, copy: false, telegram: false },
+                  access,
+                );
+                const top10 = kolvipTop10BloggerNames(
+                  Array.isArray(kolvipOnly?.list) ? kolvipOnly.list : [],
+                );
+                memberAccessEarly = kolvipBloggerMemberAccess(name, "kolvip", top10);
+              }
+              const cachedDisplay = enrichBloggerDetailForDisplay(
+                /** @type {Record<string, unknown>} */ ({ ...cachedTp.payload }),
+              );
+              const fromCache = applySigBloggerAccess(
+                /** @type {Record<string, unknown>} */ (cachedDisplay),
+                access,
+                { name, sigSource: hit.sigSource, memberAccess: memberAccessEarly },
+              );
+              res.json({
+                ok: true,
+                name,
+                range,
+                local: true,
+                sigSource: hit.sigSource,
+                displayReady: true,
+                cacheStatus: "hit",
+                timePricesCache: true,
+                computedAt: cachedTp.computedAt ?? null,
+                sourceSyncedAt,
+                ...fromCache,
+              });
+              return;
+            }
+          }
+          const staleReason = cacheTooShort
+            ? "source_newer"
+            : !fresh
+            ? openCount > 0 &&
+              Date.now() - Date.parse(String(cached.computedAt ?? "")) > OPEN_POSITION_RECOMPUTE_MS
+              ? "open_ttl"
+              : "source_newer"
+            : undefined;
+          if (!fresh && cacheTooShort) {
+            /* 旧缓存条数不足且无完整 tp 缓存：走下方现算 */
+          } else if (cached?.payload) {
+          let memberAccessEarly = "full";
+          if (access.limited && hit.sigSource === "kolvip") {
+            const kolvipOnly = await loadMergedSigRank(
+              range,
+              { kolvip: true, copy: false, telegram: false },
+              access,
+            );
+            const top10 = kolvipTop10BloggerNames(
+              Array.isArray(kolvipOnly?.list) ? kolvipOnly.list : [],
+            );
+            memberAccessEarly = kolvipBloggerMemberAccess(name, "kolvip", top10);
+          }
+          if (access.limited && hit.sigSource === "binance_copy" && !isAoyingBloggerName(name)) {
+            res.status(403).json({
+              ok: false,
+              error: "非会员实时带单仅开放「熬鹰」博主",
+              contentAccess: "limited",
+            });
+            return;
+          }
+          let cachedDisplay = enrichBloggerDetailForDisplay(
+            /** @type {Record<string, unknown>} */ ({ ...cached.payload }),
+          );
+          cachedDisplay = await mergeFreshTimePricesCacheIntoDisplay(
+            { name, range, sigSource: hit.sigSource, sourceSyncedAt, openCount },
+            cachedDisplay,
+          );
+          const fromCache = applySigBloggerAccess(
+            /** @type {Record<string, unknown>} */ (cachedDisplay),
+            access,
+            { name, sigSource: hit.sigSource, memberAccess: memberAccessEarly },
+          );
+          res.json({
+            ok: true,
+            name,
+            range,
+            local: true,
+            sigSource: hit.sigSource,
+            displayReady: true,
+            cacheStatus: fresh ? "hit" : "stale",
+            staleReason,
+            computedAt: cached.computedAt ?? null,
+            sourceSyncedAt,
+            ...fromCache,
+          });
+          return;
+          }
+        }
       }
       let memberAccess = "full";
       if (access.limited && hit.sigSource === "kolvip") {
@@ -381,11 +700,21 @@ export function registerKolvipSigRoutes(app, cardStore) {
         });
         return;
       }
-      const detail = applySigBloggerAccess(hit.data, access, {
+      let detailBody = applySigBloggerAccess(hit.data, access, {
         name,
         sigSource: hit.sigSource,
         memberAccess,
       });
+      if (hit.sigSource === "binance_copy") {
+        try {
+          detailBody = hydrateCopyBloggerDetailExcursionPrices(
+            /** @type {Record<string, unknown>} */ (detailBody),
+          );
+        } catch (e) {
+          log.warn(`copy excursion hydrate: ${/** @type {Error} */ (e).message}`);
+        }
+      }
+      const detail = detailBody;
       if (hit.sigSource === "binance_copy") {
         try {
           const { loadCopyPnlSnapshotHistoryForLead } = await import("./binance-copy-pnl-snapshot.js");
@@ -394,20 +723,49 @@ export function registerKolvipSigRoutes(app, cardStore) {
         } catch {
           /* optional */
         }
-        Object.assign(
-          detail,
-          enrichCopyBloggerMissingCoins(name, /** @type {Record<string, unknown>} */ (detail)),
+        const rows = [
+          ...(Array.isArray(detail.history) ? detail.history : []),
+          ...(Array.isArray(detail.open) ? detail.open : []),
+        ];
+        const needsCoinHydrate = rows.some(
+          (r) => r && typeof r === "object" && (!r.coin || String(r.coin).trim() === "–"),
         );
+        if (needsCoinHydrate && (!light || refresh)) {
+          Object.assign(
+            detail,
+            enrichCopyBloggerMissingCoins(name, /** @type {Record<string, unknown>} */ (detail)),
+          );
+        }
       }
       let displayReady = enrichBloggerDetailForDisplay(
         /** @type {Record<string, unknown>} */ (detail),
       );
-      const skipTimePrices = String(req.query.timePrices ?? "").toLowerCase() === "skip";
-      if (!skipTimePrices) {
+      const skipTimePrices = !wantTimePrices;
+      const isCopyLead = hit.sigSource === "binance_copy";
+      const isTelegram = hit.sigSource === "telegram";
+      const fillCopyExitPrices =
+        isCopyLead && (!light || refresh || wantTimePrices);
+      const recomputeLite = wantTimePrices && light;
+      if (!skipTimePrices || fillCopyExitPrices) {
         try {
           displayReady = await enrichBloggerDetailTimePrices(
             /** @type {Record<string, unknown>} */ (displayReady),
-            { maxRows: 80 },
+            {
+              maxRows:
+                wantTimePrices || refresh
+                  ? recomputeLite
+                    ? 24
+                    : isTelegram
+                      ? 60
+                      : 200
+                  : isCopyLead
+                    ? 120
+                    : 80,
+              pathExcursionMaxRows: recomputeLite || isTelegram ? 20 : undefined,
+              liteKlines: recomputeLite && (isTelegram || isCopyLead),
+              staleOnly: (recomputeLite && isCopyLead) || (!wantTimePrices && isCopyLead),
+              pathExcursion: Boolean(wantTimePrices),
+            },
           );
           displayReady = enrichBloggerDetailForDisplay(
             /** @type {Record<string, unknown>} */ (displayReady),
@@ -416,7 +774,53 @@ export function registerKolvipSigRoutes(app, cardStore) {
           log.warn(`time-prices enrich: ${/** @type {Error} */ (e).message}`);
         }
       }
-      res.json({ ok: true, name, range, local: true, sigSource: hit.sigSource, ...displayReady });
+      if (light && wantTimePrices) {
+        try {
+          await saveBloggerDisplayCache({
+            name,
+            range,
+            sigSource: hit.sigSource,
+            light: true,
+            timePrices: true,
+            sourceSyncedAt,
+            openCount: countOpenPositionsFromBloggerData(displayReady),
+            payload: { ...displayReady, displayReady: true },
+          });
+        } catch (e) {
+          log.warn(`display-cache tp save: ${/** @type {Error} */ (e).message}`);
+        }
+      } else if (light && !wantTimePrices) {
+        try {
+          displayReady = await mergeFreshTimePricesCacheIntoDisplay(
+            { name, range, sigSource: hit.sigSource, sourceSyncedAt, openCount },
+            displayReady,
+          );
+          await saveBloggerDisplayCache({
+            name,
+            range,
+            sigSource: hit.sigSource,
+            light: true,
+            timePrices: false,
+            sourceSyncedAt,
+            openCount: countOpenPositionsFromBloggerData(displayReady),
+            payload: { ...displayReady, displayReady: true },
+          });
+        } catch (e) {
+          log.warn(`display-cache save: ${/** @type {Error} */ (e).message}`);
+        }
+      }
+      res.json({
+        ok: true,
+        name,
+        range,
+        local: true,
+        sigSource: hit.sigSource,
+        displayReady: true,
+        cacheStatus: refresh ? "refreshed" : "computed",
+        computedAt: new Date().toISOString(),
+        sourceSyncedAt,
+        ...displayReady,
+      });
     } catch (e) {
       res.status(500).json({ ok: false, error: /** @type {Error} */ (e).message });
     }
@@ -470,12 +874,17 @@ export function registerKolvipSigRoutes(app, cardStore) {
   app.post("/api/kolvip/sig/sync", requireLocalRequest, async (req, res) => {
     try {
       const detailLimit = Math.min(50, Math.max(0, Number(req.body?.detailLimit) || 0));
-      const bloggerDelayMs = Math.min(3000, Math.max(0, Number(req.body?.bloggerDelayMs) || 350));
+      const bloggerDelayMs = Math.min(5000, Math.max(1200, Number(req.body?.bloggerDelayMs) || 2200));
       const sources = parseSigSourcesFromBody(req.body);
       /** @type {Record<string, unknown>} */
       const parts = { sources };
       if (sources.kolvip) {
-        parts.kolvip = await syncKolvipSigLocal({ bloggerDelayMs, detailLimit });
+        const force = req.body?.force === true || String(req.body?.force ?? "") === "1";
+        parts.kolvip = await syncKolvipSigLocal({
+          bloggerDelayMs,
+          detailLimit,
+          ignoreRateLimitCooldown: force,
+        });
       }
       if (sources.copy) {
         parts.binanceCopy = await syncBinanceCopySigLocal();

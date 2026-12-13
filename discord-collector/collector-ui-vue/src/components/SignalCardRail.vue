@@ -398,7 +398,9 @@ async function submitManualCard() {
       note: manualForm.value.note.trim() || undefined,
     });
     upsertCard(created);
-    pushNewCardToast(/** @type {Record<string, unknown>} */ (created), "signal_card_created");
+    pushNewCardToast(/** @type {Record<string, unknown>} */ (created), "signal_card_created", {
+      force: true,
+    });
     manualForm.value = {
       symbol: "",
       direction: "",

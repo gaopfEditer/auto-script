@@ -117,20 +117,39 @@ function parseOpenCloseTimes(row) {
   if (closeRaw == null || closeRaw === "") {
     return { open: openParsed, close: { ms: NaN, raw: "" } };
   }
-  const closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  let closeParsed = firstParsedTime([closeRaw], { refMs: openParsed.ms });
+  const hasExit = (() => {
+    const exit = Number(row?.exit_px ?? row?.exit_price);
+    return Number.isFinite(exit) && exit > 0;
+  })();
+  const closeRawStr = String(closeRaw ?? "").trim();
+  const openMs = openParsed.ms;
+  const closeBeforeOpen =
+    hasExit &&
+    Number.isFinite(openMs) &&
+    Number.isFinite(closeParsed.ms) &&
+    closeParsed.ms < openMs - 60_000;
+  const skewedBacktestClock =
+    closeBeforeOpen &&
+    Number.isFinite(Date.parse(closeRawStr)) &&
+    /T\d{2}:\d{2}:\d{2}\.\d{3}Z$/i.test(closeRawStr) &&
+    closeParsed.ms < openMs - 7 * MS_HOUR;
+  if (skewedBacktestClock) {
+    const shifted = closeParsed.ms + 8 * MS_HOUR;
+    if (shifted >= openMs - 60_000) {
+      closeParsed = { ms: shifted, raw: new Date(shifted).toISOString() };
+    }
+  }
   return { open: openParsed, close: closeParsed };
 }
 
-/**
- * 开/平仓落在同一分钟时带上秒，避免屏幕上完全相同。
- * @param {{ open: { ms: number }, close: { ms: number } }} parsed
- */
-function historyTimeNeedsSeconds(parsed) {
-  const openMs = parsed.open.ms;
-  const closeMs = parsed.close.ms;
-  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs)) return false;
-  if (openMs === closeMs) return true;
-  return Math.floor(openMs / 60_000) === Math.floor(closeMs / 60_000);
+/** 展示用：去掉墙钟/ISO 字符串里的秒（悬停 title 仍保留原值）。 */
+export function stripSecondsFromTimeLabel(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return s;
+  return s
+    .replace(/(\d{1,2}:\d{2}):\d{2}(?!\d)/g, "$1")
+    .replace(/T(\d{2}:\d{2}):\d{2}/, "T$1");
 }
 
 /**
@@ -158,9 +177,13 @@ function firstParsedTime(fields, opts = {}) {
  */
 function toDisplayTitle(parsed, opts = {}) {
   if (!Number.isFinite(parsed.ms)) {
+    const raw = parsed.raw;
+    if (raw && /\d{1,2}:\d{2}/.test(raw)) {
+      return { display: stripSecondsFromTimeLabel(raw), title: raw };
+    }
     return { display: "–", title: "" };
   }
-  const display = formatKolvipSigTimeMs(parsed.ms, opts);
+  const display = formatKolvipSigTimeMs(parsed.ms, { ...opts, withSeconds: false });
   const title =
     parsed.raw && /[Tt]/.test(parsed.raw)
       ? parsed.raw
@@ -171,8 +194,7 @@ function toDisplayTitle(parsed, opts = {}) {
 /** @param {Record<string, unknown>|null|undefined} row */
 export function formatKolvipSigOpenTime(row) {
   const times = parseOpenCloseTimes(row);
-  const withSeconds = historyTimeNeedsSeconds(times);
-  return toDisplayTitle(times.open, { withSeconds });
+  return toDisplayTitle(times.open);
 }
 
 /** @param {Record<string, unknown>|null|undefined} row */
@@ -181,6 +203,5 @@ export function formatKolvipSigCloseTime(row) {
   if (times.close.raw === "" && !Number.isFinite(times.close.ms)) {
     return { display: "–", title: "" };
   }
-  const withSeconds = historyTimeNeedsSeconds(times);
-  return toDisplayTitle(times.close, { withSeconds });
+  return toDisplayTitle(times.close);
 }

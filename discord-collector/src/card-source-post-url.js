@@ -29,7 +29,7 @@ function firstPostUrlInNote(note) {
     if (!hits) continue;
     for (const raw of hits) {
       const u = trimUrlTail(raw);
-      if (/127\.0\.0\.1|localhost|:3851\//i.test(u)) continue;
+      if (/127\.0\.0\.1|localhost|:5178\//i.test(u)) continue;
       if (BINANCE_POST_IN_URL.test(u) || X_STATUS_IN_URL.test(u) || TG_IN_URL.test(u)) return u;
     }
   }
@@ -37,7 +37,7 @@ function firstPostUrlInNote(note) {
   if (!all) return null;
   for (const raw of all) {
     const u = trimUrlTail(raw);
-    if (/127\.0\.0\.1|localhost|:3851\//i.test(u)) continue;
+    if (/127\.0\.0\.1|localhost|:5178\//i.test(u)) continue;
     if (BINANCE_POST_IN_URL.test(u) || X_STATUS_IN_URL.test(u) || TG_IN_URL.test(u)) return u;
   }
   return null;

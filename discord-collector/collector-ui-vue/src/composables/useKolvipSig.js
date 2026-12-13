@@ -14,9 +14,13 @@ import {
   parseKolvipSigTimeMs,
 } from "../lib/kolvipSigTimeFmt.js";
 import {
+  computeHistoryYieldSummary,
   enrichBloggerDetailForDisplay,
   formatBloggerEntryPx,
+  formatBloggerExitPx,
+  formatBloggerSideLabel,
   formatBloggerYieldPct,
+  isBloggerSideLong,
   rowDisplayYieldPct,
 } from "../lib/kolvipSigBloggerRows.js";
 import {
@@ -110,7 +114,21 @@ export function useKolvipSig() {
   /** 已成功展示的榜单窗口（与 range 不一致时表示切换中或响应未到） */
   const rankLoadedRange = ref(/** @type {string|null} */ (null));
   const bloggerLoading = ref(false);
+  const bloggerRevalidating = ref(false);
+  const recomputeInFlight = ref(false);
+  const bloggerDetailNote = ref("");
   const bloggerLoadedKey = ref("");
+  /** @type {Map<string, Record<string, unknown>>} 切频道时保留已加载/已重算明细，避免回到空预览 */
+  const bloggerDetailMemory = new Map();
+  const BLOGGER_DETAIL_MEMORY_MAX = 24;
+
+  function rememberBloggerDetail(key, payload) {
+    if (!key || !payload || typeof payload !== "object" || payload._preview) return;
+    bloggerDetailMemory.set(key, payload);
+    if (bloggerDetailMemory.size <= BLOGGER_DETAIL_MEMORY_MAX) return;
+    const drop = bloggerDetailMemory.keys().next().value;
+    if (drop) bloggerDetailMemory.delete(drop);
+  }
   let rankFetchGen = 0;
   let bloggerFetchGen = 0;
   const syncing = ref(false);
@@ -148,34 +166,150 @@ export function useKolvipSig() {
     return sigSourcesParam(sourceFlags.value);
   }
 
+  const SEVEN_VIP_RANK_NAME = "Seven-加密貨幣社區-VIP";
+  /** Seven VIP 明细 KPI，按窗口缓存。切到别的频道后榜单行仍用这份，避免退回错误的 rank 摘要。 */
+  const sevenVipRankStat = ref(/** @type {{ range: string, count?: number, win_rate?: number, total_pnl_pct?: number } | null} */ (null));
+  let sevenVipRankStatGen = 0;
+
+  function rememberSevenVipRankStat(detail, rng) {
+    if (!detail || typeof detail !== "object" || detail._preview) return;
+    const stat = detail.stat && typeof detail.stat === "object" ? detail.stat : null;
+    if (!stat) return;
+    const next = { range: String(rng) };
+    if (stat.count != null && Number.isFinite(Number(stat.count))) next.count = Number(stat.count);
+    if (stat.win_rate != null && Number.isFinite(Number(stat.win_rate))) next.win_rate = Number(stat.win_rate);
+    const cum = stat.total_pnl_pct ?? stat.r;
+    if (cum != null && Number.isFinite(Number(cum))) next.total_pnl_pct = Number(cum);
+    if (next.count == null && next.win_rate == null && next.total_pnl_pct == null) return;
+    sevenVipRankStat.value = next;
+  }
+
+  async function loadSevenVipRankStat() {
+    const reqRange = String(range.value);
+    const gen = ++sevenVipRankStatGen;
+    try {
+      const j = await fetchKolvipSigBlogger(SEVEN_VIP_RANK_NAME, reqRange, "telegram", "telegram", {
+        light: true,
+        timePrices: "skip",
+      });
+      if (gen !== sevenVipRankStatGen || reqRange !== String(range.value)) return;
+      if (!j?.ok) return;
+      rememberSevenVipRankStat(j, reqRange);
+    } catch {
+      /* 榜单仍显示原摘要 */
+    }
+  }
+
+  /** 当前选中博主：明细 KPI 胜率/笔数/累计收益覆盖榜单行（subtitle 与 kv-sig-yield 同明细）。 */
+  function syncSelectedBloggerRankRow(row) {
+    if (!row || typeof row !== "object") return row;
+    const name = String(row.name ?? "");
+    if (name !== String(selectedName.value ?? "")) return row;
+    if (!bloggerDetailReady.value) return row;
+    const stat = blogger.value?.stat;
+    if (!stat || typeof stat !== "object") return row;
+    const src = String(selectedSigSource.value ?? "");
+    if (src && row.sigSource && String(row.sigSource) !== src) return row;
+    const next = { ...row };
+    if (stat.count != null && Number.isFinite(Number(stat.count))) next.count = Number(stat.count);
+    if (stat.win_rate != null && Number.isFinite(Number(stat.win_rate))) {
+      next.win_rate = Number(stat.win_rate);
+    }
+    const cum = stat.total_pnl_pct ?? stat.r;
+    if (cum != null && Number.isFinite(Number(cum))) next.total_pnl_pct = Number(cum);
+    return next;
+  }
+
+  function overlayRankListRow(row) {
+    return syncSelectedBloggerRankRow(syncSelectedSevenRankRow(row));
+  }
+
+  /** Seven VIP 榜单行始终与该频道明细 KPI 使用同一套累计收益和胜率，不随当前选中频道切换。 */
+  function syncSelectedSevenRankRow(row) {
+    if (!row || typeof row !== "object") return row;
+    const name = String(row.name ?? "");
+    if (name !== SEVEN_VIP_RANK_NAME) return row;
+    let stat = null;
+    const selectedIsSeven = String(selectedName.value ?? "") === SEVEN_VIP_RANK_NAME;
+    const detail = blogger.value;
+    if (selectedIsSeven && detail && !detail._preview && detail.stat && typeof detail.stat === "object") {
+      stat = detail.stat;
+    } else if (sevenVipRankStat.value && sevenVipRankStat.value.range === String(range.value)) {
+      stat = sevenVipRankStat.value;
+    }
+    if (!stat) return row;
+    const next = { ...row };
+    if (stat.count != null && Number.isFinite(Number(stat.count))) next.count = Number(stat.count);
+    if (stat.win_rate != null && Number.isFinite(Number(stat.win_rate))) next.win_rate = Number(stat.win_rate);
+    const cum = stat.total_pnl_pct ?? stat.r;
+    if (cum != null && Number.isFinite(Number(cum))) next.total_pnl_pct = Number(cum);
+    return next;
+  }
+
   const rankedList = computed(() => {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
-    return list.filter((x) => x.ranked);
+    return list
+      .filter((x) => x.ranked)
+      .map((x) => overlayRankListRow(x))
+      .slice()
+      .sort((a, b) => rankYieldSortKey(b) - rankYieldSortKey(a));
   });
 
   const moreList = computed(() => {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
-    return list.filter((x) => !x.ranked).slice(0, 30);
+    return list
+      .filter((x) => !x.ranked)
+      .map((x) => overlayRankListRow(x))
+      .slice()
+      .sort((a, b) => rankYieldSortKey(b) - rankYieldSortKey(a))
+      .slice(0, 30);
   });
+
+  function rankYieldSortKey(row) {
+    const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
+    const n = Number(explicit);
+    if (Number.isFinite(n)) return n;
+    return Number(row?.r) || -Infinity;
+  }
 
   const rankSwitching = computed(
     () => loading.value || (rankLoadedRange.value != null && rankLoadedRange.value !== range.value),
   );
 
-  const bloggerSwitching = computed(() => {
-    if (bloggerLoading.value) return true;
-    if (!selectedName.value) return false;
-    const key = bloggerRequestKey(
+  function currentBloggerRequestKey() {
+    return bloggerRequestKey(
       selectedName.value,
       range.value,
       selectedSigSource.value,
       sourcesQuery(),
     );
-    return Boolean(bloggerLoadedKey.value) && bloggerLoadedKey.value !== key;
+  }
+
+  /** 当前选中博主的完整明细已就绪（非榜单摘要、key 已对齐） */
+  const bloggerDetailReady = computed(() => {
+    if (!selectedName.value) return false;
+    const key = currentBloggerRequestKey();
+    if (bloggerLoadedKey.value !== key) return false;
+    if (blogger.value?._preview) return false;
+    return Boolean(blogger.value);
+  });
+
+  const bloggerSwitching = computed(() => {
+    if (!selectedName.value) return false;
+    return !bloggerDetailReady.value;
   });
 
   const stat = computed(() => blogger.value?.stat || null);
   const history = computed(() => (Array.isArray(blogger.value?.history) ? blogger.value.history : []));
+  const historyAnomalyOnly = ref(false);
+  const historyAnomalyCount = computed(() =>
+    history.value.filter((r) => r?.yield_anomaly).length,
+  );
+  const historyForTable = computed(() => {
+    const list = history.value;
+    if (!historyAnomalyOnly.value) return list;
+    return list.filter((r) => r?.yield_anomaly);
+  });
   const openList = computed(() => (Array.isArray(blogger.value?.open) ? blogger.value.open : []));
   const coverageMeta = computed(() => {
     const w = blogger.value?.window || blogger.value?.stat?.window || blogger.value?.profile?.window;
@@ -269,6 +403,8 @@ export function useKolvipSig() {
       openCount: snap?.open_count,
     });
   });
+
+  const historyYieldSummary = computed(() => computeHistoryYieldSummary(history.value));
 
   const openExitColumnLabel = computed(() => openTableExitColumnLabel(openList.value));
 
@@ -377,53 +513,130 @@ export function useKolvipSig() {
     );
   }
 
-  /** 榜单行补 total_pnl_pct（与右侧累计收益一致）；不依赖 rank 磁盘字段 */
-  async function hydrateCopyRankYields(list, reqRange) {
-    if (!sourceFlags.value.copy || !Array.isArray(list)) return list;
-    const need = list.filter(
-      (row) =>
-        isCopyRankRow(row) &&
-        (row.total_pnl_pct == null || !Number.isFinite(Number(row.total_pnl_pct))),
-    );
-    if (!need.length) return list;
-    /** @type {Map<string, number>} */
-    const byName = new Map();
-    await Promise.all(
-      need.map(async (row) => {
-        const name = String(row?.name ?? "").trim();
-        if (!name) return;
-        try {
-          const j = await fetchKolvipSigBlogger(name, reqRange, "copy", "binance_copy");
-          const cum = j?.stat?.total_pnl_pct;
-          if (cum != null && Number.isFinite(Number(cum))) byName.set(name, Number(cum));
-        } catch {
-          /* 非会员仅熬鹰等会 403 */
-        }
-      }),
-    );
-    if (!byName.size) return list;
-    return list.map((row) => {
-      const name = String(row?.name ?? "").trim();
-      const cum = byName.get(name);
-      return cum != null ? { ...row, total_pnl_pct: cum } : row;
-    });
+  /** 榜单行累计 % 缺省或仍为官方 R 时后台拉 light 明细对齐 KPI */
+  function copyRankYieldNeedsHydrate(row) {
+    if (!isCopyRankRow(row)) return false;
+    const t = row.total_pnl_pct;
+    const r = Number(row.r);
+    if (t == null || !Number.isFinite(Number(t))) return true;
+    const tn = Number(t);
+    if (tn === 0 && Number.isFinite(r) && Math.abs(r) > 0.01) return true;
+    if (Number.isFinite(r) && Math.abs(tn - r) < 0.01) return true;
+    return false;
   }
 
-  async function loadRank() {
+  /** 明细 KPI 回写榜单：胜率（subtitle）、累计收益（kv-sig-yield） */
+  function patchRankRowFromDetailStat(name, sigSource, stat) {
+    if (!rank.value?.list || !name || !stat || typeof stat !== "object") return;
+    const cur = rank.value.list;
+    let changed = false;
+    const list = cur.map((row) => {
+      if (String(row?.name ?? "") !== String(name)) return row;
+      if (sigSource && row.sigSource && String(row.sigSource) !== String(sigSource)) return row;
+      const next = { ...row };
+      let rowChanged = false;
+      if (stat.win_rate != null && Number.isFinite(Number(stat.win_rate))) {
+        const wr = Number(stat.win_rate);
+        if (Number(next.win_rate) !== wr) {
+          next.win_rate = wr;
+          rowChanged = true;
+        }
+      }
+      if (stat.count != null && Number.isFinite(Number(stat.count))) {
+        const c = Number(stat.count);
+        if (Number(next.count) !== c) {
+          next.count = c;
+          rowChanged = true;
+        }
+      }
+      const cum = stat.total_pnl_pct;
+      if (cum != null && Number.isFinite(Number(cum))) {
+        const t = Number(cum);
+        if (Number(next.total_pnl_pct) !== t) {
+          next.total_pnl_pct = t;
+          rowChanged = true;
+        }
+      }
+      if (!rowChanged) return row;
+      changed = true;
+      return next;
+    });
+    if (changed) rank.value = { ...rank.value, list };
+  }
+
+  function syncRankRowFromBloggerDetail(payload, sigSource = "") {
+    const name = String(payload?.stat?.name ?? selectedName.value ?? "").trim();
+    const stat = payload?.stat;
+    if (!name || !stat || typeof stat !== "object") return;
+    const src = sigSource || String(stat.sigSource ?? selectedSigSource.value ?? "");
+    patchRankRowFromDetailStat(name, src, stat);
+  }
+
+  function scheduleHydrateCopyRankYields(list, reqRange, gen) {
+    if (!sourceFlags.value.copy || !Array.isArray(list)) return;
+    const need = list.some((row) => copyRankYieldNeedsHydrate(row));
+    if (!need) return;
+    void (async () => {
+      /** @type {Map<string, { total_pnl_pct?: number, win_rate?: number, count?: number }>} */
+      const byName = new Map();
+      const targets = list.filter((row) => copyRankYieldNeedsHydrate(row));
+      await Promise.all(
+        targets.map(async (row) => {
+          const name = String(row?.name ?? "").trim();
+          if (!name || byName.has(name)) return;
+          try {
+            const j = await fetchKolvipSigBlogger(name, reqRange, "copy", "binance_copy", {
+              light: true,
+              timePrices: "skip",
+            });
+            const enriched = j?.displayReady ? j : enrichBloggerDetailForDisplay(j);
+            const st = enriched?.stat;
+            if (!st || typeof st !== "object") return;
+            const patch = /** @type {{ total_pnl_pct?: number, win_rate?: number, count?: number }} */ ({});
+            const cum = st.total_pnl_pct ?? st.r;
+            if (cum != null && Number.isFinite(Number(cum))) patch.total_pnl_pct = Number(cum);
+            if (st.win_rate != null && Number.isFinite(Number(st.win_rate))) {
+              patch.win_rate = Number(st.win_rate);
+            }
+            if (st.count != null && Number.isFinite(Number(st.count))) patch.count = Number(st.count);
+            if (Object.keys(patch).length) byName.set(name, patch);
+          } catch {
+            /* 非会员仅熬鹰等会 403 */
+          }
+        }),
+      );
+      if (gen !== rankFetchGen || !byName.size || !rank.value) return;
+      const cur = Array.isArray(rank.value.list) ? rank.value.list : [];
+      rank.value = {
+        ...rank.value,
+        list: cur.map((row) => {
+          const name = String(row?.name ?? "").trim();
+          const patch = byName.get(name);
+          if (!patch) return row;
+          return { ...row, ...patch };
+        }),
+      };
+    })();
+  }
+
+  /**
+   * @param {{ refresh?: boolean }} [opts]
+   */
+  async function loadRank(opts = {}) {
     const gen = ++rankFetchGen;
     const reqRange = range.value;
     const reqSources = sourcesQuery();
     loading.value = true;
     error.value = "";
     try {
-      const j = await fetchKolvipSigRank(reqRange, reqSources);
+      const j = await fetchKolvipSigRank(reqRange, reqSources, { refresh: Boolean(opts.refresh) });
       if (gen !== rankFetchGen) return;
       if (!j?.ok) throw new Error(j?.error || "加载失败");
       if (String(j.range ?? reqRange) !== String(reqRange)) return;
-      let list = Array.isArray(j.list) ? j.list : [];
-      list = await hydrateCopyRankYields(list, reqRange);
-      if (gen !== rankFetchGen) return;
+      const list = Array.isArray(j.list) ? j.list : [];
       rank.value = { ...j, list };
+      scheduleHydrateCopyRankYields(list, reqRange, gen);
+      void loadSevenVipRankStat();
       rankLoadedRange.value = reqRange;
       const ranked = list.filter((x) => x.ranked);
       const resolved = resolveBloggerName(selectedName.value, list);
@@ -446,7 +659,30 @@ export function useKolvipSig() {
     }
   }
 
-  async function loadBlogger() {
+  /** @param {Record<string, unknown>|undefined} row */
+  function applyRankRowPreview(row) {
+    if (!row || typeof row !== "object") return;
+    blogger.value = {
+      _preview: true,
+      stat: {
+        name: row.name,
+        win_rate: row.win_rate,
+        count: row.count,
+        r: row.r,
+        pl: row.pl,
+        total_pnl_pct: row.total_pnl_pct ?? row.pnl_pct_sum,
+      },
+      history: [],
+      open: [],
+    };
+    bloggerLoadedKey.value = "";
+    bloggerDetailNote.value = "榜单摘要已显示，明细加载中…";
+  }
+
+  /**
+   * @param {{ refresh?: boolean, background?: boolean }} [opts]
+   */
+  async function loadBlogger(opts = {}) {
     const gen = ++bloggerFetchGen;
     const reqName = selectedName.value;
     const reqRange = range.value;
@@ -458,12 +694,20 @@ export function useKolvipSig() {
         blogger.value = null;
         bloggerLoadedKey.value = "";
         bloggerLoading.value = false;
+        bloggerDetailNote.value = "";
       }
       return;
     }
-    bloggerLoading.value = true;
+    const hasPreview = Boolean(blogger.value?._preview);
+    const keyMismatch = bloggerLoadedKey.value !== reqKey;
+    if (opts.background) bloggerRevalidating.value = true;
+    else if (keyMismatch || !hasPreview) bloggerLoading.value = true;
     try {
-      const j = await fetchKolvipSigBlogger(reqName, reqRange, reqSources, reqSigSource);
+      const j = await fetchKolvipSigBlogger(reqName, reqRange, reqSources, reqSigSource, {
+        light: true,
+        timePrices: "skip",
+        refresh: Boolean(opts.refresh),
+      });
       if (gen !== bloggerFetchGen) return;
       if (!j?.ok) throw new Error(j?.error || "加载博主失败");
       if (
@@ -474,15 +718,93 @@ export function useKolvipSig() {
       ) {
         return;
       }
-      blogger.value = enrichBloggerDetailForDisplay(j);
+      const next = j?.displayReady ? j : enrichBloggerDetailForDisplay(j);
+      delete next._preview;
+      if (opts.background && bloggerLoadedKey.value === reqKey && blogger.value) {
+        const cur = blogger.value;
+        const curH = Array.isArray(cur.history) ? cur.history.length : 0;
+        const newH = Array.isArray(next.history) ? next.history.length : 0;
+        const curMfe = (cur.history ?? []).some((r) => r?.mfe_pct != null);
+        const newMfe = (next.history ?? []).some((r) => r?.mfe_pct != null);
+        if (
+          newH < curH ||
+          (curMfe && !newMfe) ||
+          (cur.time_prices_enriched && !next.time_prices_enriched)
+        ) {
+          return;
+        }
+      }
+      blogger.value = next;
       bloggerLoadedKey.value = reqKey;
+      rememberBloggerDetail(reqKey, next);
+      syncRankRowFromBloggerDetail(next, reqSigSource);
+      if (reqName === SEVEN_VIP_RANK_NAME) rememberSevenVipRankStat(next, reqRange);
+      if (j.cacheStatus === "stale") {
+        bloggerDetailNote.value =
+          j.staleReason === "open_ttl"
+            ? "未平仓超过 4 小时，已先展示缓存，后台重算中…"
+            : "源数据有更新，已先展示缓存，后台重算中…";
+        if (!opts.refresh) void loadBlogger({ refresh: true, background: true });
+      } else if (opts.refresh) {
+        bloggerDetailNote.value = "已按最新数据重算";
+      } else {
+        bloggerDetailNote.value = "";
+      }
       applyStoredRealtimeSettlement();
     } catch {
       if (gen !== bloggerFetchGen) return;
-      blogger.value = null;
-      bloggerLoadedKey.value = "";
+      if (!blogger.value?._preview) {
+        blogger.value = null;
+        bloggerLoadedKey.value = "";
+      }
     } finally {
-      if (gen === bloggerFetchGen) bloggerLoading.value = false;
+      if (gen === bloggerFetchGen) {
+        bloggerLoading.value = false;
+        bloggerRevalidating.value = false;
+      }
+    }
+  }
+
+  async function onRecomputeDetail() {
+    ++bloggerFetchGen;
+    recomputeInFlight.value = true;
+    const reqSigSource = selectedSigSource.value;
+    bloggerDetailNote.value =
+      reqSigSource === "telegram" || reqSigSource === "binance_copy"
+        ? "正在补价/MFE（最近约 20 笔，约 30s）…"
+        : "正在按 K 线重算明细…";
+    bloggerRevalidating.value = true;
+    try {
+      const reqName = selectedName.value;
+      const reqRange = range.value;
+      const reqSources = sourcesQuery();
+      const j = await fetchKolvipSigBlogger(reqName, reqRange, reqSources, reqSigSource, {
+        light: true,
+        timePrices: "full",
+        refresh: reqSigSource === "binance_copy",
+      });
+      if (!j?.ok) throw new Error(j?.error || "重算失败");
+      const next = j?.displayReady ? j : enrichBloggerDetailForDisplay(j);
+      const doneKey = bloggerRequestKey(reqName, reqRange, reqSigSource, reqSources);
+      blogger.value = next;
+      bloggerLoadedKey.value = doneKey;
+      rememberBloggerDetail(doneKey, next);
+      syncRankRowFromBloggerDetail(next, reqSigSource);
+      const nAnom = Array.isArray(next.history)
+        ? next.history.filter((r) => r?.yield_anomaly).length
+        : 0;
+      const copyLead = reqSigSource === "binance_copy";
+      bloggerDetailNote.value = copyLead
+        ? "已刷新：收益用 Operate ROE；开平仓价按 K 线时刻补全（仅展示）"
+        : nAnom > 0
+          ? `已按 K 线重算；${nAnom} 笔仍标为异常（不计入累计收益）`
+          : "已按 K 线重算明细";
+      applyStoredRealtimeSettlement();
+    } catch (e) {
+      bloggerDetailNote.value = e instanceof Error ? e.message : String(e);
+    } finally {
+      recomputeInFlight.value = false;
+      bloggerRevalidating.value = false;
     }
   }
 
@@ -528,7 +850,8 @@ export function useKolvipSig() {
       const j = await syncKolvipSigLocal({ sources: { ...sourceFlags.value } });
       if (j?.ok === false) throw new Error(j.error || "同步失败");
       await loadMeta();
-      await loadRankAndDetail();
+      await loadRank({ refresh: true });
+      await loadBlogger({ refresh: true });
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
     } finally {
@@ -536,11 +859,6 @@ export function useKolvipSig() {
     }
   }
 
-  /** @param {string} name */
-  /**
-   * @param {string} name
-   * @param {string} [sigSource]
-   */
   function pickBlogger(name, sigSource = "") {
     const list = Array.isArray(rank.value?.list) ? rank.value.list : [];
     const resolved = resolveBloggerName(name, list);
@@ -550,8 +868,27 @@ export function useKolvipSig() {
         error.value = "非会员不可查看该博主（实时带单仅熬鹰）";
         return;
       }
+      const nextSource = sigSource || String(hit?.sigSource || "");
+      const nextKey = bloggerRequestKey(
+        resolved,
+        range.value,
+        nextSource,
+        sourcesQuery(),
+      );
+      historyAnomalyOnly.value = false;
       selectedName.value = resolved;
-      selectedSigSource.value = sigSource || String(hit?.sigSource || "");
+      selectedSigSource.value = nextSource;
+      const remembered = bloggerDetailMemory.get(nextKey);
+      if (remembered) {
+        blogger.value = remembered;
+        bloggerLoadedKey.value = nextKey;
+        bloggerLoading.value = false;
+        bloggerDetailNote.value = "";
+        void loadBlogger({ background: true });
+        return;
+      }
+      if (bloggerLoadedKey.value !== nextKey) bloggerLoading.value = true;
+      applyRankRowPreview(hit);
     }
   }
 
@@ -576,16 +913,20 @@ export function useKolvipSig() {
 
   /** 榜单行末尾 %：与明细 KPI「累计收益」同口径（total_pnl_pct），勿把累计 R 当 % */
   function fmtRankYield(row) {
-    const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
-    if (explicit != null && Number.isFinite(Number(explicit))) return fmtPct(explicit);
-    const pl = String(row?.pl ?? "").trim();
-    if (pl && pl !== "–" && /%/.test(pl)) return pl;
     const isCopy =
       row?.sigSource === "binance_copy" ||
       row?.sourceTag === "实时带单" ||
       row?.sourceTag === "币安带单";
-    if (isCopy) return "–";
+    const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
+    const t = Number(explicit);
     const r = Number(row?.r);
+    if (explicit != null && Number.isFinite(t)) return fmtPct(t);
+    if (isCopy && Number.isFinite(r) && (!Number.isFinite(t) || (t === 0 && Math.abs(r) > 0.01))) {
+      return fmtPct(r);
+    }
+    const pl = String(row?.pl ?? "").trim();
+    if (pl && pl !== "–" && /%/.test(pl)) return pl;
+    if (isCopy) return "–";
     if (Number.isFinite(r)) return fmtPct(r);
     return "–";
   }
@@ -594,6 +935,33 @@ export function useKolvipSig() {
     const n = Number(p);
     if (!Number.isFinite(n)) return "–";
     return `${n > 0 ? "+" : ""}${Math.round(n * 100) / 100}%`;
+  }
+
+  /** @param {Record<string, unknown>} row */
+  function fmtRankSubtitle(row) {
+    const count = row?.count ?? 0;
+    const wr = row?.win_rate;
+    const hasWr = wr != null && Number.isFinite(Number(wr));
+  const parts = [`${count} 单`];
+    if (hasWr) parts.push(`胜率 ${wr}%`);
+    return parts.join(" · ");
+  }
+
+  /** @param {Record<string, unknown>} row */
+  function rankYieldTone(row) {
+    const isCopy =
+      row?.sigSource === "binance_copy" ||
+      row?.sourceTag === "实时带单" ||
+      row?.sourceTag === "币安带单";
+    const explicit = row?.total_pnl_pct ?? row?.pnl_pct_sum;
+    let n = Number(explicit);
+    const r = Number(row?.r);
+    if (isCopy && Number.isFinite(r) && (!Number.isFinite(n) || (n === 0 && Math.abs(r) > 0.01))) {
+      n = r;
+    }
+    if (Number.isFinite(n)) return n >= 0 ? "up" : "dn";
+    if (Number.isFinite(r)) return r >= 0 ? "up" : "dn";
+    return "muted";
   }
 
   /** @deprecated 榜单等仍可能含 R 源字段；博主明细请用 fmtPct / fmtRowYield */
@@ -610,6 +978,9 @@ export function useKolvipSig() {
   function fmtEntryPx(row) {
     return formatBloggerEntryPx(row, fmtPrice);
   }
+  function fmtExitPx(row) {
+    return formatBloggerExitPx(row, fmtPrice);
+  }
 
   function rowYieldUp(row) {
     const y = rowDisplayYieldPct(row);
@@ -621,12 +992,13 @@ export function useKolvipSig() {
     return y != null && Number.isFinite(y) && y < -0.01;
   }
 
-  function sideLabel(s) {
-    const raw = String(s ?? "").toLowerCase();
-    if (raw === "mixed") return "多/空";
-    if (raw === "long" || raw === "1" || raw === "buy") return "多";
-    if (raw === "short" || raw === "-1" || raw === "sell") return "空";
-    return Number(s) > 0 ? "多" : "空";
+  function sideLabel(rowOrSide) {
+    if (rowOrSide && typeof rowOrSide === "object") {
+      const disp = rowOrSide.side_display;
+      if (disp != null && String(disp).trim()) return String(disp).trim();
+      return formatBloggerSideLabel(rowOrSide.side);
+    }
+    return formatBloggerSideLabel(rowOrSide);
   }
 
   /** @param {{ coin?: string, symbol?: string, pair?: string, instId?: string }} row */
@@ -644,12 +1016,7 @@ export function useKolvipSig() {
 
   /** @param {{ side?: unknown }} row */
   function rowSideUp(row) {
-    const s = row?.side;
-    const raw = String(s ?? "").toLowerCase();
-    if (raw === "mixed") return true;
-    if (raw === "long" || raw === "1" || raw === "buy") return true;
-    if (raw === "short" || raw === "-1" || raw === "sell") return false;
-    return Number(s) > 0;
+    return isBloggerSideLong(row?.side);
   }
 
   /** @param {{ entry_time?: number, call_time?: number, at?: string }} row */
@@ -717,7 +1084,20 @@ export function useKolvipSig() {
 
   watch([selectedName, selectedSigSource], () => {
     reloadRealtimeSettlementMeta();
-    if (rankLoadedRange.value === range.value) void loadBlogger();
+    if (recomputeInFlight.value) return;
+    if (rankLoadedRange.value !== range.value) return;
+    const key = currentBloggerRequestKey();
+    const histLen = Array.isArray(blogger.value?.history) ? blogger.value.history.length : 0;
+    if (
+      bloggerLoadedKey.value === key &&
+      blogger.value &&
+      !blogger.value._preview &&
+      histLen > 0
+    ) {
+      void loadBlogger({ background: true });
+      return;
+    }
+    void loadBlogger();
   });
 
   async function init() {
@@ -733,7 +1113,10 @@ export function useKolvipSig() {
     rankLoadedRange,
     rankSwitching,
     bloggerLoading,
+    bloggerRevalidating,
+    bloggerDetailNote,
     bloggerSwitching,
+    bloggerDetailReady,
     syncing,
     error,
     meta,
@@ -748,6 +1131,9 @@ export function useKolvipSig() {
     moreList,
     stat,
     history,
+    historyForTable,
+    historyAnomalyOnly,
+    historyAnomalyCount,
     openList,
     coverageMeta,
     pnlSnapshots,
@@ -767,6 +1153,7 @@ export function useKolvipSig() {
     resetOpenNotionalMean,
     fmtOpenNotionalMultiple,
     openFloatingSummary,
+    historyYieldSummary,
     openExitColumnLabel,
     realtimeSettling,
     realtimeSettleError,
@@ -783,13 +1170,17 @@ export function useKolvipSig() {
     loadBlogger,
     loadMeta,
     onSync,
+    onRecomputeDetail,
     pickBlogger,
     toggleSource,
     fmtRankYield,
+    fmtRankSubtitle,
+    rankYieldTone,
     fmtR,
     fmtPct,
     fmtRowYield,
     fmtEntryPx,
+    fmtExitPx,
     rowYieldUp,
     rowYieldDn,
     sideLabel,

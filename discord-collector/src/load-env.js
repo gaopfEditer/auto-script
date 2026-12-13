@@ -14,6 +14,12 @@ const repoRootEnvPath = path.join(_dir, "..", "..", ".env");
 dotenv.config({ path: repoRootEnvPath, override: false });
 dotenv.config({ path: envPath, override: true });
 
+/** dev:ui-vue 子进程：.env 里旧 COLLECTOR_UI_PORT 不得覆盖内部 API 端口 */
+const apiInternal = String(process.env.COLLECTOR_API_INTERNAL_PORT ?? "").trim();
+if (apiInternal) {
+  process.env.COLLECTOR_UI_PORT = apiInternal;
+}
+
 /**
  * 本机 CDP(9222) / oi / collect:ui 绝不能走 HTTP(S)_PROXY。
  * 否则 Playwright connectOverCDP 会经 Clash 访问 127.0.0.1 并收到 400：

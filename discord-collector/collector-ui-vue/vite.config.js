@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
@@ -8,9 +9,11 @@ const collectorRoot = path.resolve(root, "..");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, collectorRoot, "");
-  const uiPort = Number(env.COLLECTOR_UI_PORT) || 3851;
   const devPort = Number(env.VITE_DEV_PORT || env.COLLECTOR_VUE_DEV_PORT) || 5178;
-  const apiTarget = `http://127.0.0.1:${uiPort}`;
+  /** dev：反代到 dev-ui-vue 拉起的内部 API；勿与浏览器 5178 混用 COLLECTOR_UI_PORT */
+  const apiInternal =
+    Number(env.COLLECTOR_API_INTERNAL_PORT) || 15178;
+  const apiTarget = `http://127.0.0.1:${apiInternal}`;
 
   const oiPublicEmbedUrl = (
     env.VITE_OI_PUBLIC_EMBED_URL ||
@@ -78,6 +81,14 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       {
+        name: "discord-collector-ui-build-mode",
+        closeBundle() {
+          const outDir = path.resolve(root, "../public/collector-ui");
+          const flag = isDeployBuild ? "deploy" : "local";
+          fs.writeFileSync(path.join(outDir, ".ui-build-mode"), `${flag}\n`, "utf8");
+        },
+      },
+      {
         name: "discord-collector-proxy-banner",
         configureServer(server) {
           server.httpServer?.once("listening", () => {
@@ -101,6 +112,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      host: true,
       port: devPort,
       strictPort: true,
       fs: {
@@ -117,8 +129,15 @@ export default defineConfig(({ mode }) => {
           ws: true,
           changeOrigin: true,
           configure: (proxy) => {
+            let lastWsProxyWarnAt = 0;
             proxy.on("error", (err) => {
-              console.warn("[discord-collector-ui] WS 代理错误（collect:ui 是否在运行？）:", err.message);
+              const now = Date.now();
+              if (now - lastWsProxyWarnAt < 30_000) return;
+              lastWsProxyWarnAt = now;
+              console.warn(
+                "[discord-collector-ui] WS 代理错误（请用 pnpm run dev:ui-vue 单命令启动）:",
+                err.message,
+              );
             });
           },
         },

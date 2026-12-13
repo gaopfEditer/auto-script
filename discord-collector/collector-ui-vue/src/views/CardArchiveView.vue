@@ -9,6 +9,7 @@ import SignalEvaluationForm from "../components/SignalEvaluationForm.vue";
 import {
   fetchArchiveCard,
   fetchArchiveCards,
+  fetchFavoriteArchiveChannelIds,
   fetchCardChannels,
   liquidateArchiveCards,
   batchBacktestArchiveCards,
@@ -27,6 +28,7 @@ import {
   cardMatchesArchiveSources,
   formatArchiveSourceLabel,
 } from "../lib/cardArchiveFilters.js";
+import { cardMatchesArchiveFavorite } from "../lib/cardArchiveFavorite.js";
 import {
   archiveListClientKey,
   mergeArchiveCards,
@@ -64,6 +66,8 @@ const canManageCards = isLocalClient();
 const { hideKolName, toggleHideKol, maskKolName } = useHideKolName();
 
 const extraSources = ref(/** @type {string[]} */ ([...DEFAULT_ARCHIVE_EXTRA_SOURCES]));
+const onlyFavorite = ref(false);
+const favoriteChannelIds = ref(/** @type {string[]} */ ([]));
 const channelId = ref("");
 const symbol = ref("");
 const period = ref(/** @type {string | number} */ ("today"));
@@ -86,6 +90,14 @@ function bloggerOptionLabel(ch) {
 
 const activeSources = computed(() => normalizeArchiveSourceList(extraSources.value));
 
+const favoriteIdSet = computed(() => new Set(favoriteChannelIds.value));
+
+const displayedCards = computed(() => {
+  if (!onlyFavorite.value) return cards.value;
+  if (!favoriteChannelIds.value.length) return [];
+  return cards.value.filter((c) => cardMatchesArchiveFavorite(c, favoriteIdSet.value));
+});
+
 const selected = computed(() => cards.value.find((c) => c.id === selectedId.value) ?? null);
 const selectedSourceLink = computed(() =>
   selected.value ? resolveCardSourceLink(selected.value) : null
@@ -105,7 +117,9 @@ const selectedDeletableCount = computed(() => {
 });
 const selectedCount = computed(() => selectedCardIds.value.length);
 const allSelected = computed(
-  () => cards.value.length > 0 && selectedCardIds.value.length === cards.value.length
+  () =>
+    displayedCards.value.length > 0 &&
+    displayedCards.value.every((c) => selectedCardIds.value.includes(c.id)),
 );
 const modalOpen = computed(() => selectedId.value > 0 && !!selected.value);
 const selectedBacktestLines = computed(() =>
@@ -130,14 +144,14 @@ const saveTimers = {};
 const groupedBySource = computed(() => {
   /** @type {Record<string, number>} */
   const m = {};
-  for (const c of cards.value) {
+  for (const c of displayedCards.value) {
     const k = formatArchiveSourceLabel(c.sourceType);
     m[k] = (m[k] ?? 0) + 1;
   }
   return m;
 });
 
-const cardWeekGroups = computed(() => groupCardsByWeek(cards.value));
+const cardWeekGroups = computed(() => groupCardsByWeek(displayedCards.value));
 const showWeekDividers = computed(() => archivePeriodShowsWeekDividers(period.value));
 
 function periodQuery() {
@@ -154,6 +168,9 @@ function archiveCardSignalMs(card) {
 /** @param {import("../lib/cardArchiveApi.js").ArchiveCard | Record<string, unknown>} card */
 function cardMatchesCurrentListFilters(card) {
   if (!cardMatchesArchiveSources(card.sourceType ?? card.source_type, activeSources.value)) {
+    return false;
+  }
+  if (onlyFavorite.value && !cardMatchesArchiveFavorite(card, favoriteIdSet.value)) {
     return false;
   }
   const ch = String(channelId.value ?? "").trim();
@@ -435,7 +452,15 @@ function toggleSelectAll() {
   if (allSelected.value) {
     selectedCardIds.value = [];
   } else {
-    selectedCardIds.value = cards.value.map((c) => c.id);
+    selectedCardIds.value = displayedCards.value.map((c) => c.id);
+  }
+}
+
+async function loadFavoriteChannelIds() {
+  try {
+    favoriteChannelIds.value = await fetchFavoriteArchiveChannelIds();
+  } catch {
+    favoriteChannelIds.value = [];
   }
 }
 
@@ -607,6 +632,7 @@ watch(
 onMounted(async () => {
   window.addEventListener("keydown", onKeydown);
   unsubCardSocket = subscribeCollectorSocket(onCardSocketMsg);
+  void loadFavoriteChannelIds();
   try {
     await fetchSignalConfig();
   } catch {
@@ -633,6 +659,15 @@ onUnmounted(() => {
       <p class="hint">
         默认包含 Discord、Telegram 实时建卡与 python-ai-operate 抓取的推特/币安信号；可取消勾选隐藏；支持按博主、币种、时间筛选。
       </p>
+
+      <div class="field favorite-field">
+        <span>特别关注</span>
+        <label class="source-check favorite-check">
+          <input v-model="onlyFavorite" type="checkbox" />
+          仅 favorite（channel_profiles · 币安带单 yaml）
+          <span v-if="onlyFavorite" class="muted fav-count">· {{ favoriteChannelIds.length }} 频道</span>
+        </label>
+      </div>
 
       <div class="field source-field">
         <span>来源</span>
@@ -689,7 +724,13 @@ onUnmounted(() => {
       <div class="grid-head">
         <span class="grid-count">
           <span class="grid-count-main">
-            {{ loading ? "加载中…" : `共 ${cards.length} 张` }}
+            {{
+              loading
+                ? "加载中…"
+                : onlyFavorite
+                  ? `共 ${displayedCards.length} 张（特别关注 / 已载入 ${cards.length}）`
+                  : `共 ${cards.length} 张`
+            }}
             <template v-if="selectedCount"> · 已选 {{ selectedCount }}</template>
           </span>
           <span class="grid-count-rules" data-onboard="cards-rules">
@@ -754,8 +795,10 @@ onUnmounted(() => {
           {{ hideKolName ? "显示 KOL" : "隐藏 KOL" }}
         </button>
       </div>
-      <p v-if="!loading && cards.length === 0" class="muted empty-hint">暂无卡片</p>
-      <div v-else class="card-grid">
+      <p v-if="!loading && displayedCards.length === 0" class="muted empty-hint">
+        {{ onlyFavorite ? "暂无符合特别关注的卡片（可扩大时间范围或点刷新）" : "暂无卡片" }}
+      </p>
+      <div v-else-if="loading || displayedCards.length" class="card-grid">
         <template v-for="group in cardWeekGroups" :key="group.weekKey">
           <div v-if="showWeekDividers" class="week-divider">
             <span class="week-divider-line" aria-hidden="true" />

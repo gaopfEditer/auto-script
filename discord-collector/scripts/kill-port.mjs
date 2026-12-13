@@ -140,7 +140,7 @@ export function canBindPort(port) {
  * @returns {Promise<number | null>}
  */
 export async function findFreePortNear(startPort, span = 20) {
-  const base = Number(startPort) || 3851;
+  const base = Number(startPort) || 5178;
   for (let i = 0; i <= span; i++) {
     const p = base + i;
     if (p > 65535) break;
@@ -178,17 +178,6 @@ export async function killListenersOnPort(port, label = "port") {
       }
       killed.add(pid);
       forceKillPid(pid);
-    }
-
-    try {
-      execSync("pkill -9 -f src/collector-ui-server.js", { stdio: "ignore" });
-    } catch {
-      /* 无匹配 */
-    }
-    try {
-      execSync("pkill -9 -f collector-ui-server.js", { stdio: "ignore" });
-    } catch {
-      /* 无匹配 */
     }
 
     await sleep(round === 0 ? 300 : 500);

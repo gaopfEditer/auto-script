@@ -82,9 +82,10 @@ export async function resolveContentAccess(req, store) {
     }
   }
   const previewHdr = readMemberPreviewHeader(req);
+  const loopback = isLoopbackApiRequest(req);
+  /** 本机 Show / collect:ui：默认可看全部带单明细，不依赖 localStorage 会员开关 */
   const trustPreview =
-    previewHdr &&
-    (config.communityTrustMemberPreview || isLoopbackApiRequest(req));
+    (previewHdr && (config.communityTrustMemberPreview || loopback)) || loopback;
   const tier = vip
     ? "vip"
     : trialActive

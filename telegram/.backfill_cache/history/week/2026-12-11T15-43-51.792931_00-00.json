@@ -1,0 +1,1446 @@
+{
+  "ok": true,
+  "replayMode": "trade_card_pusher",
+  "incrementalMode": true,
+  "forceFetch": false,
+  "forceReplay": false,
+  "incrementalTotals": {
+    "messagesFetchedNew": 0,
+    "messagesSkippedExisting": 0,
+    "messagesReplayed": 0,
+    "fetchGaps": 1
+  },
+  "period": "week",
+  "periodDays": 7,
+  "fromMs": 1796399029912,
+  "toMs": 1797003829912,
+  "generatedAt": "2026-12-11T15:43:51.792931+00:00",
+  "configFile": "/Users/maotouying/frontend/code/1.operations/auto-script/telegram/backfill_groups.json",
+  "selectedChatIds": [
+    "-1001503727738"
+  ],
+  "groupCount": 1,
+  "groups": [
+    {
+      "chatId": "-1001503727738",
+      "name": "Seven-加密貨幣社區",
+      "avatar": "",
+      "ok": true,
+      "messageCount": 83,
+      "tradeLikeCount": 50,
+      "cardEmitCount": 46,
+      "parsedSignalCount": 46,
+      "symbols": {
+        "POWER": 8,
+        "BTC": 5,
+        "STRK": 5,
+        "ENA": 4,
+        "SEVEN": 3,
+        "ZETA": 3,
+        "AT": 3,
+        "ZEC": 2,
+        "ESP": 2,
+        "SKYAI": 2,
+        "INIT": 2,
+        "IOTX": 2,
+        "TAG": 2,
+        "TRUST": 1,
+        "ETH": 1,
+        "BABY": 1
+      },
+      "samples": [
+        {
+          "phase": "initial",
+          "symbol": "ZEC",
+          "direction": null,
+          "at": "2026-12-05T03:11:18+00:00",
+          "preview": "#ZEC TP3超額觸發止盈平倉！✅ 收益率： +1061.38🛍 （內部群十倍單） 持倉時間：1天零16分鐘✔️"
+        },
+        {
+          "phase": "update",
+          "symbol": "ZEC",
+          "direction": null,
+          "at": "2026-12-05T15:13:57+00:00",
+          "preview": "#ZEC TP3超額觸发止盈平仓！✅ 收益率： +1061.38🛍 （內部群十倍單） 持倉時間：1天零16分鐘✔️ Seven獨家內部策略👑（12.5） #PARTI TP1觸發止盈平倉！✅ 收益率：+102.47🛍 槓桿：20x🕯 持倉時間：9個小時19分鐘✔️ Seven老師獨家策略群入口🔻"
+        },
+        {
+          "phase": "initial",
+          "symbol": "BTC",
+          "direction": "空",
+          "at": "2026-12-05T17:51:49+00:00",
+          "preview": "#BTC 市價進空 （體驗單）"
+        },
+        {
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": "空",
+          "at": "2026-12-05T18:25:09+00:00",
+          "preview": "#BTC Seven深夜體驗单 TP1🔽🔽 #BTC 市價進空 （體驗單）"
+        },
+        {
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "空",
+          "at": "2026-12-06T00:39:43+00:00",
+          "preview": "#BTC 七倍 Seven體驗单 TP2 🔽🔽 #BTC 市價進空 （體驗單） #BTC Seven深夜體驗單 TP1🔽🔽 會迎來下一張十倍幣嗎！"
+        },
+        {
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": "多",
+          "at": "2026-12-06T16:05:20+00:00",
+          "preview": "#POWER 市價進多 (體驗單）"
+        },
+        {
+          "phase": "update",
+          "symbol": "POWER",
+          "direction": "多",
+          "at": "2026-12-07T01:07:11+00:00",
+          "preview": "#POWER 體驗单TP3觸发止盈✅ #POWER 市價進多 (體驗單） #POWER 發完就起飛！ 無需多言 只需點讚！👍 收益率： +1018.69🛍 （十倍幣） 持倉時間：2個小時19分鐘✔️"
+        },
+        {
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "多",
+          "at": "2026-12-07T03:10:24+00:00",
+          "preview": "#POWER TP1觸发止盈平仓！✅ #POWER 市價進多 (體驗單） #POWER 發完就起飛！ 無需多言 只需點讚！👍 #POWER 體驗單TP3觸發止盈✅ 收益率： +1018.69🛍 （十倍幣） 持倉時間：2個小時19分鐘✔️ Seven獨家內部策略👑（12.7） 收益率：+121.56🛍 槓桿：20x🕯 …"
+        }
+      ],
+      "cards": [
+        {
+          "digest": "24550743db3e31d84d01",
+          "msgId": 32944,
+          "phase": "initial",
+          "symbol": "ZEC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-05T03:11:18+00:00",
+          "at": "2026-12-05T03:11:18+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#ZEC TP3超額觸發止盈平倉！✅ 收益率： +1061.38🛍 （內部群十倍單） 持倉時間：1天零16分鐘✔️",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-05T03:11:18Z",
+            "body": "#ZEC      TP3超額觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32944,32932"
+          }
+        },
+        {
+          "digest": "4ad4d7d7cea06348cc57",
+          "msgId": 32949,
+          "phase": "update",
+          "symbol": "ZEC",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-05T15:13:57+00:00",
+          "at": "2026-12-05T15:13:57+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#ZEC TP3超額觸发止盈平仓！✅ 收益率： +1061.38🛍 （內部群十倍單） 持倉時間：1天零16分鐘✔️ Seven獨家內部策略👑（12.5） #PARTI TP1觸發止盈平倉！✅ 收益率：+102.47🛍 槓桿：20x🕯 持倉時間：9個小時19分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-05T15:13:57Z",
+            "body": "#ZEC      TP3超額觸发止盈平仓！✅\n#PARTI   TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32944,32932,32949"
+          }
+        },
+        {
+          "digest": "c5d9c73ff16fe13c7026",
+          "msgId": 32956,
+          "phase": "initial",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T17:51:49+00:00",
+          "at": "2026-12-05T17:51:49+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#BTC 市價進空 （體驗單）",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-05T17:51:49Z",
+            "body": "#BTC   市價進空  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32956"
+          }
+        },
+        {
+          "digest": "9b6c10f91223b8db6248",
+          "msgId": 32959,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T18:25:09+00:00",
+          "at": "2026-12-05T18:25:09+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1🔽🔽"
+          ],
+          "preview": "#BTC Seven深夜體驗单 TP1🔽🔽 #BTC 市價進空 （體驗單）",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1🔽🔽"
+            ],
+            "signalAt": "2026-12-05T18:25:09Z",
+            "body": "#BTC   Seven深夜體驗单  TP1🔽🔽\n#BTC   市價進空  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32959,32956"
+          }
+        },
+        {
+          "digest": "4ad428655559e0b1f3dc",
+          "msgId": 32960,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-06T00:39:43+00:00",
+          "at": "2026-12-06T00:39:43+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "2",
+            "🔽🔽"
+          ],
+          "preview": "#BTC 七倍 Seven體驗单 TP2 🔽🔽 #BTC 市價進空 （體驗單） #BTC Seven深夜體驗單 TP1🔽🔽 會迎來下一張十倍幣嗎！",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "2",
+              "🔽🔽"
+            ],
+            "signalAt": "2026-12-06T00:39:43Z",
+            "body": "#BTC   七倍\nSeven體驗单   TP2 🔽🔽\n#BTC   市價進空  （體驗單）\n#BTC   Seven深夜體驗單  TP1🔽🔽",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32960,32959,32956"
+          }
+        },
+        {
+          "digest": "9ad627c61ccb78b0d791",
+          "msgId": 32961,
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-06T16:05:20+00:00",
+          "at": "2026-12-06T16:05:20+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#POWER 市價進多 (體驗單）",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-06T16:05:20Z",
+            "body": "#POWER  市價進多   (體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32961"
+          }
+        },
+        {
+          "digest": "ebbe6dfa978d77adc3db",
+          "msgId": 32971,
+          "phase": "update",
+          "symbol": "POWER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T01:07:11+00:00",
+          "at": "2026-12-07T01:07:11+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER 體驗单TP3觸发止盈✅ #POWER 市價進多 (體驗單） #POWER 發完就起飛！ 無需多言 只需點讚！👍 收益率： +1018.69🛍 （十倍幣） 持倉時間：2個小時19分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-07T01:07:11Z",
+            "body": "#POWER     體驗单TP3觸发止盈✅\n#POWER  市價進多   (體驗單）\n#POWER  發完就起飛！ 無需多言 只需點讚！👍",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32971,32963,32961"
+          }
+        },
+        {
+          "digest": "7c6c52437ad61e372ab8",
+          "msgId": 32972,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T03:10:24+00:00",
+          "at": "2026-12-07T03:10:24+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#POWER TP1觸发止盈平仓！✅ #POWER 市價進多 (體驗單） #POWER 發完就起飛！ 無需多言 只需點讚！👍 #POWER 體驗單TP3觸發止盈✅ 收益率： +1018.69🛍 （十倍幣） 持倉時間：2個小時19分鐘✔️ Seven獨家內部策略👑（12.7） 收益率：+121.56🛍 槓桿：20x🕯 …",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-07T03:10:24Z",
+            "body": "#POWER   TP1觸发止盈平仓！✅\n#POWER  市價進多   (體驗單）\n#POWER  發完就起飛！ 無需多言 只需點讚！👍\n#POWER     體驗單TP3觸發止盈✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32972,32971,32963,32961"
+          }
+        },
+        {
+          "digest": "e3b25bd99e4f3b5afbbd",
+          "msgId": 32974,
+          "phase": "full",
+          "symbol": "POWER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T03:32:33+00:00",
+          "at": "2026-12-07T03:32:33+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#POWER TP2觸发止盈平仓！✅ #POWER 市價進多 (體驗單） #POWER 發完就起飛！ 無需多言 只需點讚！👍 #POWER 體驗單TP3觸發止盈✅ 收益率： +1018.69🛍 （十倍幣） 持倉時間：2個小時19分鐘✔️ Seven獨家內部策略👑（12.7） #POWER TP1觸發止盈平倉！✅ 收益…",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-07T03:32:33Z",
+            "body": "#POWER   TP2觸发止盈平仓！✅\n#POWER  市價進多   (體驗單）\n#POWER  發完就起飛！ 無需多言 只需點讚！👍\n#POWER     體驗單TP3觸發止盈✅\n#POWER   TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32974,32972,32971,32963,32961"
+          }
+        },
+        {
+          "digest": "dd80bb78d32c62d16257",
+          "msgId": 32980,
+          "phase": "full",
+          "symbol": "SEVEN",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T06:54:56+00:00",
+          "at": "2026-12-07T06:54:56+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1超額觸发"
+          ],
+          "preview": "#G Seven體驗单 TP1超額觸发止盈！🔽🔽",
+          "cardPayload": {
+            "symbol": "SEVEN",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1超額觸发"
+            ],
+            "signalAt": "2026-12-07T06:54:56Z",
+            "body": "#G   Seven體驗单  TP1超額觸发止盈！🔽🔽",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32980"
+          }
+        },
+        {
+          "digest": "133bcdfbcf458adfd2a7",
+          "msgId": 32981,
+          "phase": "initial",
+          "symbol": "STRK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-07T08:03:02+00:00",
+          "at": "2026-12-07T08:03:02+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.7） #STRK TP1觸發止盈平倉！✅ 收益率：+203.77🛍 槓桿：75x🕯 持倉時間：31分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-07T08:03:02Z",
+            "body": "#STRK    TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32981"
+          }
+        },
+        {
+          "digest": "a4bd3b6bd951d278ade1",
+          "msgId": 32983,
+          "phase": "update",
+          "symbol": "STRK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-07T08:12:09+00:00",
+          "at": "2026-12-07T08:12:09+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#STRK TP1觸发止盈平仓！✅ Seven獨家內部策略👑（12.7） 收益率：+203.77🛍 槓桿：75x🕯 持倉時間：31分鐘✔️ Seven老師獨家策略群入口🔻 #STRK TP2觸發止盈平倉！✅ 收益率： +409.15🛍 （利潤翻四倍） 持倉時間：45分鐘✔️",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-07T08:12:09Z",
+            "body": "#STRK    TP1觸发止盈平仓！✅\n#STRK     TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32981,32983"
+          }
+        },
+        {
+          "digest": "1ea2b593f034fcecd54b",
+          "msgId": 32985,
+          "phase": "initial",
+          "symbol": "STRK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-07T09:09:48+00:00",
+          "at": "2026-12-07T09:09:48+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#STRK TP3超額觸發止盈平倉！✅ 收益率： +1007.03🛍 （內部群十倍幣） 持倉時間：1個小時42分鐘✔️",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-07T09:09:48Z",
+            "body": "#STRK     TP3超額觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32985,32983,32981"
+          }
+        },
+        {
+          "digest": "826a2605e03dcc09055d",
+          "msgId": 32986,
+          "phase": "update",
+          "symbol": "STRK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-07T11:27:51+00:00",
+          "at": "2026-12-07T11:27:51+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "#STRK TP3超額觸发止盈平仓！✅ Seven獨家內部策略👑（12.7） #POWER TP1觸發止盈平倉！✅ 收益率：+121.56🛍 槓桿：20x🕯 持倉時間：3分鐘✔️ Seven老師獨家策略群入口🔻 #POWER TP2觸發止盈平倉！✅ 收益率： +205.49🛍 （利潤翻兩倍） 持倉時間：1個小時20分…",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-07T11:27:51Z",
+            "body": "#STRK     TP3超額觸发止盈平仓！✅\n#POWER   TP1觸發止盈平倉！✅\n#POWER   TP2觸發止盈平倉！✅\n#STRK    TP1觸發止盈平倉！✅\n#STRK     TP2觸發止盈平倉！✅\n#POWER   TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32985,32983,32981,32986,32974"
+          }
+        },
+        {
+          "digest": "1c20c99a868c386bbd56",
+          "msgId": 32987,
+          "phase": "initial",
+          "symbol": "ESP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T12:51:49+00:00",
+          "at": "2026-12-07T12:51:49+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#ESP 市價進空 （體驗單）",
+          "cardPayload": {
+            "symbol": "ESP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-07T12:51:49Z",
+            "body": "#ESP  市價進空  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32987"
+          }
+        },
+        {
+          "digest": "5044381a591ac092a910",
+          "msgId": 32988,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T15:46:27+00:00",
+          "at": "2026-12-07T15:46:27+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3超額觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.7） #STRK TP1觸發止盈平倉！✅ 收益率：+203.77🛍 槓桿：75x🕯 持倉時間：31分鐘✔️ Seven老師獨家策略群入口🔻 #STRK TP2觸發止盈平倉！✅ 收益率： +409.15🛍 （利潤翻四倍） 持倉時間：45分鐘✔️ #STRK TP3超額觸發止盈平倉！✅ 收…",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3超額觸发"
+            ],
+            "signalAt": "2026-12-07T15:46:27Z",
+            "body": "#STRK    TP1觸發止盈平倉！✅\n#STRK     TP2觸發止盈平倉！✅\n#STRK     TP3超額觸發止盈平倉！✅\n#STRK   十五倍！📉",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32988,32985,32983,32981"
+          }
+        },
+        {
+          "digest": "1824ddd6b0695dfdd233",
+          "msgId": 32992,
+          "phase": "update",
+          "symbol": "ESP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T00:57:03+00:00",
+          "at": "2026-12-08T00:57:03+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1",
+            "超額"
+          ],
+          "preview": "#ESP 晚间體驗单 TP1 超額止盈！ 🔽🔽 #ESP 市價進空 （體驗單） #ESP 📉",
+          "cardPayload": {
+            "symbol": "ESP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1",
+              "超額"
+            ],
+            "signalAt": "2026-12-08T00:57:03Z",
+            "body": "#ESP   晚间體驗单  TP1 超額止盈！ 🔽🔽\n#ESP  市價進空  （體驗單）\n#ESP  📉",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32992,32991,32987"
+          }
+        },
+        {
+          "digest": "4280382d7ce81f3d119e",
+          "msgId": 32993,
+          "phase": "initial",
+          "symbol": "SEVEN",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T01:06:03+00:00",
+          "at": "2026-12-08T01:06:03+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#G Seven體驗單 十倍！🔽🔽 一天連發兩張十倍幣 內部群一單：STRK 公開群一單：G",
+          "cardPayload": {
+            "symbol": "SEVEN",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-08T01:06:03Z",
+            "body": "#G  Seven體驗單  十倍！🔽🔽\n一天連發兩張十倍幣\n內部群一單：STRK\n公開群一單：G",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32993"
+          }
+        },
+        {
+          "digest": "a84756ca4d09a7d3ec34",
+          "msgId": 32994,
+          "phase": "update",
+          "symbol": "SEVEN",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T02:01:18+00:00",
+          "at": "2026-12-08T02:01:18+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#G Seven體驗单 十倍！🔽🔽 一天連发兩張十倍币 內部群一单：STRK 公开群一单：G #POWER TP3觸發止盈平倉！✅ 收益率： +414.81🛍 （利潤翻四倍） 持倉時間：7個小時40分鐘✔️ Seven獨家內部策略👑（12.8） #POWER TP1觸發止盈平倉！✅ 收益率：+115.78🛍 槓桿：2…",
+          "cardPayload": {
+            "symbol": "SEVEN",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T02:01:18Z",
+            "body": "#POWER   TP3觸發止盈平倉！✅\n#POWER     TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:32993,32994,32986"
+          }
+        },
+        {
+          "digest": "746b34f70db3e2403360",
+          "msgId": 33006,
+          "phase": "initial",
+          "symbol": "SKYAI",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T06:42:13+00:00",
+          "at": "2026-12-08T06:42:13+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.8） #SKYAI TP1觸發止盈平倉！✅ 收益率：+60.50🛍 槓桿：10x🕯 持倉時間：兩個小時50分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T06:42:13Z",
+            "body": "#SKYAI     TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33006"
+          }
+        },
+        {
+          "digest": "1c15a9965b71374b9850",
+          "msgId": 33012,
+          "phase": "update",
+          "symbol": "SKYAI",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T09:15:31+00:00",
+          "at": "2026-12-08T09:15:31+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#SKYAI TP1觸发止盈平仓！✅ Seven獨家內部策略👑（12.8） 收益率：+60.50🛍 槓桿：10x🕯 持倉時間：兩個小時50分鐘✔️ Seven老師獨家策略群入口🔻 Seven獨家內部策略👑（12.8第三單） #ZETA TP1觸發止盈平倉！✅ 收益率：+278.25🛍 槓桿：50x🕯 持倉時間：35分…",
+          "cardPayload": {
+            "symbol": "SKYAI",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T09:15:31Z",
+            "body": "#SKYAI     TP1觸发止盈平仓！✅\n#ZETA      TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33006,33012"
+          }
+        },
+        {
+          "digest": "e053d240ec51f406a98c",
+          "msgId": 33014,
+          "phase": "initial",
+          "symbol": "INIT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T11:48:12+00:00",
+          "at": "2026-12-08T11:48:12+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [],
+          "preview": "#INIT 市價進空 （體驗單）",
+          "cardPayload": {
+            "symbol": "INIT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [],
+            "signalAt": "2026-12-08T11:48:12Z",
+            "body": "#INIT 市價進空 （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33014"
+          }
+        },
+        {
+          "digest": "d5b1937f8263ecbd995d",
+          "msgId": 33017,
+          "phase": "update",
+          "symbol": "INIT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T13:08:22+00:00",
+          "at": "2026-12-08T13:08:22+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#INIT 市价进空 （體驗单） Seven獨家內部策略👑（12.8第四單） #TRUST TP1觸發止盈平倉！✅ 收益率：+52.64🛍 槓桿：10x🕯 持倉時間：2分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "INIT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T13:08:22Z",
+            "body": "#INIT 市价进空 （體驗单）\n#TRUST      TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33014,33017"
+          }
+        },
+        {
+          "digest": "e5f095c360e4daa26881",
+          "msgId": 33021,
+          "phase": "full",
+          "symbol": "TRUST",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T13:43:06+00:00",
+          "at": "2026-12-08T13:43:06+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#TRUST 市价进空 （轻仓 夜间體驗单 ） Seven獨家內部策略👑（12.8第四單） #TRUST TP1觸發止盈平倉！✅ 收益率：+52.64🛍 槓桿：10x🕯 持倉時間：2分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "TRUST",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-08T13:43:06Z",
+            "body": "#TRUST  市价进空 （轻仓 夜间體驗单 ）\n#TRUST      TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33021,33017"
+          }
+        },
+        {
+          "digest": "0ca6786f8b0f75b872d5",
+          "msgId": 33023,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T02:29:53+00:00",
+          "at": "2026-12-09T02:29:53+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.9第一單） #ENA TP1觸發止盈平倉！✅ 收益率：+211.85🛍 槓桿：75x🕯 持倉時間：18分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-09T02:29:53Z",
+            "body": "#ENA      TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33023"
+          }
+        },
+        {
+          "digest": "268a82b9a43ce0426071",
+          "msgId": 33033,
+          "phase": "update",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T06:03:41+00:00",
+          "at": "2026-12-09T06:03:41+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ZETA 市价进多 （體驗单） Seven獨家內部策略👑（12.8第三單） #ZETA TP1觸發止盈平倉！✅ 收益率：+278.25🛍 槓桿：50x🕯 持倉時間：35分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-09T06:03:41Z",
+            "body": "#ZETA  市价进多  （體驗单）\n#ZETA      TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33033,33012"
+          }
+        },
+        {
+          "digest": "641da9c4a45ee04a1d41",
+          "msgId": 33035,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T06:29:32+00:00",
+          "at": "2026-12-09T06:29:32+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1🔝🔝"
+          ],
+          "preview": "#ZETA Seven體驗单 TP1🔝🔝 #ZETA 市價進多 （體驗單）",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1🔝🔝"
+            ],
+            "signalAt": "2026-12-09T06:29:32Z",
+            "body": "#ZETA   Seven體驗单  TP1🔝🔝\n#ZETA  市價進多  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33035,33033"
+          }
+        },
+        {
+          "digest": "03771c656fb6f39d0a26",
+          "msgId": 33038,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T08:01:20+00:00",
+          "at": "2026-12-09T08:01:20+00:00",
+          "entry": "市价",
+          "stopLoss": "位",
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#ZETA TP1觸发止盈平仓！✅ #ZETA 市價進多 （體驗單） #ZETA Seven體驗單 TP1🔝🔝 進入禁言群可獲得以下服務： ✅獨家策略（Seven老師親自發單） ✅每日更新（週末不停更） ✅發單幣種類型：主流幣 山寨幣均有 ✅策略持倉時長：均為日內短線 ✅每一單提供詳細止盈止損點位 ✅發單後老師持續盯…",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "位",
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-09T08:01:20Z",
+            "body": "#ZETA      TP1觸发止盈平仓！✅\n#ZETA  市價進多  （體驗單）\n#ZETA   Seven體驗單  TP1🔝🔝\n✅每一單提供詳細止盈止損點位",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33038,33036,33035,33033"
+          }
+        },
+        {
+          "digest": "8aa12b10bfa650180458",
+          "msgId": 33045,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T14:28:32+00:00",
+          "at": "2026-12-09T14:28:32+00:00",
+          "entry": null,
+          "stopLoss": "位",
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#ENA TP2觸發止盈平倉！✅ 收益率： +506.67🛍 （利潤翻五倍） 持倉時間：9個小時33分鐘✔️",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "位",
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-09T14:28:32Z",
+            "body": "#ENA    TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33045,33036,33023"
+          }
+        },
+        {
+          "digest": "63fba0824f338a65a40c",
+          "msgId": 33048,
+          "phase": "update",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T14:47:29+00:00",
+          "at": "2026-12-09T14:47:29+00:00",
+          "entry": "市价",
+          "stopLoss": "位",
+          "targets": [],
+          "preview": "#BTC 市价做多 （夜间體驗单） 進入禁言群可獲得以下服務： ✅獨家策略（Seven老師親自發單） ✅每日更新（週末不停更） ✅發單幣種類型：主流幣 山寨幣均有 ✅策略持倉時長：均為日內短線 ✅每一單提供詳細止盈止損點位 ✅發單後老師持續盯盤（你無需盯盤） ✅走勢不對會隨時提醒離場 ✅做單一對一指導 ✅倉位管理教學…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "位",
+            "targets": [],
+            "signalAt": "2026-12-09T14:47:29Z",
+            "body": "#BTC   市价做多  （夜间體驗单）\n✅每一單提供詳細止盈止損點位",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33048,33036"
+          }
+        },
+        {
+          "digest": "7b9c1a00d101bf45265c",
+          "msgId": 33049,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T15:01:01+00:00",
+          "at": "2026-12-09T15:01:01+00:00",
+          "entry": "市价",
+          "stopLoss": "位",
+          "targets": [
+            "1📈"
+          ],
+          "preview": "#BTC Seven夜间體驗单 TP1📈 進入禁言群可獲得以下服務： ✅獨家策略（Seven老師親自發單） ✅每日更新（週末不停更） ✅發單幣種類型：主流幣 山寨幣均有 ✅策略持倉時長：均為日內短線 ✅每一單提供詳細止盈止損點位 ✅發單後老師持續盯盤（你無需盯盤） ✅走勢不對會隨時提醒離場 ✅做單一對一指導 ✅倉位管…",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "位",
+            "targets": [
+              "1📈"
+            ],
+            "signalAt": "2026-12-09T15:01:01Z",
+            "body": "#BTC   Seven夜间體驗单   TP1📈\n✅每一單提供詳細止盈止損點位\n#BTC   市價做多  （夜間體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33049,33048,33036"
+          }
+        },
+        {
+          "digest": "c37f535d811893caf954",
+          "msgId": 33050,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:45:46+00:00",
+          "at": "2026-12-10T01:45:46+00:00",
+          "entry": null,
+          "stopLoss": "位",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#ENA TP3觸發止盈平倉！✅ 收益率： +718.53🛍 （利潤翻七倍） 持倉時間：17個小時1分鐘✔️",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "位",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T01:45:46Z",
+            "body": "#ENA    TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33050,33045,33036"
+          }
+        },
+        {
+          "digest": "495c7123be11391f5c01",
+          "msgId": 33051,
+          "phase": "update",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:46:09+00:00",
+          "at": "2026-12-10T01:46:09+00:00",
+          "entry": null,
+          "stopLoss": "位",
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#ENA TP3觸发止盈平仓！✅ 進入禁言群可獲得以下服務： ✅獨家策略（Seven老師親自發單） ✅每日更新（週末不停更） ✅發單幣種類型：主流幣 山寨幣均有 ✅策略持倉時長：均為日內短線 ✅每一單提供詳細止盈止損點位 ✅發單後老師持續盯盤（你無需盯盤） ✅走勢不對會隨時提醒離場 ✅做單一對一指導 ✅倉位管理教學 …",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "位",
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T01:46:09Z",
+            "body": "#ENA    TP3觸发止盈平仓！✅\n✅每一單提供詳細止盈止損點位\n#ENA    TP2觸發止盈平倉！✅\n#IOTX     TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33050,33045,33036,33051"
+          }
+        },
+        {
+          "digest": "a3aaba9054f7c8428643",
+          "msgId": 33054,
+          "phase": "initial",
+          "symbol": "ETH",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T02:41:37+00:00",
+          "at": "2026-12-10T02:41:37+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.10第二單） #ETH TP1觸發止盈平倉！✅ 收益率：+161.19🛍 槓桿：150x🕯 持倉時間：30分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-10T02:41:37Z",
+            "body": "#ETH     TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33054"
+          }
+        },
+        {
+          "digest": "e13136afefc8436be653",
+          "msgId": 33056,
+          "phase": "update",
+          "symbol": "IOTX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-10T03:54:48+00:00",
+          "at": "2026-12-10T03:54:48+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#IOTX 市价进空 （體驗单） #IOTX TP3觸發止盈平倉！✅ 收益率： +724.23🛍 （利潤翻七倍） 持倉時間：8個小時59分鐘✔️",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T03:54:48Z",
+            "body": "#IOTX  市价进空  （體驗单）\n#IOTX     TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33056,33051"
+          }
+        },
+        {
+          "digest": "7e3d438387a0e78d9f25",
+          "msgId": 33058,
+          "phase": "full",
+          "symbol": "IOTX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-10T04:16:23+00:00",
+          "at": "2026-12-10T04:16:23+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1🔽🔽"
+          ],
+          "preview": "#IOTX Seven體驗单 TP1🔽🔽 #IOTX TP3觸發止盈平倉！✅ 收益率： +724.23🛍 （利潤翻七倍） 持倉時間：8個小時59分鐘✔️ #IOTX 市價進空 （體驗單）",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1🔽🔽"
+            ],
+            "signalAt": "2026-12-10T04:16:23Z",
+            "body": "#IOTX   Seven體驗单  TP1🔽🔽\n#IOTX     TP3觸發止盈平倉！✅\n#IOTX  市價進空  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33058,33056,33051"
+          }
+        },
+        {
+          "digest": "85d473c82a8dbab0a89d",
+          "msgId": 33061,
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T08:32:38+00:00",
+          "at": "2026-12-10T08:32:38+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.10第三單） #POWER TP1觸發止盈平倉！✅ 收益率：+106.60🛍 槓桿：20x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-10T08:32:38Z",
+            "body": "#POWER    TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33061"
+          }
+        },
+        {
+          "digest": "5562e0168c742115f01d",
+          "msgId": 33063,
+          "phase": "update",
+          "symbol": "POWER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T08:44:06+00:00",
+          "at": "2026-12-10T08:44:06+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#POWER TP1觸发止盈平仓！✅ Seven獨家內部策略👑（12.10第三單） 收益率：+106.60🛍 槓桿：20x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻 #POWER TP2觸發止盈平倉！✅ 收益率： +208.95🛍 （利潤翻兩倍） 持倉時間：20分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-10T08:44:06Z",
+            "body": "#POWER    TP1觸发止盈平仓！✅\n#POWER   TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33061,33063"
+          }
+        },
+        {
+          "digest": "3fc3aa3aa9ecf56ec960",
+          "msgId": 33069,
+          "phase": "initial",
+          "symbol": "POWER",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T13:21:04+00:00",
+          "at": "2026-12-10T13:21:04+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER TP3觸發止盈平倉！✅ 收益率： +411.51🛍 （利潤翻四倍） 持倉時間：4個小時47分鐘✔️",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-10T13:21:04Z",
+            "body": "#POWER   TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33069,33063,33061"
+          }
+        },
+        {
+          "digest": "b3a750141b3cf4fa3e66",
+          "msgId": 33072,
+          "phase": "update",
+          "symbol": "POWER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T07:27:47+00:00",
+          "at": "2026-12-11T07:27:47+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#POWER TP3觸发止盈平仓！✅ Seven獨家內部策略👑（12.10第三單） #POWER TP1觸發止盈平倉！✅ 收益率：+106.60🛍 槓桿：20x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻 #POWER TP2觸發止盈平倉！✅ 收益率： +208.95🛍 （利潤翻兩倍） 持倉時間：20分鐘…",
+          "cardPayload": {
+            "symbol": "POWER",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-11T07:27:47Z",
+            "body": "#POWER   TP3觸发止盈平仓！✅\n#POWER    TP1觸發止盈平倉！✅\n#POWER   TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33069,33063,33061,33072"
+          }
+        },
+        {
+          "digest": "16232cfcd6c74dde21ce",
+          "msgId": 33074,
+          "phase": "full",
+          "symbol": "BABY",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T07:50:40+00:00",
+          "at": "2026-12-11T07:50:40+00:00",
+          "entry": "市价",
+          "stopLoss": null,
+          "targets": [
+            "1🔝🔝"
+          ],
+          "preview": "#BABY Seven體驗单 TP1🔝🔝 #BABY 市價進多 （體驗單）",
+          "cardPayload": {
+            "symbol": "BABY",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": null,
+            "targets": [
+              "1🔝🔝"
+            ],
+            "signalAt": "2026-12-11T07:50:40Z",
+            "body": "#BABY  Seven體驗单  TP1🔝🔝\n#BABY   市價進多  （體驗單）",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33074,33072"
+          }
+        },
+        {
+          "digest": "877d5e6614c1f72696c2",
+          "msgId": 33075,
+          "phase": "initial",
+          "symbol": "AT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T08:01:42+00:00",
+          "at": "2026-12-11T08:01:42+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "Seven獨家內部策略👑（12.11第一單） #AT TP1觸發止盈平倉！✅ 收益率：+235.72🛍 槓桿：50x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-11T08:01:42Z",
+            "body": "#AT    TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33075"
+          }
+        },
+        {
+          "digest": "61c1cbafe3daea0389d5",
+          "msgId": 33077,
+          "phase": "update",
+          "symbol": "AT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T08:05:02+00:00",
+          "at": "2026-12-11T08:05:02+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1觸发"
+          ],
+          "preview": "#AT TP1觸发止盈平仓！✅ Seven獨家內部策略👑（12.11第一單） 收益率：+235.72🛍 槓桿：50x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻 #AT TP2觸發止盈平倉！✅ 收益率： +530.37🛍 （利潤翻五倍） 持倉時間：20分鐘✔️",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1觸发"
+            ],
+            "signalAt": "2026-12-11T08:05:02Z",
+            "body": "#AT    TP1觸发止盈平仓！✅\n#AT          TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33075,33077"
+          }
+        },
+        {
+          "digest": "4a5960aa6df1d081a055",
+          "msgId": 33082,
+          "phase": "update",
+          "symbol": "AT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T08:35:35+00:00",
+          "at": "2026-12-11T08:35:35+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "3觸发"
+          ],
+          "preview": "#AT TP3觸发止盈平仓！✅ Seven獨家內部策略👑（12.11第一單） #AT TP1觸發止盈平倉！✅ 收益率：+235.72🛍 槓桿：50x🕯 持倉時間：4分鐘✔️ Seven老師獨家策略群入口🔻 #AT TP2觸發止盈平倉！✅ 收益率： +530.37🛍 （利潤翻五倍） 持倉時間：20分鐘✔️ 收益率： +…",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "3觸发"
+            ],
+            "signalAt": "2026-12-11T08:35:35Z",
+            "body": "#AT          TP3觸发止盈平仓！✅\n#AT    TP1觸發止盈平倉！✅\n#AT          TP2觸發止盈平倉！✅\n#TAG    TP1觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33078,33077,33075,33082"
+          }
+        },
+        {
+          "digest": "4f83182921f9f2d28578",
+          "msgId": 33085,
+          "phase": "initial",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T09:09:24+00:00",
+          "at": "2026-12-11T09:09:24+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#TAG TP2觸發止盈平倉！✅ 收益率： +211.78🛍 （利潤翻兩倍） 持倉時間：1個小時59分鐘✔️",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-11T09:09:24Z",
+            "body": "#TAG        TP2觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33085,33082"
+          }
+        },
+        {
+          "digest": "a20e5f59fd8d40d5d7f7",
+          "msgId": 33087,
+          "phase": "update",
+          "symbol": "TAG",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T09:25:24+00:00",
+          "at": "2026-12-11T09:25:24+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2觸发"
+          ],
+          "preview": "#TAG TP2觸发止盈平仓！✅ Seven獨家內部策略👑（12.11第二單） #TAG TP1觸發止盈平倉！✅ 收益率：+104.25🛍 槓桿：20x🕯 持倉時間：1個小時4分鐘✔️ Seven老師獨家策略群入口🔻 收益率： +211.78🛍 （利潤翻兩倍） 持倉時間：1個小時59分鐘✔️ #TAG TP3觸發止盈…",
+          "cardPayload": {
+            "symbol": "TAG",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2觸发"
+            ],
+            "signalAt": "2026-12-11T09:25:24Z",
+            "body": "#TAG        TP2觸发止盈平仓！✅\n#TAG    TP1觸發止盈平倉！✅\n#TAG        TP3觸發止盈平倉！✅",
+            "channelId": "-1001503727738",
+            "sourceRef": "tg:-1001503727738:33085,33082,33087"
+          }
+        }
+      ],
+      "incremental": {
+        "fetchGaps": 1,
+        "messagesFetchedNew": 0,
+        "messagesSkippedExisting": 0,
+        "messagesReplayed": 0,
+        "messagesInWindow": 88
+      },
+      "dedupDropped": 2,
+      "error": null
+    }
+  ],
+  "ranking": [
+    {
+      "chatId": "-1001503727738",
+      "name": "Seven-加密貨幣社區",
+      "cardEmitCount": 46,
+      "parsedSignalCount": 46,
+      "tradeLikeCount": 50,
+      "messageCount": 83
+    }
+  ]
+}

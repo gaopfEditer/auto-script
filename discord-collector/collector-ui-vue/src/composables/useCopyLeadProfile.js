@@ -21,13 +21,18 @@ export function useCopyLeadProfile(name, range) {
   const loading = ref(false);
   const error = ref("");
 
+  function current(v) {
+    return typeof v === "function" ? v() : v;
+  }
+
   async function load(force = false) {
-    const n = String(name ?? "").trim();
+    const n = String(current(name) ?? "").trim();
+    const r = current(range);
     if (!n) {
       profile.value = null;
       return;
     }
-    const key = cacheKey(n, range);
+    const key = cacheKey(n, r);
     loading.value = true;
     error.value = "";
     try {
@@ -35,7 +40,7 @@ export function useCopyLeadProfile(name, range) {
         profile.value = await inflight.get(key);
         return;
       }
-      const p = fetchCopyLeadProfile(n, range)
+      const p = fetchCopyLeadProfile(n, r)
         .then((j) => {
           if (!j?.ok) throw new Error(j?.error || "加载失败");
           return j.profile || null;

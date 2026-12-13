@@ -261,6 +261,38 @@ export function batchBacktestOutcome(doc) {
 
 /**
  * @param {Record<string, unknown>} signal
+ * @param {Parameters<typeof runUnifiedBatchBacktestOnSignal>[1]} meta
+ * @param {number} [timeoutMs]
+ */
+async function runUnifiedBatchBacktestOnSignalWithTimeout(signal, meta, timeoutMs) {
+  const ms = Math.max(0, Number(timeoutMs) || 0);
+  if (!ms) return runUnifiedBatchBacktestOnSignal(signal, meta);
+  try {
+    return await Promise.race([
+      runUnifiedBatchBacktestOnSignal(signal, meta),
+      new Promise((_, reject) => {
+        setTimeout(() => reject(new Error("card_timeout")), ms);
+      }),
+    ]);
+  } catch (e) {
+    if (String(/** @type {Error} */ (e).message) !== "card_timeout") throw e;
+    return sanitizeBacktestOutcome(signal, {
+      phase: signal.phase,
+      symbol: signal.symbol,
+      direction: signal.direction,
+      digest: signal.digest ?? null,
+      entered: false,
+      outcome: "pending",
+      pnlPct: null,
+      error: "card_timeout",
+      klineFailed: true,
+      timedOut: true,
+    });
+  }
+}
+
+/**
+ * @param {Record<string, unknown>} signal
  * @param {{ channelId?: string, channelName?: string, sourceType?: string, profiles?: string[]; backtestCacheRoot?: string; skipCache?: boolean }} meta
  */
 export async function runUnifiedBatchBacktestOnSignal(signal, meta = {}) {
@@ -365,6 +397,12 @@ export async function runUnifiedBatchBacktestOnSignal(signal, meta = {}) {
  */
 export async function backtestBackfillGroupUnified(group, opts = {}) {
   const maxBt = Math.max(0, Number(opts.maxBacktests) || 200);
+  const cardTimeoutMs = Math.max(
+    0,
+    Number(opts.cardTimeoutMs) ||
+      Number(process.env.BACKFILL_CARD_TIMEOUT_MS) ||
+      0,
+  );
   const defaultDelay = Math.max(0, Number(config.telegramBackfillBacktestDelayMs) || 450);
   const meta = {
     channelId: String(group.chatId ?? group.channelId ?? ""),
@@ -403,10 +441,14 @@ export async function backtestBackfillGroupUnified(group, opts = {}) {
     if (!row || typeof row !== "object") continue;
     const signal = /** @type {Record<string, unknown>} */ ({ ...row });
     const noEntry = !String(signal.entry ?? "").trim();
-    let item = await runUnifiedBatchBacktestOnSignal(signal, {
-      ...meta,
-      forceMarketEntry: Boolean(meta.forceMarketEntry) || noEntry,
-    });
+    let item = await runUnifiedBatchBacktestOnSignalWithTimeout(
+      signal,
+      {
+        ...meta,
+        forceMarketEntry: Boolean(meta.forceMarketEntry) || noEntry,
+      },
+      cardTimeoutMs,
+    );
     item = sanitizeBacktestOutcome(signal, item);
     if (item.backtestInvalid) {
       errors += 1;

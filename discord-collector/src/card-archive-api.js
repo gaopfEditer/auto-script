@@ -23,6 +23,11 @@ import {
   filterKolvipEvalCards,
   isKolvipEvalSourceFilter,
 } from "./kolvip-eval-channels.js";
+import {
+  buildArchiveFavoriteChannelIds,
+  listFavoriteCopyLeadChannelIds,
+  listFavoriteTelegramChatIds,
+} from "./archive-favorite-channels.js";
 
 /**
  * 卡片正文：优先 body / content / 原文 / 正文，兼容 rawContent / description。
@@ -482,6 +487,19 @@ export function registerCardArchiveRoutes(app, store, archiveService, broadcast)
   app.get("/api/cards", listHandler);
   app.get("/api/cards/sources", sourcesHandler);
   app.get("/api/cards/channels", channelsHandler);
+  app.get("/api/cards/favorite-channels", (_req, res) => {
+    try {
+      const channelIds = buildArchiveFavoriteChannelIds();
+      res.json({
+        ok: true,
+        channelIds,
+        telegram: listFavoriteTelegramChatIds(),
+        copyLeads: listFavoriteCopyLeadChannelIds(),
+      });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: String(/** @type {Error} */ (e).message ?? e) });
+    }
+  });
   app.get("/api/cards/:id", getCardByIdHandler);
 
   app.delete("/api/cards/:id", requireLocalRequest, async (req, res) => {

@@ -1,6 +1,10 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useCopyLeadProfile } from "../composables/useCopyLeadProfile.js";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import {
+  onPortraitCacheUpdate,
+  prioritizePortraitStats,
+  readPortraitCache,
+} from "../lib/copyLeadPortraitCache.js";
 
 defineOptions({ name: "CopyLeadProfilePopover" });
 
@@ -11,26 +15,89 @@ const props = defineProps({
   anchorRect: { type: Object, default: null },
 });
 
-const { profile, loading, error, load, clear } = useCopyLeadProfile(props.name, props.range);
+const profile = ref(/** @type {Record<string, any>|null} */ (null));
+const loading = ref(false);
+const error = ref("");
+const cachedStats = ref(/** @type {Record<string, any>|null} */ (null));
+const trades = ref(/** @type {Record<string, any>[]} */ ([]));
+const tradesLoading = ref(false);
+let stopCacheListen = () => {};
+
+function applyCached(entry) {
+  if (!entry?.profile) return false;
+  profile.value = entry.profile;
+  cachedStats.value = entry;
+  loading.value = false;
+  tradesLoading.value = false;
+  error.value = "";
+  return true;
+}
+
+function showFromCache() {
+  const name = String(props.name ?? "").trim();
+  if (!props.visible || !name) {
+    profile.value = null;
+    cachedStats.value = null;
+    loading.value = false;
+    tradesLoading.value = false;
+    error.value = "";
+    return;
+  }
+  const hit = readPortraitCache(name, String(props.range || "30"));
+  if (applyCached(hit)) return;
+  profile.value = null;
+  cachedStats.value = null;
+  error.value = "";
+  loading.value = true;
+  tradesLoading.value = true;
+  void prioritizePortraitStats(name, String(props.range || "30")).then((entry) => {
+    if (!props.visible || String(props.name ?? "").trim() !== name) return;
+    if (applyCached(entry || readPortraitCache(name, String(props.range || "30")))) return;
+    loading.value = false;
+    tradesLoading.value = false;
+    error.value = "暂无画像";
+  });
+}
 
 watch(
   () => [props.visible, props.name, props.range],
-  ([vis, name]) => {
-    if (vis && name) void load();
-    if (!vis) clear();
-  },
+  () => showFromCache(),
   { immediate: true },
 );
 
-onBeforeUnmount(() => clear());
-
-const posStyle = computed(() => {
-  const r = props.anchorRect;
-  if (!r) return { top: "40%", left: "50%" };
-  const top = Math.min(r.bottom + 6, window.innerHeight - 320);
-  const left = Math.min(Math.max(8, r.left), window.innerWidth - 300);
-  return { top: `${top}px`, left: `${left}px` };
+stopCacheListen = onPortraitCacheUpdate(() => {
+  if (props.visible && props.name) showFromCache();
 });
+
+onBeforeUnmount(() => stopCacheListen());
+
+const cardEl = ref(/** @type {HTMLElement|null} */ (null));
+const posStyle = ref(/** @type {Record<string, string>} */ ({ top: "40%", left: "50%" }));
+
+function placeCard() {
+  const r = props.anchorRect;
+  const el = cardEl.value;
+  if (!r || !el) return;
+  const h = el.offsetHeight;
+  const w = el.offsetWidth;
+  const gap = 8;
+  let left = r.right + gap;
+  if (left + w > window.innerWidth - gap) left = r.left - w - gap;
+  if (left < gap) left = Math.max(gap, window.innerWidth - w - gap);
+  let top = r.top;
+  if (top + h > window.innerHeight - gap) top = window.innerHeight - h - gap;
+  if (top < gap) top = gap;
+  posStyle.value = { top: `${Math.round(top)}px`, left: `${Math.round(left)}px` };
+}
+
+watch(
+  () => [props.visible, props.name, props.range, props.anchorRect, profile.value, loading.value, error.value, cachedStats.value, tradesLoading.value],
+  async () => {
+    if (!props.visible || !props.name) return;
+    await nextTick();
+    placeCard();
+  },
+);
 
 function fmtIsoShort(iso) {
   if (!iso) return "–";
@@ -48,6 +115,57 @@ function fmtScale(scale) {
   if (v >= 10000) return `${Math.round(v)} U${src}`;
   return `${Math.round(v * 10) / 10} U${src}`;
 }
+
+const coinPreference = computed(() => {
+  if (cachedStats.value?.coinPreference) return cachedStats.value.coinPreference;
+  return tradesLoading.value ? "—" : "暂无";
+});
+
+const winRateText = computed(() => {
+  const p = profile.value;
+  if (!p) return "暂无";
+  const label = p.win_rate_label || (p.win_rate_pct != null ? `${p.win_rate_pct}%` : "暂无");
+  const wins = p.performance?.wins;
+  const losses = p.performance?.losses;
+  if (wins == null && losses == null) return label;
+  return `${label}（${wins ?? "–"} 盈 · ${losses ?? "–"} 亏）`;
+});
+
+const styleText = computed(() => {
+  const p = profile.value;
+  const st = p?.style || {};
+  const lc = Number(st.long_count);
+  const sc = Number(st.short_count);
+  const parts = [];
+  if (Number.isFinite(lc) && Number.isFinite(sc) && lc + sc > 0) {
+    const longShare = lc / (lc + sc);
+    const bias = longShare >= 0.65 ? "偏多" : longShare <= 0.35 ? "偏空" : "多空兼顾";
+    parts.push(`${bias}（多空 ${st.long_short_ratio || `${lc}:${sc}`}）`);
+  } else if (st.long_short_ratio && st.long_short_ratio !== "–") {
+    parts.push(`多空 ${st.long_short_ratio}`);
+  }
+  const perDay = Number(p?.trade_frequency?.per_day);
+  if (Number.isFinite(perDay)) {
+    const pace = perDay >= 8 ? "高频" : perDay >= 2 ? "中频" : "低频";
+    parts.push(`${pace}（${perDay} 单/天）`);
+  }
+  return parts.join(" · ") || "暂无";
+});
+
+const horizonText = computed(() => {
+  const h = Number(profile.value?.style?.avg_hold_hours);
+  if (!Number.isFinite(h)) return "暂无";
+  const kind = h < 24 ? "短线" : h < 24 * 7 ? "中线" : "长线";
+  const hold = h >= 48 ? `${Math.round((h / 24) * 10) / 10} 天` : `${h} 小时`;
+  return `${kind} · 均持仓 ${hold}`;
+});
+
+const exitSizeText = computed(() => {
+  const hit = cachedStats.value;
+  if (hit && (hit.tp || hit.sl)) return { tp: hit.tp || "暂无盈利样本", sl: hit.sl || "暂无亏损样本", note: hit.note || "" };
+  if (tradesLoading.value) return { tp: "—", sl: "—", note: "" };
+  return { tp: "暂无盈利样本", sl: "暂无亏损样本", note: "" };
+});
 
 const coverageLine = computed(() => {
   const w = profile.value?.window;
@@ -72,6 +190,7 @@ const coverageLine = computed(() => {
   <Teleport to="body">
     <article
       v-if="visible && name"
+      ref="cardEl"
       class="copy-lead-profile"
       :style="posStyle"
       role="tooltip"
@@ -83,70 +202,37 @@ const coverageLine = computed(() => {
         <small>{{ name }}</small>
       </header>
 
-      <p v-if="loading" class="copy-lead-profile-muted">加载画像…</p>
+      <p v-if="loading" class="copy-lead-profile-muted">—</p>
       <p v-else-if="error" class="copy-lead-profile-err">{{ error }}</p>
       <template v-else-if="profile">
-        <p
-          v-if="profile.portrait || profile.summary"
-          class="copy-lead-profile-portrait"
-        >
-          {{ profile.portrait || profile.summary }}
-        </p>
-        <p
-          v-else-if="profile.tip1"
-          class="copy-lead-profile-tip"
-        >
-          备注：{{ profile.tip1 }}
-        </p>
-
-        <p class="copy-lead-profile-cover">{{ coverageLine }}</p>
-
-        <div class="copy-lead-profile-grid">
+        <p v-if="coverageLine" class="copy-lead-profile-cover">{{ coverageLine }}</p>
+        <dl class="copy-lead-profile-focus">
           <div>
-            <b :class="(profile.win_rate_pct ?? 0) >= 50 ? 'up' : profile.win_rate_pct == null ? '' : 'dn'">
-              {{ profile.win_rate_label || "–" }}
-            </b>
-            <small>胜率</small>
+            <dt>币种偏好</dt>
+            <dd>{{ coinPreference }}</dd>
           </div>
           <div>
-            <b>{{ profile.trade_frequency?.per_week ?? "–" }}</b>
-            <small>均每周信号</small>
+            <dt>胜率</dt>
+            <dd :class="(profile.win_rate_pct ?? 0) >= 50 ? 'up' : profile.win_rate_pct == null ? '' : 'dn'">{{ winRateText }}</dd>
           </div>
           <div>
-            <b>{{ profile.trade_frequency?.per_day ?? "–" }}</b>
-            <small>均每日信号</small>
+            <dt>操作风格</dt>
+            <dd>{{ styleText }}</dd>
           </div>
           <div>
-            <b>{{ fmtScale(profile.scale) || "暂无规模字段" }}</b>
-            <small>资产/开单规模</small>
+            <dt>长线短线</dt>
+            <dd>{{ horizonText }}</dd>
           </div>
-        </div>
-
-        <ul class="copy-lead-profile-list">
-          <li>
-            已结算 <b>{{ profile.settled_trips ?? 0 }}</b> 回合 · 进行中
-            <b>{{ profile.open_positions ?? 0 }}</b>
-          </li>
-          <li>
-            累计 R <b :class="(profile.performance?.sum_r ?? 0) >= 0 ? 'up' : 'dn'">{{ profile.performance?.sum_r ?? "–" }}</b>
-            · 均 R <b>{{ profile.performance?.avg_r ?? "–" }}</b>
-          </li>
-          <li v-if="profile.performance?.sum_net_u_5 != null">
-            累计净 U（5x） <b>{{ profile.performance.sum_net_u_5 }}U</b>
-          </li>
-          <li>
-            多空 <b>{{ profile.style?.long_short_ratio ?? "–" }}</b>
-            <span v-if="profile.style?.avg_hold_hours != null">
-              · 均持仓 <b>{{ profile.style.avg_hold_hours }}h</b>
-            </span>
-          </li>
-          <li v-if="profile.style?.avg_open_notional_u != null">
-            开仓名义 USDT 均值 <b>{{ profile.style.avg_open_notional_u }}</b>
-            <span v-if="profile.style?.notional_sample_size">
-              （{{ profile.style.notional_sample_size }} 笔可核对）
-            </span>
-          </li>
-        </ul>
+          <div>
+            <dt>止盈大小</dt>
+            <dd class="up">{{ exitSizeText.tp }}</dd>
+          </div>
+          <div>
+            <dt>止损大小</dt>
+            <dd class="dn">{{ exitSizeText.sl }}</dd>
+          </div>
+        </dl>
+        <p v-if="exitSizeText.note" class="copy-lead-profile-note">{{ exitSizeText.note }}</p>
       </template>
     </article>
   </Teleport>
@@ -156,7 +242,7 @@ const coverageLine = computed(() => {
 .copy-lead-profile {
   position: fixed;
   z-index: 12000;
-  width: min(288px, calc(100vw - 16px));
+  width: min(380px, calc(100vw - 16px));
   background: #1e1f22;
   border: 1px solid #5865f2;
   border-radius: 10px;
@@ -218,6 +304,7 @@ const coverageLine = computed(() => {
 .copy-lead-profile-grid small {
   color: #949ba4;
   font-size: 0.62rem;
+  white-space: nowrap;
 }
 .copy-lead-profile-list {
   margin: 0;
@@ -246,5 +333,33 @@ const coverageLine = computed(() => {
 .copy-lead-profile-err {
   color: #f23f43;
   margin: 0;
+}
+
+.copy-lead-profile-focus {
+  margin: 0;
+  display: grid;
+  gap: 0.38rem;
+}
+.copy-lead-profile-focus div {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+.copy-lead-profile-focus dt {
+  color: #949ba4;
+  font-size: 0.7rem;
+}
+.copy-lead-profile-focus dd {
+  margin: 0;
+  color: #f2f3f5;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.copy-lead-profile-note {
+  margin: 0.45rem 0 0;
+  color: #949ba4;
+  font-size: 0.64rem;
+  line-height: 1.4;
 }
 </style>

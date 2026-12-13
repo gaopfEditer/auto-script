@@ -1,0 +1,158 @@
+{
+  "range": "60",
+  "syncedAt": "2026-12-11T11:19:30.625Z",
+  "data": {
+    "list": [
+      {
+        "name": "Leo-加密貨幣頻道",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 41,
+        "win_rate": 36.59,
+        "r": 2552.1,
+        "pl": "2552.1%",
+        "ranked": true,
+        "chatId": "-1001720924085"
+      },
+      {
+        "name": "Ashley的旺財情報局",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 36,
+        "win_rate": 44.44,
+        "r": 1958.73,
+        "pl": "1958.7%",
+        "ranked": true,
+        "chatId": "-1002666021235"
+      },
+      {
+        "name": "砸锅卖铁去炒币",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 82,
+        "win_rate": 34.15,
+        "r": 1502.75,
+        "pl": "1502.8%",
+        "ranked": true,
+        "chatId": "-1001766481463"
+      },
+      {
+        "name": "熊貓說交易🐼",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 9,
+        "win_rate": 55.56,
+        "r": 940.82,
+        "pl": "940.8%",
+        "ranked": true,
+        "chatId": "-1003962150986"
+      },
+      {
+        "name": "Nine Call",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 24,
+        "win_rate": 29.17,
+        "r": 788,
+        "pl": "788%",
+        "ranked": true,
+        "chatId": "-1003938902957"
+      },
+      {
+        "name": "胖猫社区",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 0,
+        "win_rate": 0,
+        "r": 0,
+        "pl": "0%",
+        "ranked": false,
+        "chatId": "-1003790448483"
+      },
+      {
+        "name": "老恶魔",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 0,
+        "win_rate": 0,
+        "r": 0,
+        "pl": "0%",
+        "ranked": false,
+        "chatId": "-1004301813730"
+      },
+      {
+        "name": "Peney Nan Ventures Ltd",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 0,
+        "win_rate": 0,
+        "r": 0,
+        "pl": "0%",
+        "ranked": false,
+        "chatId": "-1004387143955"
+      },
+      {
+        "name": "[KAI]的幣圈策略分享",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 11,
+        "win_rate": 27.27,
+        "r": -1026,
+        "pl": "-1026%",
+        "ranked": true,
+        "chatId": "-1002355647897"
+      },
+      {
+        "name": "twitter先行消息",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 12,
+        "win_rate": 33.33,
+        "r": -1980,
+        "pl": "-1980%",
+        "ranked": true,
+        "chatId": "-1004346465376"
+      },
+      {
+        "name": "Aura_幣圈策略",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 19,
+        "win_rate": 31.58,
+        "r": -2255.2,
+        "pl": "-2255.2%",
+        "ranked": true,
+        "chatId": "-1001908181865"
+      },
+      {
+        "name": "Seven-加密貨幣社區",
+        "sigSource": "telegram",
+        "sourceTag": "Telegram",
+        "count": 210,
+        "win_rate": 20.5,
+        "r": -13831.07,
+        "pl": "-13831.1%",
+        "ranked": true,
+        "chatId": "-1001503727738",
+        "dataSource": "telegram-backfill-month2-cache"
+      }
+    ],
+    "open": 0,
+    "min_count": 5,
+    "source": "telegram-backfill-month2-cache + channel_profiles",
+    "channelCount": 12,
+    "cardRows": 367,
+    "seven": {
+      "messageCount": 688,
+      "tradeLikeCount": 399,
+      "cardEmitCount": 367,
+      "backtestCacheHits": 210,
+      "backtestCacheMisses": 157,
+      "window": {
+        "from": 1791802733971,
+        "to": 1796986733971,
+        "days": 60
+      }
+    }
+  }
+}

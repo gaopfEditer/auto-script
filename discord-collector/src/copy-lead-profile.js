@@ -41,6 +41,7 @@ export const COPY_LEAD_SCALE_KEYS = Object.freeze([
 export const COPY_API_RANGE_BY_SIG_RANGE = Object.freeze({
   7: "last_7d",
   30: "last_30d",
+  180: "last_180d",
   all: "local_all",
 });
 
@@ -48,6 +49,7 @@ export const COPY_API_RANGE_BY_SIG_RANGE = Object.freeze({
 export const COPY_WINDOW_LABEL_BY_SIG_RANGE = Object.freeze({
   7: "近 7 天",
   30: "近 30 天",
+  180: "近半年（180 天）",
   all: "全部（本地已同步数据）",
 });
 
@@ -216,9 +218,11 @@ export function buildCopyLeadPortrait(input) {
       ? "近7天"
       : sigRange === "30"
         ? "近30天"
-        : sigRange === "all"
-          ? "全部"
-          : String(input.windowLabel ?? "近30天").replace(/\s/g, "");
+        : sigRange === "180"
+          ? "近半年"
+          : sigRange === "all"
+            ? "全部"
+            : String(input.windowLabel ?? "近30天").replace(/\s/g, "");
 
   const settled = Number(input.settledTrips ?? 0) || 0;
   const wr = input.winRate;

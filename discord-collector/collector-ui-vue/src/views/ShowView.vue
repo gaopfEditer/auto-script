@@ -18,7 +18,11 @@ import OiReportQueuePane from "../components/OiReportQueuePane.vue";
 import SignalCardRail from "../components/SignalCardRail.vue";
 import KolvipSigRankPane from "../components/KolvipSigRankPane.vue";
 import KolvipSigBloggerDetailPane from "../components/KolvipSigBloggerDetailPane.vue";
-import { useKolvipSig, normalizeBloggerLabel } from "../composables/useKolvipSig.js";
+import {
+  useKolvipSig,
+  normalizeBloggerLabel,
+  resolveBloggerName,
+} from "../composables/useKolvipSig.js";
 import { useCollectorSocket } from "../composables/useCollectorSocket.js";
 import { useViewRouteActive } from "../composables/useViewRouteActive.js";
 import {
@@ -69,6 +73,7 @@ import { fetchOiReportQueue } from "../lib/oiReportQueueApi.js";
 import MemberLockOverlay from "../components/MemberLockOverlay.vue";
 import { useMembership } from "../composables/useMembership.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
+import { SHOW_RESET_HOME_EVENT } from "../lib/showNav.js";
 
 defineOptions({ name: "ShowView" });
 
@@ -1370,8 +1375,18 @@ function ensureShowMessagesRoute() {
 }
 
 async function selectChannel(ch) {
-  ensureShowMessagesRoute();
   reportQueueOpen.value = false;
+  /** 博主胜率页：只换右侧明细，不切到消息页（否则明细栏隐藏、历史表像「消失」） */
+  if (route.name === "show-rank") {
+    selectedChannel.value = ch;
+    const label = normalizeBloggerLabel(displayChannelName(ch));
+    const list = Array.isArray(kolvipSig.rank?.list) ? kolvipSig.rank.list : [];
+    const resolved = resolveBloggerName(label, list);
+    const hit = list.find((x) => x.name === resolved);
+    kolvipSig.pickBlogger(label, String(hit?.sigSource || "telegram"));
+    return;
+  }
+  ensureShowMessagesRoute();
   kolvipSig.pickBlogger(normalizeBloggerLabel(displayChannelName(ch)));
   if (renamingChannelId.value && renamingChannelId.value !== ch.channelId) {
     commitRename();
@@ -2231,7 +2246,12 @@ onMounted(async () => {
     void scrollMsgsToBottomAfterLayout();
   }
   bumpShowUserActivity();
+  window.addEventListener(SHOW_RESET_HOME_EVENT, onShowResetHome);
 });
+
+function onShowResetHome() {
+  showBloggerRankHome();
+}
 
 watch(
   () => route.name,
@@ -2271,6 +2291,7 @@ onDeactivated(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener(SHOW_RESET_HOME_EVENT, onShowResetHome);
   flushPendingDiscordBatchesImmediate();
   if (idleJumpBottomTimer) {
     clearTimeout(idleJumpBottomTimer);
@@ -2614,7 +2635,7 @@ onUnmounted(() => {
       @card-updated="onSignalCardUpdated"
     />
     <KolvipSigBloggerDetailPane
-      v-if="!showChannelMessageLock"
+      v-if="!showChannelMessageLock && route.name !== 'show-messages'"
       :channel-label="kolvipDetailChannelLabel"
     />
   </div>

@@ -25,13 +25,13 @@ const STOP_FILE = resolve(ROOT, "data/collect-ui-daemon.stop");
 const LOG_FILE = resolve(ROOT, "logs/collector-ui-server.log");
 const RESTART_MS = Math.max(3000, Number(process.env.COLLECT_UI_DAEMON_RESTART_MS ?? 8000) || 8000);
 
-const preferred = String(process.env.COLLECTOR_UI_PORT ?? "3851").trim() || "3851";
+const preferred = String(process.env.COLLECTOR_UI_PORT ?? "5178").trim() || "5178";
 
 /** @returns {Promise<number>} */
 async function resolvePort() {
   const freed = await killListenersOnPort(preferred, "collect:ui:daemon");
-  if (freed) return Number(preferred) || 3851;
-  const alt = await findFreePortNear(Number(preferred) || 3851, 20);
+  if (freed) return Number(preferred) || 5178;
+  const alt = await findFreePortNear(Number(preferred) || 5178, 20);
   if (alt != null) {
     console.warn(`[collect-ui-daemon] ${preferred} 占用，改用 ${alt}`);
     return alt;

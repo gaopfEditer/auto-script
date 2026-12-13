@@ -8,9 +8,12 @@ export {
   applySnapshotPnlToOpenRows,
   bloggerCumulativeReturnPct,
   computeCumulativeReturnPct,
+  computeDetailTotalPnlPct,
+  computeHistoryYieldSummary,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
   formatBloggerEntryPx,
+  formatBloggerExitPx,
   formatBloggerYieldPct,
   priceMovePnlPct,
   rowSymbolKey,
@@ -19,6 +22,11 @@ export {
   rowDisplayYieldPct,
   sanitizeHistoryRowCloseFields,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
+export {
+  annotateBloggerRowYieldAnomaly,
+  detectBloggerYieldAnomaly,
+  YIELD_ANOMALY_ABS_PCT,
+} from "../collector-ui-vue/src/lib/kolvipSigYieldAnomaly.js";
 export {
   buildOpenNotionalMeta,
   computeDefaultOpenNotionalMean,

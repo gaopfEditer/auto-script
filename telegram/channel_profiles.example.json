@@ -3,12 +3,13 @@
   "_comment_placeAnOrder": "placeAnOrder 不是频道条目，而是 Telegram 自动下单白名单。只比较完整字符串（必须保留 -100 前缀）。BITGET/WEEX 保证金当前统一 2U。BITGET_AUTO_TRADE_CHANNEL_IDS 只用于 Discord 雪花频道，不会放行这些群。",
   "_comment_telegramNotify": "listen 建卡后，非 kolvip 巨鲸来源的简报默认推 TELEGRAM_PUSH_CHAT_ID（主通知群）。",
   "_comment_kolvip": "kolvip-scan-* 与 kolvip-autotrade.json：下单+专群推送见该文件 telegramPush；与 send（CDP）、placeAnOrder（TG 2U 群）分开配置。",
-  "send":[
+  "send": [
     "-1004346465376",
     "-1001720924085",
     "-1003962150986",
     "-1001908181865",
-    "-1002355647897"
+    "-1002355647897",
+    "-1001503727738"
   ],
   "placeAnOrder": [
     "-1001720924085",
@@ -17,7 +18,8 @@
     "-1002404948215",
     "-1001766481463",
     "-1002355647897",
-    "-1003938902957"
+    "-1003938902957",
+    "-1001503727738"
   ],
   "-1001766481463": {
     "name": "",
@@ -34,11 +36,17 @@
   "-1002666021235": {
     "name": "Ashley的旺財情報局",
     "avatar": "avatar/1002666021235.jpeg",
-    "only_names": ["旺財情報局"]
+    "only_names": [
+      "旺財情報局"
+    ]
   },
   "-1002158856702": {
     "name": "汇盈俱乐部行情学习群",
     "avatar": "avatar/-1002158856702.jpeg",
     "main": "最美西西"
+  },
+  "-1001503727738": {
+    "name": "Seven-加密貨幣社區",
+    "avatar": ""
   }
 }

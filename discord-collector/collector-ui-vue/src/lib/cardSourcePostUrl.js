@@ -16,7 +16,7 @@ export function cardSourcePostUrl(card) {
   const m = note.match(/https?:\/\/[^\s<>"')]+/i);
   if (m) {
     const u = m[0].replace(/[.,;)\]]+$/, "");
-    if (!/127\.0\.0\.1|localhost|:3851\//i.test(u)) return u;
+    if (!/127\.0\.0\.1|localhost|:5178\//i.test(u)) return u;
   }
 
   const msgId = String(card?.messageId ?? "").trim();

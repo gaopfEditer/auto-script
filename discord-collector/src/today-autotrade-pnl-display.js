@@ -8,6 +8,12 @@ import { isMarketEntryHint, isValidSlLevel, isValidTpLevel } from "./card-liquid
 import { alignPnlWithOutcome, parseEntryPrice, parsePrice } from "./card-price-fetch.js";
 import { resolveCardEvalOutcome } from "./card-eval-outcome.js";
 import { executionFromParsed, normalizeExecution } from "./discord-signal-execution.js";
+import {
+  isPlausibleMarkPriceForEntry,
+  levelNearAnchor,
+  priceSaneForSymbol,
+} from "./today-pnl-price-sanity.js";
+export { isPlausibleMarkPriceForEntry, levelNearAnchor, priceSaneForSymbol };
 
 /** @param {unknown} symbol */
 export function bareTradeSymbol(symbol) {
@@ -56,46 +62,6 @@ export function isImplausibleEntryText(raw, symbol) {
   if (minMajor != null && n < minMajor) return true;
   if (/%/.test(s) && !/[\d,.]{4,}/.test(s.replace(/%\s*/g, ""))) return true;
   return false;
-}
-
-/**
- * @param {unknown} symbol
- * @param {number | null} price
- */
-export function priceSaneForSymbol(symbol, price) {
-  if (price == null || !Number.isFinite(price) || price <= 0) return false;
-  const bare = bareTradeSymbol(symbol);
-  const floor = MAJOR_MIN_DISPLAY_PRICE[bare];
-  if (floor != null && price < floor) return false;
-  return true;
-}
-
-/**
- * 按市价结算：现价须合法，且相对已知入场价不能离谱（防错符号/错所兜底价）。
- * @param {unknown} symbol
- * @param {number | null | undefined} entry
- * @param {number | null | undefined} mark
- */
-export function isPlausibleMarkPriceForEntry(symbol, entry, mark) {
-  const px = Number(mark);
-  if (!Number.isFinite(px) || px <= 0) return false;
-  if (!priceSaneForSymbol(symbol, px)) return false;
-  const ent = Number(entry);
-  if (!Number.isFinite(ent) || ent <= 0) return true;
-  return levelNearAnchor(ent, px, 2.5);
-}
-
-/**
- * @param {number} anchor
- * @param {number} level
- * @param {number} [maxRatio]
- */
-export function levelNearAnchor(anchor, level, maxRatio = 4) {
-  if (!Number.isFinite(anchor) || anchor <= 0 || !Number.isFinite(level) || level <= 0) {
-    return false;
-  }
-  const r = level / anchor;
-  return r >= 1 / maxRatio && r <= maxRatio;
 }
 
 /**

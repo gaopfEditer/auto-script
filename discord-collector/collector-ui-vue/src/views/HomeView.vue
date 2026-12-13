@@ -6,8 +6,9 @@ import { RouterLink } from "vue-router";
   <div class="hub">
     <h1>Discord Collector</h1>
     <p>
-      需要两个终端：<code>pnpm run collect:ui</code>（后端 3851）+ <code>pnpm run dev:ui-vue</code>（前端 dev）。
-      请打开 Vite 提示的地址（如 <code>http://localhost:5178/show</code>），顶部应显示 <strong>WS 已连接</strong>。
+      本机开发一条命令：<code>pnpm run dev:ui-vue</code>，浏览器打开
+      <code>http://localhost:5178/show/rank</code>（API/WS 由脚本自动拉起）。顶栏应显示 <strong>WS 已连接</strong>。
+      已构建静态包时用 <code>pnpm run collect:ui</code>（默认同端口 5178）。
     </p>
     <div class="actions">
       <RouterLink class="btn primary" to="/show/rank">Show（博主胜率 / 频道消息）</RouterLink>

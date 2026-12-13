@@ -146,6 +146,7 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
         name: String(m.name ?? m.channelName ?? id).trim() || id,
         avatar: String(m.avatar ?? m.channelAvatar ?? "").trim(),
         main: String(m.main ?? m.mainSenders ?? "").trim(),
+        evalSideDefault: String(m.evalSideDefault ?? "").trim() || null,
       });
     }
 
@@ -213,4 +214,29 @@ export function isCdpSendChannel(chatId, profilesFile) {
 export function isPlaceAnOrderChannel(chatId, profilesFile) {
   const { placeAnOrderChatIds } = readTelegramChannelProfiles(profilesFile);
   return telegramChatIdInExactList(chatId, placeAnOrderChatIds);
+}
+
+/**
+ * 展示/胜率聚合用默认方向（修正解析器把做空群发成「多」）。
+ * @param {unknown} chatId
+ * @param {string} [profilesFile]
+ */
+export function telegramChannelEvalSideDefault(chatId, profilesFile) {
+  const id = normalizeTelegramChatIdKey(chatId);
+  if (!id) return null;
+  const { channels, file } = readTelegramChannelProfiles(profilesFile);
+  const ch = channels.find((c) => telegramChatIdsMatch(c.chatId, id));
+  const fromList = String(ch?.evalSideDefault ?? "").trim().toLowerCase();
+  if (fromList === "short" || fromList === "空") return "空";
+  if (fromList === "long" || fromList === "多") return "多";
+  try {
+    const raw = JSON.parse(fs.readFileSync(profilesFile || file, "utf8"));
+    const ent = raw[id];
+    const d = String(ent?.evalSideDefault ?? "").trim().toLowerCase();
+    if (d === "short" || d === "空") return "空";
+    if (d === "long" || d === "多") return "多";
+  } catch {
+    /* ignore */
+  }
+  return null;
 }

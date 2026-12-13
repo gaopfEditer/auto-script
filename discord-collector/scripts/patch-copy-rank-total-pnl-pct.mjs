@@ -4,7 +4,7 @@
  * 用法：node scripts/patch-copy-rank-total-pnl-pct.mjs
  */
 import { BINANCE_COPY_SIG_RANGES, loadBinanceCopySigBlogger, loadBinanceCopySigRank, saveBinanceCopySigRank } from "../src/binance-copy-sig-store.js";
-import { bloggerCumulativeReturnPct } from "../src/kolvip-sig-blogger-display.js";
+import { enrichBloggerDetailForDisplay } from "../src/kolvip-sig-blogger-display.js";
 
 for (const range of BINANCE_COPY_SIG_RANGES) {
   const raw = await loadBinanceCopySigRank(range);
@@ -19,21 +19,20 @@ for (const range of BINANCE_COPY_SIG_RANGES) {
       list.push(row);
       continue;
     }
-    if (row.total_pnl_pct != null && Number.isFinite(Number(row.total_pnl_pct))) {
-      list.push(row);
-      continue;
-    }
     const name = String(row.name ?? "").trim();
-    if (!name) {
-      list.push(row);
-      continue;
+    const rowR = Number(row.r);
+    let cum = Number.isFinite(rowR) ? Math.round(rowR * 100) / 100 : null;
+    if (cum == null && name) {
+      const blogger = await loadBinanceCopySigBlogger(name, range);
+      const st = enrichBloggerDetailForDisplay(blogger)?.stat;
+      const r = Number(st?.r);
+      if (Number.isFinite(r)) cum = Math.round(r * 100) / 100;
     }
-    const blogger = await loadBinanceCopySigBlogger(name, range);
-    const cum = bloggerCumulativeReturnPct(blogger);
-    if (cum != null) {
+    const prev = row.total_pnl_pct;
+    if (cum != null && prev !== cum) {
       list.push({ ...row, total_pnl_pct: cum });
       n += 1;
-      console.log(`${range}\t${name}\t${cum}% (was r=${row.r})`);
+      console.log(`${range}\t${name}\t${cum}% (was total_pnl_pct=${prev}, r=${row.r})`);
     } else {
       list.push(row);
     }

@@ -1,5 +1,6 @@
 <script setup>
-import { inject, ref } from "vue";
+import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
+import { scheduleIdlePortraitStats } from "../lib/copyLeadPortraitCache.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import CopyLeadProfilePopover from "./CopyLeadProfilePopover.vue";
 
@@ -42,6 +43,28 @@ function onRowLeave() {
     hoverVisible.value = false;
   }, 120);
 }
+
+
+const copyLeadNames = computed(() =>
+  [...(sig.rankedList || []), ...(sig.moreList || [])]
+    .filter((row) => isCopyLeadRow(row))
+    .map((row) => String(row?.name || "").trim())
+    .filter(Boolean),
+);
+
+let idlePortraitTimer = 0;
+watch(
+  [copyLeadNames, () => sig.range],
+  () => {
+    clearTimeout(idlePortraitTimer);
+    idlePortraitTimer = window.setTimeout(() => {
+      scheduleIdlePortraitStats(copyLeadNames.value, String(sig.range || "30"));
+    }, 400);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => clearTimeout(idlePortraitTimer));
 
 </script>
 
@@ -129,18 +152,10 @@ function onRowLeave() {
                   row.sourceTag === "币安带单" ? "实时带单" : row.sourceTag
                 }}</span></b
               >
-              <small>{{ row.count }} 单 · 盈亏比 {{ row.pl || "–" }} · {{ sig.fmtRankYield(row) }}</small>
+              <small>{{ sig.fmtRankSubtitle(row) }}</small>
             </div>
-            <span class="wr" :class="row.win_rate == null ? 'muted' : row.win_rate >= 50 ? 'up' : 'dn'">
-              {{
-                row.win_rate != null && Number.isFinite(Number(row.win_rate))
-                  ? row.win_rate + "%"
-                  : row.count
-                    ? "–"
-                    : isCopyLeadRow(row)
-                      ? "暂无"
-                      : "–"
-              }}
+            <span class="wr kv-sig-yield" :class="sig.rankYieldTone(row)">
+              {{ sig.fmtRankYield(row) }}
             </span>
             <span v-if="row.memberAccess === 'history'" class="kv-sig-lock" title="前10：近24h模糊"
               >部分</span
@@ -169,15 +184,9 @@ function onRowLeave() {
                     row.sourceTag === "币安带单" ? "实时带单" : row.sourceTag
                   }}</span></b
                 >
-                <small>{{ row.count }} 单 · {{ sig.fmtRankYield(row) }}</small>
+                <small>{{ sig.fmtRankSubtitle(row) }}</small>
               </div>
-              <span class="wr muted">{{
-                row.win_rate != null && Number.isFinite(Number(row.win_rate))
-                  ? row.win_rate + "%"
-                  : isCopyLeadRow(row)
-                    ? "暂无"
-                    : "–"
-              }}</span>
+              <span class="wr kv-sig-yield" :class="sig.rankYieldTone(row)">{{ sig.fmtRankYield(row) }}</span>
             </li>
           </ul>
         </template>

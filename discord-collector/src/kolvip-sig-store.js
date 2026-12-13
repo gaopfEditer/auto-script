@@ -128,6 +128,22 @@ export async function loadKolvipSigBlogger(name, range) {
 }
 
 /**
+ * @param {string} name
+ * @param {string} range
+ * @returns {Promise<number>} 上次同步时间（ms），无文件为 0
+ */
+export async function loadKolvipSigBloggerSyncedAtMs(name, range) {
+  try {
+    const raw = await fs.readFile(bloggerPath(name, range), "utf8");
+    const j = JSON.parse(raw);
+    const t = Date.parse(String(j?.syncedAt ?? ""));
+    return Number.isFinite(t) ? t : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * @param {string|number} id
  * @param {unknown} data
  */

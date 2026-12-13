@@ -1,0 +1,80 @@
+{
+  "_personas": "对外展示别名/假头像见 channel_public_personas.json（前端 deploy 默认启用）",
+  "_comment_send": "send：来源 Telegram 群 id 白名单。这些群信号在推送到「通知群」TELEGRAM_PUSH_CHAT_ID（默认主群 -1003553674177）之后，可额外走 python-ai-operate trade-signal/publish → CDP 发广场；需 TRADE_SIGNAL_AI_PUBLISH=1。send 不授权 Bitget/WEEX 下单，也不是巨鲸专群。",
+  "_comment_placeAnOrder": "placeAnOrder：Telegram 自动下单白名单（完整 -100… 字符串）。这些群 listen 建卡后对 Bitget/WEEX 按 channel_profiles + 环境开关下单，保证金口径当前统一 2U。下单资格与 send/CDP、与 kolvip 巨鲸专群互不替代。",
+  "_comment_telegramNotify": "其余 listen 收录且走 Discord 信号卡链路的来源：卡片简报默认推到 TELEGRAM_PUSH_CHAT_ID（通知群），不是 KOLVIP_TOP10_TELEGRAM_CHAT_ID。",
+  "_comment_kolvip": "kolvip 巨鲸 scan/API 频道：下单只看 discord-collector/config/kolvip-autotrade.json；卡片镜像只推 KOLVIP_TOP10_TELEGRAM_CHAT_ID=-1004364826383（不进主通知群）。本文件的 send/placeAnOrder 不列 kolvip-scan-*。",
+  "send":[
+    "-1004346465376",
+    "-1001908181865",
+    "-1001766481463",
+    "-1002666021235"
+  ],
+  "placeAnOrder":[
+    "-1001720924085",
+    "-1003962150986",
+    "-1001766481463",
+    "-1002355647897",
+    "-1003938902957",
+    "-1002666021235"
+  ],
+  "-1004346465376": {
+    "name": "twitter先行消息",
+    "avatar": "avatar/self.jpg"
+  },
+  "-1001766481463": {
+    "name": "砸锅卖铁去炒币",
+    "avatar": "avatar/1001766481463.png",
+    "favorite": true
+  },
+  "-1003938902957": {
+    "name": "Nine Call",
+    "avatar": "avatar/1003169740057.png",
+    "is_all": true,
+    "favorite": true
+  },
+  "-1003790448483": {
+    "name": "胖猫社区",
+    "avatar": "avatar/1003790448483.jpg",
+    "only_names": ["胖猫社区", "猫将军 胖", "重生之我是币圈大佬"],
+    "favorite": true
+  },
+  "-1001720924085": {
+    "name": "Leo-加密貨幣頻道",
+    "avatar": "avatar/1001720924085.jpeg",
+    "is_all": true,
+    "favorite": true
+  },
+  "-1002666021235": {
+    "name": "Ashley的旺財情報局",
+    "avatar": "avatar/1002666021235.jpeg",
+    "only_names": ["旺財情報局", "Ashley帶你賺U", "Ashley"],
+    "favorite": true
+  },
+  "-1003962150986": {
+    "name": "熊貓說交易🐼",
+    "avatar": "avatar/1003962150986.jpeg",
+    "favorite": true
+  },
+  "-1001908181865": {
+    "name": "Aura_幣圈策略",
+    "avatar": "avatar/1001908181865.png",
+    "favorite": true
+  },
+  "-1002355647897": {
+    "name": "[KAI]的幣圈策略分享",
+    "avatar": "avatar/1002355647897.png"
+  },
+  "-1004301813730": {
+    "name": "老恶魔",
+    "copy_monitor": true,
+    "copy_lead_id": "tg_4301813730",
+    "only_names": ["老恶魔实盘", "老恶魔"]
+  },
+  "-1004387143955": {
+    "name": "Peney Nan Ventures Ltd",
+    "copy_monitor": true,
+    "copy_lead_id": "tg_4387143955",
+    "only_names": ["Peney", "Peney Nan", "Peney Nan Ventures"]
+  }
+}

@@ -10,6 +10,7 @@ import {
   computeDefaultOpenNotionalMean,
   computeLocalPayoffRatio,
   enrichBloggerDetailForDisplay,
+  formatBloggerExitPx,
   formatBloggerYieldPct,
   formatOpenNotionalMultiple,
   mergeBloggerRowsBySymbolOpenWindow,
@@ -200,6 +201,18 @@ test("enrichBloggerDetailForDisplay telegram settled uses pnl_pct only", () => {
   assert.equal(formatBloggerYieldPct(detail.history[0]), "+1.5%");
 });
 
+test("enrichBloggerDetailForDisplay copy lead cumulative is history + open", () => {
+  const detail = enrichBloggerDetailForDisplay({
+    stat: { sourceTag: "实时带单", count: 2, r: 99, win_rate: 50 },
+    history: [
+      { coin: "BTC", status: "done", pnl_pct: 10, r: 5, entry_px: 1, exit_px: 1.1 },
+      { coin: "ETH", status: "done", pnl_pct: -3, r: -2, entry_px: 1, exit_px: 1.03 },
+    ],
+    open: [{ coin: "SOL", status: "open", pnl_pct: 5, entry_px: 1, mark_price: 1.05 }],
+  });
+  assert.equal(detail.stat.total_pnl_pct, 12);
+});
+
 test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
   const row = reconcileBloggerRowYield({
     side: "long",
@@ -211,6 +224,34 @@ test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
   });
   assert.ok(Number(row.pnl_pct) < 0);
   assert.ok(Number(row.r) < 0);
+});
+
+test("reconcileBloggerRowYield prefers 1x price move over leveraged pnl", () => {
+  const row = reconcileBloggerRowYield({
+    side: "short",
+    entry_px: 4.506,
+    exit_px: 4.866,
+    pnl_pct: 8,
+    status: "done",
+  });
+  assert.ok(Number(row.pnl_pct) < -7);
+  assert.equal(Number(row.pnl_pct_leveraged), 8);
+});
+
+test("reconcileBloggerRowYield keeps copy lead ROE when exit_px stale equals entry", () => {
+  const row = reconcileBloggerRowYield({
+    lead_id: "5298756035999092224",
+    side: "short",
+    entry_px: 1536.65,
+    exit_px: 1536.65,
+    pnl_pct: -5.4537,
+    status: "done",
+  });
+  assert.equal(row.pnl_pct, -5.4537);
+  assert.equal(row.yield_basis, "copy_settlement_roe");
+  assert.equal(row.exit_px_stale_placeholder, true);
+  assert.equal(formatBloggerExitPx(row), "–");
+  assert.ok(formatBloggerYieldPct(row).includes("ROE"));
 });
 
 test("mergeBloggerRowsBySymbolOpenWindow 1h cluster tags 短期加仓", () => {

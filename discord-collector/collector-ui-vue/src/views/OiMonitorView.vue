@@ -47,14 +47,14 @@ function isCollectorMainSiteUrl(url) {
     if (host !== "localhost" && host !== "127.0.0.1") return false;
     const port = u.port || (u.protocol === "https:" ? "443" : "80");
     const devPort = String(import.meta.env.VITE_DEV_PORT ?? "5178");
-    return port === "3851" || port === "5178" || port === devPort;
+    return port === "5178" || port === devPort;
   } catch {
     return false;
   }
 }
 
 /**
- * 访客浏览器禁止嵌 127.0.0.1；本机禁止嵌主站 dev/collect 端口（5178/3851）。
+ * 访客浏览器禁止嵌 127.0.0.1；本机禁止嵌 collector UI 端口（5178）。
  * @param {string} url
  */
 function sanitizeEmbedForBrowser(url) {

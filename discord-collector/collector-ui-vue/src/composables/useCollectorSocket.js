@@ -118,8 +118,12 @@ function armSilentRefreshWatch() {
 
   refreshWatchTimer = setTimeout(() => {
     refreshWatchTimer = null;
-    if (isWsOpen() || status.value === "open") {
-      markConnected();
+    if (typeof document !== "undefined" && document.hidden) {
+      armSilentRefreshWatch();
+      return;
+    }
+    if (isWsOpen() || status.value === "open" || status.value === "connecting") {
+      if (isWsOpen() || status.value === "open") markConnected();
       return;
     }
     didFirstSilentRefresh = true;
@@ -184,7 +188,6 @@ export function connectCollectorSocket() {
   const url = wsUrl();
   status.value = "connecting";
   error.value = "";
-  markDisconnected();
   console.info("[collector-ws] connecting", url);
 
   ws = new WebSocket(url);
@@ -206,7 +209,7 @@ export function connectCollectorSocket() {
 
   ws.onerror = () => {
     status.value = "error";
-    error.value = "WebSocket 连接失败，请确认已运行 pnpm run collect:ui";
+    error.value = "WebSocket 连接失败，请确认已运行 pnpm run dev:ui-vue（或 collect:ui）";
     markDisconnected();
   };
 
@@ -228,7 +231,6 @@ export function ensureCollectorSocket() {
   if (started) return;
   started = true;
   connectCollectorSocket();
-  markDisconnected();
 }
 
 /**

@@ -80,6 +80,10 @@ import { registerKolvipCdpRoutes } from "./kolvip-cdp-api.js";
 import { registerKolvipSigRoutes } from "./kolvip-sig-api.js";
 import { registerCopyAutotradeRoutes } from "./binance-copy-autotrade.js";
 import {
+  bindCopyCardsArchiveService,
+  registerCopyCardsArchiveRoutes,
+} from "./binance-copy-cards-archive-sync.js";
+import {
   isFreshShowMessageBlocked,
   isSigTradeDetailBlocked,
   resolveContentAccess,
@@ -157,7 +161,7 @@ function summarizeDiagForBroadcast(evt) {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(__dirname, "..", "public", "collector-ui");
-let PORT = Number.isFinite(config.collectUiPort) ? config.collectUiPort : 3851;
+let PORT = Number.isFinite(config.collectUiPort) ? config.collectUiPort : 5178;
 
 async function main() {
   setLogLevel(config.logLevel);
@@ -346,6 +350,8 @@ async function main() {
   registerTwitterCdpRoutes(app, twitterCdp);
   registerKolvipCdpRoutes(app, kolvipCdp, store, kolvipBackfill);
   registerKolvipSigRoutes(app, store);
+  bindCopyCardsArchiveService(cardArchive, store);
+  registerCopyCardsArchiveRoutes(app);
   registerCopyAutotradeRoutes(app, { bitgetOrder, weexOrder });
   if (config.kolvipSigSyncIntervalMs !== 0) {
     startKolvipSigPeriodicSync(config.kolvipSigSyncIntervalMs);
@@ -2016,7 +2022,7 @@ main().catch((e) => {
     console.error(`\n[collect:ui] 端口 ${PORT} 无法绑定（EADDRINUSE）。`);
     console.error("旧进程可能处于僵死状态（macOS 上 STAT=UE 时 kill -9 无效）。");
     console.error("请关闭之前运行 collect:ui 的终端窗口后重试；");
-    console.error(`或临时换端口: COLLECTOR_UI_PORT=3852 pnpm run collect:ui\n`);
+    console.error(`或临时换端口: COLLECTOR_UI_PORT=5179 pnpm run collect:ui\n`);
   }
   console.error(e);
   process.exit(1);

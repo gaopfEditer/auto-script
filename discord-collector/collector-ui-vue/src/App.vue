@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { RouterLink, RouterView, useRoute } from "vue-router";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { SHOW_RESET_HOME_EVENT } from "./lib/showNav.js";
 import NewCardToastStack from "./components/NewCardToastStack.vue";
 import OnboardingGuide from "./components/OnboardingGuide.vue";
 import "./composables/useNewCardNotifications.js";
@@ -33,6 +34,7 @@ import {
 } from "./lib/routerViewCache.js";
 
 const route = useRoute();
+const router = useRouter();
 const { open: openOnboarding } = useOnboardingGuide();
 const { debugMode, setDebugMode } = useDebugMode();
 
@@ -179,6 +181,17 @@ const wsStatusLabel = computed(() => {
 async function toggleDebug() {
   await setDebugMode(!debugMode.value);
 }
+
+/** @param {{ id: string, to: string }} m @param {MouseEvent} ev */
+function onModuleNav(m, ev) {
+  if (m.id !== "discord") return;
+  if (!route.path.startsWith("/show")) return;
+  ev.preventDefault();
+  window.dispatchEvent(new CustomEvent(SHOW_RESET_HOME_EVENT));
+  if (route.name !== "show-rank") {
+    void router.push({ name: "show-rank" });
+  }
+}
 </script>
 
 <template>
@@ -197,6 +210,7 @@ async function toggleDebug() {
           :to="m.to"
           class="module-link"
           :class="{ on: activeModule === m.id }"
+          @click="onModuleNav(m, $event)"
         >
           {{ m.label }}
         </RouterLink>

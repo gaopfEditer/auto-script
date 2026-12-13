@@ -1,7 +1,12 @@
 import { ref } from "vue";
-import { fetchSignalConfig } from "../lib/discordSignalApi.js";
+import { cardTimeMs, fetchSignalConfig } from "../lib/discordSignalApi.js";
 import { subscribeCollectorSocket } from "./useCollectorSocket.js";
 import { cardExecution, directionLabel } from "../lib/signalExecution.js";
+
+/** 只提醒「刚发生」的信号，避免回补/重扫历史卡连弹 */
+const RECENT_SIGNAL_MS = 25 * 60 * 1000;
+/** 同源 toast 最短间隔，高活跃频道合并体感 */
+const TOAST_MIN_GAP_MS = 2800;
 
 /** @typedef {{
  *   key: string,
@@ -13,7 +18,9 @@ import { cardExecution, directionLabel } from "../lib/signalExecution.js";
  *   at: number,
  * }} CardToast */
 
-const MAX_CARD_TOASTS = 24;
+const MAX_CARD_TOASTS = 8;
+
+let lastToastShownAt = 0;
 
 const toasts = ref(/** @type {CardToast[]} */ ([]));
 /** @type {Record<string, string>} */
@@ -112,12 +119,33 @@ function maybeDesktopNotify(toast) {
 
 /**
  * @param {Record<string, unknown>} card
- * @param {string} kind
+ * @returns {boolean}
  */
-export function pushNewCardToast(card, kind) {
+function isHistoricalOrStaleCard(card) {
+  const src = String(card.source ?? "").trim();
+  if (src === "kolvip_api_backfill" || src === "kolvip_api_scan") return true;
+  if (/backfill/i.test(src)) return true;
+  const ms = cardTimeMs(card);
+  if (ms > 0 && Date.now() - ms > RECENT_SIGNAL_MS) return true;
+  return false;
+}
+
+/**
+ * @param {Record<string, unknown>} card
+ * @param {string} kind
+ * @param {{ force?: boolean }} [opts] 手动建卡等需立即提示
+ */
+export function pushNewCardToast(card, kind, opts = {}) {
   const cardId = Number(card.id);
   if (!Number.isFinite(cardId) || cardId <= 0) return;
   if (toasts.value.some((t) => t.cardId === cardId)) return;
+  if (!opts.force) {
+    if (kind === "card_archived" || kind === "signal_card_updated") return;
+    if (kind !== "signal_card_created") return;
+    if (isHistoricalOrStaleCard(card)) return;
+    const now = Date.now();
+    if (now - lastToastShownAt < TOAST_MIN_GAP_MS) return;
+  }
 
   void Promise.all([ensureChannelNames(), ensureNotificationPrefs()]).then(() => {
     const channelId = String(card.channelId ?? "").trim();
@@ -138,6 +166,7 @@ export function pushNewCardToast(card, kind) {
       at: Date.now(),
     };
     toasts.value = [toast, ...toasts.value].slice(0, MAX_CARD_TOASTS);
+    lastToastShownAt = Date.now();
     maybeDesktopNotify(toast);
   });
 }
@@ -145,12 +174,8 @@ export function pushNewCardToast(card, kind) {
 /** @param {Record<string, unknown>} msg */
 export function handleNewCardSocketMessage(msg) {
   if (msg.channel !== "meta") return;
-  if (
-    (msg.kind === "signal_card_created" || msg.kind === "card_archived") &&
-    msg.card &&
-    typeof msg.card === "object"
-  ) {
-    pushNewCardToast(/** @type {Record<string, unknown>} */ (msg.card), String(msg.kind));
+  if (msg.kind === "signal_card_created" && msg.card && typeof msg.card === "object") {
+    pushNewCardToast(/** @type {Record<string, unknown>} */ (msg.card), "signal_card_created");
   }
 }
 

@@ -69,6 +69,18 @@ test("7d ignores inflated official trip_count vs local deduped rows", () => {
   assert.equal(next.winRate, 55.6);
 });
 
+test("7d uses official sum_actual_r when card sumR is zero and counts align", () => {
+  const base = { count: 18, wins: 16, losses: 2, sumR: 0, sumU: null, winRate: 88.9 };
+  const next = augmentCopyStatFromLeadRow("7", base, {
+    trip_count: 18,
+    win_rate_pct: 88.9,
+    sum_actual_r: 12.4,
+    sum_net_u: 88,
+  });
+  assert.equal(next.sumR, 12.4);
+  assert.equal(next.count, 18);
+});
+
 test("buildCopySettledCountNote when official exceeds local rows", () => {
   assert.equal(buildCopySettledCountNote(36, 6), "官方已结算 36，本地明细 6");
   assert.equal(buildCopySettledCountNote(6, 6), null);

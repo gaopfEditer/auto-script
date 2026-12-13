@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { backtestBackfillGroupUnified } from '../src/backfill-batch-eval.js';
+import { resetBinanceKlineBlockForBacktest } from '../src/card-price-fetch.js';
+const root='/Users/maotouying/frontend/code/1.operations/auto-script/telegram/.backfill_cache';
+const j=JSON.parse(fs.readFileSync(path.join(root,'seven-month2.json'),'utf8'));
+resetBinanceKlineBlockForBacktest();
+const g=j.groups[0];
+const out=await backtestBackfillGroupUnified(g,{maxBacktests:500,sourceType:'telegram',backtestCacheRoot:path.join(root,'backtest')});
+fs.writeFileSync(path.join(import.meta.dirname,'official-group.json'),JSON.stringify(out));
+const {backtestItems,cards,...rest}=out;
+console.log(JSON.stringify(rest));
+console.log('items',backtestItems.length);
+process.exit(0);

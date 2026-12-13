@@ -1,14 +1,13 @@
 /**
  * @param {string} [dayYmd] `YYYY-MM-DD` Asia/Shanghai；省略=今日
  */
-export async function fetchTodayAutotradePnl(dayYmd) {
+export async function fetchTodayAutotradePnl(dayYmd, opts = {}) {
   const d = String(dayYmd ?? "").trim();
-  const res = await fetch(
-    d
-      ? `/api/local/today-autotrade-pnl?day=${encodeURIComponent(d)}`
-      : "/api/local/today-autotrade-pnl",
-    { cache: "no-store" },
-  );
+  const qs = new URLSearchParams();
+  if (d) qs.set("day", d);
+  if (opts.timePrices === "skip") qs.set("timePrices", "skip");
+  const tail = qs.toString() ? `?${qs.toString()}` : "?timePrices=skip";
+  const res = await fetch(`/api/local/today-autotrade-pnl${tail}`, { cache: "no-store" });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j?.ok === false) {
     throw new Error(j?.error || `HTTP ${res.status}`);

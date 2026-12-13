@@ -15,6 +15,8 @@ function safeTg(fn) {
   }
 }
 
+let themeChangedBound = false;
+
 export function applyTelegramChrome(onSettings) {
   const tg = getTg();
   if (!tg) {
@@ -63,7 +65,13 @@ export function applyTelegramChrome(onSettings) {
       tg.SettingsButton.onClick(() => onSettings?.());
     }
   });
-  tg.onEvent("themeChanged", () => applyTelegramChrome(onSettings));
+  // themeChanged 回调里不能再注册 themeChanged：Telegram SDK 遍历监听数组时，
+  // 每次新注册的（匿名）回调都会被追加到数组末尾并继续执行，形成同步死循环，
+  // Telegram 客户端打开/刷新小程序时下发 theme_changed 就会把页面卡死。只注册一次。
+  if (!themeChangedBound) {
+    themeChangedBound = true;
+    tg.onEvent("themeChanged", () => applyTelegramChrome(onSettings));
+  }
   return { tg };
 }
 

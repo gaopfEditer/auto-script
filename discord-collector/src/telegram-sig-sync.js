@@ -20,8 +20,10 @@ import {
   normalizeTelegramChatIdKey,
   readTelegramChannelProfiles,
   telegramChatIdsMatch,
+  telegramChannelEvalSideDefault,
 } from "./telegram-channel-profiles.js";
 import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
+import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
 import {
   TELEGRAM_SIG_RANGES,
   saveTelegramSigBlogger,
@@ -94,18 +96,62 @@ function telegramProgressClose(prog) {
 }
 
 /**
+ * @param {unknown} side
+ * @param {number} entry
+ * @param {number} exit
+ */
+function evalPriceMovePct(side, entry, exit) {
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) {
+    return null;
+  }
+  const raw = String(side ?? "").toLowerCase();
+  const isShort = raw === "short" || raw === "空" || raw === "sell" || raw === "-1";
+  const isLong = raw === "long" || raw === "多" || raw === "buy" || raw === "1";
+  let pct;
+  if (isShort) pct = ((entry - exit) / entry) * 100;
+  else if (isLong) pct = ((exit - entry) / entry) * 100;
+  else return null;
+  return Math.round(pct * 100) / 100;
+}
+
+/**
  * @param {ReturnType<typeof buildEvalCardListItems>} items
  */
-function evalItemsToHistory(items) {
+function evalItemsToHistory(items, chatId = "") {
+  const sideDefault = chatId ? telegramChannelEvalSideDefault(chatId) : null;
   return items.map((it) => {
     const prog =
       it.progress && typeof it.progress === "object"
         ? /** @type {Record<string, unknown>} */ (it.progress)
         : null;
     const openTime = prog?.entryHitAt ?? it.signalAt ?? "";
-    const { closeAt, exitPx } = telegramProgressClose(prog);
+    let { closeAt, exitPx } = telegramProgressClose(prog);
+    const entryPx =
+      numericEntryPx(it.entry) ??
+      (prog?.entryPriceUsed != null && Number.isFinite(Number(prog.entryPriceUsed))
+        ? Number(prog.entryPriceUsed)
+        : null);
+    const openMs = openTime ? Date.parse(String(openTime)) : NaN;
+    const closeMs = closeAt ? Date.parse(String(closeAt)) : NaN;
+    if (
+      Number.isFinite(openMs) &&
+      Number.isFinite(closeMs) &&
+      closeMs < openMs - 60_000
+    ) {
+      closeAt = "";
+      exitPx = null;
+    }
     const done =
       it.outcome === "take_profit" || it.outcome === "stop_loss";
+    let side = sideDefault ?? it.direction;
+    const priceMove =
+      entryPx != null && exitPx != null
+        ? evalPriceMovePct(side, entryPx, exitPx)
+        : null;
+    const levPnl =
+      it.pnlPct != null && Number.isFinite(Number(it.pnlPct))
+        ? Number(it.pnlPct)
+        : null;
     /** @type {Record<string, unknown>} */
     const row = {
       id: String(it.id ?? ""),
@@ -113,17 +159,20 @@ function evalItemsToHistory(items) {
         .replace(/USDT.*$/i, "")
         .trim(),
       symbol: it.symbol,
-      side: it.direction,
+      side,
+      outcome: it.outcome,
       status: done ? "done" : it.entered ? "open" : "signal",
       r: null,
-      pnl_pct: it.pnlPct,
+      pnl_pct: priceMove != null ? priceMove : levPnl,
+      pnl_pct_leveraged: levPnl,
       at: it.signalAt,
       open_time: openTime ? String(openTime) : "",
       close_time: closeAt,
       text: "",
-      entry_px: numericEntryPx(it.entry),
+      entry_px: entryPx,
       exit_px: exitPx,
       settled: done,
+      yield_basis: priceMove != null ? "price_move_1x" : "progress_leveraged",
     };
     return row;
   });
@@ -235,10 +284,10 @@ function metricsToRankRow(m, name) {
  * @param {ReturnType<typeof archiveCardToClient>[]} cards
  * @param {string} name
  */
-function buildBloggerPayload(cards, name) {
+function buildBloggerPayload(cards, name, chatId = "") {
   const metrics = aggregateMetrics(cards);
   const items = buildEvalCardListItems(cards);
-  const history = evalItemsToHistory(items);
+  const history = evalItemsToHistory(items, chatId);
   const decided = history.filter((h) => h.status === "done");
   const open = mergeShowRankOpenRows(
     history.filter((h) => h.status === "open"),
@@ -271,7 +320,7 @@ export async function syncTelegramSigRange(cardStore, range) {
   const profiles = readTelegramChannelProfiles();
   const channels = profiles.channels || [];
   const winKey = telegramWindowKeyForSigRange(range);
-  const win = windows[/** @type {"month"|"week"|"all"} */ (winKey)];
+  const win = windows[/** @type {"month"|"week"|"halfYear"|"all"} */ (winKey)];
   if (!win) {
     throw new Error(`无效窗口 ${range}`);
   }
@@ -295,8 +344,22 @@ export async function syncTelegramSigRange(cardStore, range) {
     const name = String(ch.name || chatId).trim() || chatId;
     const cards = filterCardsForChat(allCards, chatId);
     const m = aggregateMetrics(cards);
+    let rankRow = metricsToRankRow(m, name);
+    let blogger = buildBloggerPayload(cards, name, chatId);
+    const decided = (m.winCount || 0) + (m.lossCount || 0);
+    if (!decided) {
+      const overlay = buildTelegramSigOverlayForChat(chatId, range);
+      if (overlay) {
+        rankRow = { ...rankRow, ...overlay.rankRow };
+        blogger = {
+          stat: overlay.stat,
+          history: overlay.history,
+          open: overlay.open,
+        };
+      }
+    }
     list.push({
-      ...metricsToRankRow(m, name),
+      ...rankRow,
       chatId,
     });
     allNames.add(name);
@@ -304,8 +367,13 @@ export async function syncTelegramSigRange(cardStore, range) {
       const c = classifyCardEval(card);
       if (c.entered && c.outcome !== "take_profit" && c.outcome !== "stop_loss") open += 1;
     }
-    const blogger = buildBloggerPayload(cards, name);
     await saveTelegramSigBlogger(name, range, blogger);
+    try {
+      const { persistBloggerDisplayCache } = await import("./kolvip-sig-blogger-display-persist.js");
+      await persistBloggerDisplayCache(name, range, "telegram", blogger);
+    } catch {
+      /* optional */
+    }
     bloggersDone += 1;
   }
   list.sort((a, b) => (Number(b.r) || 0) - (Number(a.r) || 0));
@@ -320,6 +388,45 @@ export async function syncTelegramSigRange(cardStore, range) {
   await saveTelegramSigRank(range, payload);
   log.info(`Telegram rank/${range} · ${list.length} 频道 · ${allCards.length} 张 TG 卡`);
   return { payload, bloggersDone, channelCount: channels.length, allNames };
+}
+
+/**
+ * 读盘榜单时补上回填回测（MySQL 无卡或 rank-180 等旧镜像缺频道）。
+ * @param {Record<string, unknown>|null} data
+ * @param {string} range
+ */
+export function applyBackfillOverlayToTelegramRank(data, range) {
+  if (!data || typeof data !== "object") return data;
+  const profiles = readTelegramChannelProfiles();
+  const channels = profiles.channels || [];
+  const list = Array.isArray(data.list) ? [.../** @type {Record<string, unknown>[]} */ (data.list)] : [];
+  let touched = false;
+  for (const ch of channels) {
+    const chatId = normalizeTelegramChatIdKey(ch.chatId);
+    const name = String(ch.name || chatId).trim() || chatId;
+    if (!chatId) continue;
+    const overlay = buildTelegramSigOverlayForChat(chatId, range);
+    if (!overlay?.stat?.count) continue;
+    const idx = list.findIndex((x) => normalizeTelegramChatIdKey(x.chatId) === chatId);
+    const row = {
+      sigSource: "telegram",
+      sourceTag: "Telegram",
+      name,
+      chatId,
+      ...overlay.rankRow,
+    };
+    if (idx >= 0) {
+      const prev = list[idx];
+      list[idx] = { ...prev, ...row };
+      touched = true;
+    } else {
+      list.push(row);
+      touched = true;
+    }
+  }
+  if (!touched) return data;
+  list.sort((a, b) => (Number(b.r) || 0) - (Number(a.r) || 0));
+  return { ...data, list, backfillOverlayMergedAt: new Date().toISOString() };
 }
 
 /**

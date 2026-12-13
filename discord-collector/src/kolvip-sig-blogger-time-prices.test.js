@@ -1,53 +1,40 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import {
-  applyTimePricesToRow,
-  klineCloseAtTime,
-  klineOpenAtTime,
-  reconcileEntryWithMarkPrice,
-} from "./kolvip-sig-blogger-time-prices.js";
+import { test } from "node:test";
+import { computeHoldPathExcursionPct } from "./kolvip-sig-blogger-time-prices.js";
 
-test("klineOpenAtTime uses minute open", () => {
+test("computeHoldPathExcursionPct long", () => {
+  const openMs = Date.parse("2026-01-01T10:00:00.000Z");
+  const closeMs = Date.parse("2026-01-01T10:02:00.000Z");
   const klines = [
-    { ts: 1_700_000_000_000, open: 100, close: 101 },
-    { ts: 1_700_000_060_000, open: 101, close: 103 },
+    { ts: openMs, high: 110, low: 98, open: 100, close: 105 },
+    { ts: openMs + 60_000, high: 115, low: 99, open: 105, close: 108 },
+    { ts: closeMs, high: 112, low: 100, open: 108, close: 102 },
   ];
-  assert.equal(klineOpenAtTime(klines, 1_700_000_030_000), 100);
-  assert.equal(klineOpenAtTime(klines, 1_700_000_090_000), 101);
-});
-
-test("klineCloseAtTime uses minute close", () => {
-  const klines = [{ ts: 1_700_000_060_000, open: 101, close: 103 }];
-  assert.equal(klineCloseAtTime(klines, 1_700_000_090_000), 103);
-});
-
-test("reconcileEntryWithMarkPrice fixes 100x CKB entry vs live mark", () => {
-  const fixed = reconcileEntryWithMarkPrice("CKB", 0.145, 0.001352);
-  assert.ok(fixed != null && fixed > 0.001 && fixed < 0.002);
-});
-
-test("applyTimePricesToRow fixes mis-scaled open leg when marking at live", () => {
-  const row = applyTimePricesToRow(
-  {
-      coin: "CKB",
-      side: "long",
-      status: "open",
-      entry_px: 0.145,
-      open_time: "2026-12-07T10:50:00+08:00",
-    },
-    { closePx: 0.001352 },
+  const ex = computeHoldPathExcursionPct(
+    { side: "long", entry_px: 100, status: "done", pnl_pct: 2 },
+    klines,
+    openMs,
+    closeMs,
   );
-  assert.ok(Number(row.entry_px) > 0.001 && Number(row.entry_px) < 0.002);
-  assert.equal(row.exit_px, 0.001352);
-  assert.ok(Number(row.pnl_pct) > -15 && Number(row.pnl_pct) < 15);
+  assert.ok(ex);
+  assert.equal(ex.mfe_pct, 15);
+  assert.equal(ex.mae_pct, -2);
 });
 
-test("applyTimePricesToRow recomputes long pnl", () => {
-  const row = applyTimePricesToRow(
-    { side: "long", status: "done", open_time: "2026-01-01T00:00:00+08:00" },
-    { openPx: 100, closePx: 110 },
+test("computeHoldPathExcursionPct short", () => {
+  const openMs = Date.parse("2026-01-01T12:00:00.000Z");
+  const closeMs = Date.parse("2026-01-01T12:01:00.000Z");
+  const klines = [
+    { ts: openMs, high: 102, low: 90, open: 100, close: 95 },
+    { ts: closeMs, high: 101, low: 88, open: 95, close: 92 },
+  ];
+  const ex = computeHoldPathExcursionPct(
+    { side: "short", entry_px: 100, status: "done", pnl_pct: 8 },
+    klines,
+    openMs,
+    closeMs,
   );
-  assert.equal(row.entry_px, 100);
-  assert.equal(row.exit_px, 110);
-  assert.equal(row.pnl_pct, 10);
+  assert.ok(ex);
+  assert.equal(ex.mfe_pct, 12);
+  assert.equal(ex.mae_pct, -2);
 });

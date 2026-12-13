@@ -27,6 +27,11 @@ const displayChannelLabel = computed(() => {
 const coverageLine = computed(() => sig.fmtCoverageLine());
 const dedupeNote = computed(() => String(sig.blogger?.dedupe_note || sig.stat?.dedupe_note || ""));
 const winsLossesNote = computed(() => String(sig.stat?.wins_losses_note || ""));
+const copyTradeYieldNote = computed(
+  () =>
+    sig.selectedSigSource === "binance_copy" ||
+    String(sig.stat?.sig_source || "") === "binance_copy",
+);
 /** 未平仓位：与快照 PnL 对齐后的 open 列表（单一数据源，避免与快照 rows 重复） */
 const combinedOpenRows = computed(() =>
   Array.isArray(sig.openList) ? sig.openList : [],
@@ -116,6 +121,15 @@ function fmtCapture(v) {
       <div v-if="sig.selectedName" class="kolvip-sig-realtime-settle">
         <button
           type="button"
+          class="kv-btn-realtime kv-btn-recompute"
+          :disabled="sig.bloggerLoading || sig.bloggerRevalidating"
+          title="轻量 K 线补价：最近约 20 笔已结（约 30s）；更早单子可能无 MFE"
+          @click="sig.onRecomputeDetail()"
+        >
+          {{ sig.bloggerRevalidating ? "重算中…" : "重算明细" }}
+        </button>
+        <button
+          type="button"
           class="kv-btn-realtime"
           :disabled="!sig.canRealtimeSettle || sig.realtimeSettling"
           :title="sig.canRealtimeSettle ? '按当前市价锁定未平收益（仅本页展示）' : '无未平仓位'"
@@ -141,9 +155,14 @@ function fmtCapture(v) {
           加载明细…
         </div>
       <h2 class="kolvip-sig-detail-name">{{ displayBloggerName }}</h2>
+      <template v-if="!sig.bloggerSwitching">
       <p v-if="sig.rangeLabels[sig.range]" class="kolvip-sig-win-label">{{ sig.rangeLabels[sig.range] }} · 榜单与明细联动</p>
+      <p v-if="sig.bloggerDetailNote" class="kolvip-sig-cover kolvip-sig-cache-note">{{ sig.bloggerDetailNote }}</p>
       <p v-if="coverageLine" class="kolvip-sig-cover">{{ coverageLine }}</p>
       <p v-if="dedupeNote" class="kolvip-sig-dedupe">{{ dedupeNote }}</p>
+      <p v-if="copyTradeYieldNote" class="kolvip-sig-dedupe">
+        实时带单：明细「收益」为币安跟单保证金 ROE（含杠杆）。顶部「累计收益」= 历史区合计 + 未平区合计（与榜单 % 同口径）。开/平仓价为占位时显示「–」，点「重算明细」用 K 线补真实价。
+      </p>
 
       <div v-if="sig.stat" class="kolvip-sig-kpis">
         <div>
@@ -161,9 +180,9 @@ function fmtCapture(v) {
         <div>
           <b
             :class="
-              Number(sig.stat.total_pnl_pct ?? sig.stat.r) >= 0 ? 'up' : 'dn'
+              Number(sig.stat.total_pnl_pct) >= 0 ? 'up' : 'dn'
             "
-          >{{ sig.fmtPct(sig.stat.total_pnl_pct ?? sig.stat.r) }}</b>
+          >{{ sig.fmtPct(sig.stat.total_pnl_pct) }}</b>
           <small>累计收益</small>
         </div>
         <div>
@@ -286,7 +305,7 @@ function fmtCapture(v) {
                 <tbody>
                   <tr v-for="s in combinedOpenRows" :key="sig.rowKey(s)">
                     <td><b>{{ sig.rowCoin(s) }}</b></td>
-                    <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+                    <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s) }}</td>
                     <td class="kv-merge-cell">
                       <span
                         v-if="rowMergeHint(s)"
@@ -318,7 +337,32 @@ function fmtCapture(v) {
         </section>
 
         <section class="kv-hist-col" aria-label="历史单子">
-          <h3 class="kv-section-head">历史单子 <small>{{ historyCountDisplay }}</small></h3>
+          <h3 class="kv-section-head">
+            历史单子 <small>{{ historyCountDisplay }}</small>
+            <button
+              v-if="sig.historyAnomalyCount > 0"
+              type="button"
+              class="kv-btn-anomaly"
+              :class="{ on: sig.historyAnomalyOnly }"
+              :title="sig.historyAnomalyOnly ? '显示全部历史' : '仅看价量/收益异常行'"
+              @click="sig.historyAnomalyOnly = !sig.historyAnomalyOnly"
+            >
+              异常 {{ sig.historyAnomalyCount }}
+            </button>
+          </h3>
+          <p v-if="sig.historyYieldSummary.count" class="kolvip-sig-detail-muted kv-snap-sum">
+            合计
+            <span
+              class="n"
+              :class="Number(sig.historyYieldSummary.total) >= 0 ? 'up' : 'dn'"
+            >{{
+              sig.historyYieldSummary.total != null
+                ? `${sig.historyYieldSummary.total > 0 ? "+" : ""}${sig.historyYieldSummary.total}%`
+                : "–"
+            }}</span>
+            · {{ sig.historyYieldSummary.count }} 笔已结
+          </p>
+          <p v-if="sig.stat?.yield_anomaly_note" class="kolvip-sig-dedupe">{{ sig.stat.yield_anomaly_note }}</p>
           <div class="kv-tbl-wrap">
             <table class="kv-tbl">
               <thead>
@@ -340,9 +384,13 @@ function fmtCapture(v) {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="s in sig.history" :key="sig.rowKey(s)">
+                <tr
+                  v-for="s in sig.historyForTable"
+                  :key="sig.rowKey(s)"
+                  :class="{ 'kv-row-anomaly': s.yield_anomaly }"
+                >
                   <td><b>{{ sig.rowCoin(s) }}</b></td>
-                  <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s.side) }}</td>
+                  <td :class="sig.rowSideUp(s) ? 'up' : 'dn'">{{ sig.sideLabel(s) }}</td>
                   <td class="kv-merge-cell">
                     <span
                       v-if="rowMergeHint(s)"
@@ -366,13 +414,14 @@ function fmtCapture(v) {
                   <td class="kv-time" :title="sig.fmtOpenTimeTitle(s)">{{ sig.fmtOpenTime(s) }}</td>
                   <td class="n">{{ sig.fmtEntryPx(s) }}</td>
                   <td class="kv-time" :title="sig.fmtCloseTimeTitle(s)">{{ sig.fmtCloseTime(s) }}</td>
-                  <td class="n">{{ sig.fmtPrice(s.exit_px) }}</td>
+                  <td class="n">{{ sig.fmtExitPx(s) }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
       </div>
+      </template>
       </div>
     </template>
   </aside>
@@ -715,5 +764,26 @@ h3 small {
 }
 .dn {
   color: #f23f43;
+}
+.kv-btn-anomaly {
+  margin-left: 0.45rem;
+  font-size: 0.62rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid #f23f43;
+  background: transparent;
+  color: #f23f43;
+  cursor: pointer;
+}
+.kv-btn-anomaly.on {
+  background: rgba(242, 63, 67, 0.2);
+}
+.kv-row-anomaly {
+  background: rgba(242, 63, 67, 0.08);
+}
+.kv-row-anomaly td:first-child::after {
+  content: " ⚠";
+  color: #f23f43;
+  font-size: 0.65rem;
 }
 </style>

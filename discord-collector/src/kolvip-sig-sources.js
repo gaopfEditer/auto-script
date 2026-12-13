@@ -1,10 +1,11 @@
 /**
  * 博主胜率多数据源：巨鲸 / 币安带单 / Telegram。
  */
+import { compareRankRowsByTotalPnl } from "./copy-lead-rank-sort.js";
 
 /** @typedef {{ kolvip: boolean, copy: boolean, telegram: boolean }} SigSourceFlags */
 
-const RANGE_TO_TG = Object.freeze({ 7: "week", 30: "month", all: "all" });
+const RANGE_TO_TG = Object.freeze({ 7: "week", 30: "month", 180: "halfYear", all: "all" });
 
 /**
  * @param {unknown} raw
@@ -112,7 +113,7 @@ export function mergeSigRankPayloads(chunks) {
     if (typeof chunk.min_count === "number") min_count = Math.min(min_count, chunk.min_count);
     if (chunk.source) sourceTags.push(String(chunk.source));
   }
-  list.sort((a, b) => (Number(b.r) || 0) - (Number(a.r) || 0));
+  list.sort(compareRankRowsByTotalPnl);
   return {
     list,
     open,

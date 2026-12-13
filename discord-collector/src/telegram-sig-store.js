@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const TELEGRAM_SIG_DATA_DIR = path.join(__dirname, "..", "data", "telegram-sig");
 
-export const TELEGRAM_SIG_RANGES = ["7", "30", "all"];
+export const TELEGRAM_SIG_RANGES = ["7", "30", "180", "all"];
 
 function rankPath(range) {
   return path.join(TELEGRAM_SIG_DATA_DIR, `rank-${range}.json`);

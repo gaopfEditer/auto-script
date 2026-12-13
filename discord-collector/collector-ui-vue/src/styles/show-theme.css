@@ -25,10 +25,10 @@
   grid-template-columns: 72px 390px 1fr 280px 200px;
 }
 .show-app.has-kolvip-sig-detail {
-  grid-template-columns: 72px 390px 1fr minmax(520px, 640px);
+  grid-template-columns: 72px 390px 1fr minmax(520px, 920px);
 }
 .show-app.has-signal-cards.has-kolvip-sig-detail {
-  grid-template-columns: 72px 390px 1fr 280px minmax(520px, 640px);
+  grid-template-columns: 72px 390px 1fr 280px minmax(520px, 920px);
 }
 .show-app.no-guild-rail {
   grid-template-columns: 390px 1fr;
@@ -43,10 +43,10 @@
   grid-template-columns: 390px 1fr 280px 200px;
 }
 .show-app.no-guild-rail.has-kolvip-sig-detail {
-  grid-template-columns: 390px 1fr minmax(520px, 640px);
+  grid-template-columns: 390px 1fr minmax(520px, 920px);
 }
 .show-app.no-guild-rail.has-signal-cards.has-kolvip-sig-detail {
-  grid-template-columns: 390px 1fr 280px minmax(520px, 640px);
+  grid-template-columns: 390px 1fr 280px minmax(520px, 920px);
 }
 .show-app > .guild-rail,
 .show-app > .channel-panel,
@@ -647,13 +647,16 @@
 }
 .msg-attachments {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 0.35rem;
   margin-top: 0.25rem;
 }
 .msg-image-link {
   display: inline-block;
-  max-width: min(420px, 100%);
+  flex: 0 0 auto;
+  max-width: min(210px, 50%);
   padding: 0;
   border: none;
   background: transparent;
@@ -683,9 +686,10 @@
 
 .msg-image {
   display: block;
-  max-width: 100%;
-  max-height: 360px;
-  border-radius: 8px;
+  width: 100%;
+  max-width: 210px;
+  max-height: 180px;
+  border-radius: 6px;
   object-fit: contain;
   background: #1e1f22;
   cursor: zoom-in;

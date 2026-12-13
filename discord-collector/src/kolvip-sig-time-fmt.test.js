@@ -43,17 +43,17 @@ test("formatKolvipSigCloseTime mm-dd label uses open year not 2001", () => {
     open_time: "2026-11-30T20:10:00+08:00",
     close_time: "11-30, 20:10:00",
   });
-  assert.equal(display, "2026-11-30 20:10:00");
+  assert.equal(display, "2026-11-30 20:10");
   assert.doesNotMatch(display, /^2001-/);
 });
 
-test("formatKolvipSig history times show seconds when same minute", () => {
+test("formatKolvipSig history times omit seconds even in same minute", () => {
   const row = {
     open_time: "2026-11-28T15:02:03+08:00",
     close_time: "2026-11-28T15:02:47+08:00",
   };
-  assert.equal(formatKolvipSigOpenTime(row).display, "2026-11-28 15:02:03");
-  assert.equal(formatKolvipSigCloseTime(row).display, "2026-11-28 15:02:47");
+  assert.equal(formatKolvipSigOpenTime(row).display, "2026-11-28 15:02");
+  assert.equal(formatKolvipSigCloseTime(row).display, "2026-11-28 15:02");
 });
 
 test("formatKolvipSigCloseTime missing close stays dash not open echo", () => {
