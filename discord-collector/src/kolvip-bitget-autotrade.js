@@ -148,7 +148,7 @@ function enrichTemplate(p) {
  * @param {Record<string, unknown> | null | undefined} channelTrade
  */
 export function resolveKolvipMarginUsdt(parsed, channelTrade) {
-  // 统一约定：自动下单保证金一律 3u（不沿用卡片或频道里残留的旧 2u）
+  // 统一约定：自动下单保证金一律 FIXED_LADDER_MARGIN_USDT（不沿用卡片或频道里残留的旧值）
   void parsed;
   void channelTrade;
   return FIXED_LADDER_MARGIN_USDT;

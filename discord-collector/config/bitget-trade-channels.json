@@ -2,9 +2,9 @@
   "enabled": true,
   "dryRun": false,
   "default": {
-    "marginMode": "isolated",
+    "marginMode": "crossed",
     "leverage": 10,
-    "orderSizeUsdt": 3,
+    "orderSizeUsdt": 2,
     "orderType": "market",
     "productType": "USDT-FUTURES",
     "stagedTrade": false,

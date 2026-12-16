@@ -25,8 +25,8 @@ import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 /** @type {TradePlatformToggles} */
 let toggles = { bitget: true, weex: true };
 
-/** @type {number} 单笔保证金 USDT（Telegram 自动开单与 Debug 模拟共用，默认 3，2026-12-15 起） */
-let orderSizeUsdt = 3;
+/** @type {number} 单笔保证金 USDT（Debug 页展示/模拟；实盘自动开单以 FIXED_LADDER_MARGIN_USDT 与 trade JSON 为准，默认 2） */
+let orderSizeUsdt = 2;
 
 /** @returns {number} */
 export function getTradeOrderSizeUsdt() {
@@ -117,7 +117,7 @@ export function isAutoTradeChannel(channelId, override) {
 }
 
 /**
- * 自动交易不再排除主流币。用户 2026-12-15 放开 BTC/ETH 自动下单，按 3u、100 倍。
+ * 自动交易不再排除主流币。BTC/ETH 等按约定杠杆与 FIXED_LADDER 保证金开单。
  * @param {unknown} _symbol
  */
 export function isAutoTradeExcludedMajorSymbol(_symbol) {

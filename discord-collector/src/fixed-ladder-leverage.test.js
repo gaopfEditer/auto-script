@@ -54,15 +54,15 @@ describe("杠杆约定", () => {
           assert.equal(r.ok, true, `${ex} ${name} ${sym}: ${JSON.stringify(r)}`);
           assert.equal(r.record.leverage, lev, `${ex} ${name} ${sym} leverage`);
           const margin = Number(r.record.orderSizeUsdt ?? resolveKolvipMarginUsdt({}, channelTrade));
-          assert.equal(margin, 3, `${ex} ${name} ${sym} margin`);
-          assert.equal(Number(r.record.size) * 100, 3 * lev * 1.0000001 > 0 ? Number(r.record.size) * 100 : 0);
-          assert.ok(Math.abs(Number(r.record.size) * 100 - 3 * lev) < 1e-6, `${ex} ${name} ${sym} notional ${Number(r.record.size) * 100}`);
+          assert.equal(margin, 2, `${ex} ${name} ${sym} margin`);
+          assert.equal(Number(r.record.size) * 100, 2 * lev * 1.0000001 > 0 ? Number(r.record.size) * 100 : 0);
+          assert.ok(Math.abs(Number(r.record.size) * 100 - 2 * lev) < 1e-6, `${ex} ${name} ${sym} notional ${Number(r.record.size) * 100}`);
         }
       }
     });
   }
 
-  it("Bitget 非分阶段计划也按币种杠杆、3u", () => {
+  it("Bitget 非分阶段计划也按币种杠杆、2u", () => {
     for (const [sym, lev] of Object.entries(EXPECT)) {
       const p = buildBitgetOrderPlan({
         cardId: 1,
@@ -71,7 +71,7 @@ describe("杠杆约定", () => {
       });
       assert.equal(p.ok, true, JSON.stringify(p));
       assert.equal(p.plan.leverage, lev, sym);
-      assert.equal(p.plan.orderSizeUsdt, 3, sym);
+      assert.equal(p.plan.orderSizeUsdt, 2, sym);
       assert.equal(p.plan.stopLossPrice, "90");
     }
   });

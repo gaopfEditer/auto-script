@@ -83,7 +83,7 @@ function normalizeTradeConfig(raw) {
   const defaults = {
     marginMode: defRaw.marginMode === "isolated" ? "isolated" : "crossed",
     leverage: numOr(defRaw.leverage, 10),
-    orderSizeUsdt: numOr(defRaw.orderSizeUsdt, 3),
+    orderSizeUsdt: numOr(defRaw.orderSizeUsdt, 2),
     orderType: defRaw.orderType === "market" ? "market" : "limit",
     productType: String(defRaw.productType ?? "USDT-FUTURES").trim() || "USDT-FUTURES",
     stagedTrade: defRaw.stagedTrade === true,
@@ -171,7 +171,7 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
       enabled: true,
       dryRun: cfg.dryRun,
       channel: {
-        marginMode: cfg.default.marginMode,
+        marginMode: "crossed",
         leverage: TELEGRAM_TRADE_LEVERAGE,
         orderSizeUsdt: FIXED_LADDER_MARGIN_USDT,
         orderType: "market",
@@ -192,7 +192,7 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
       enabled: true,
       dryRun: cfg.dryRun,
       channel: {
-        marginMode: cfg.default.marginMode,
+        marginMode: "crossed",
         leverage: TELEGRAM_TRADE_LEVERAGE,
         orderSizeUsdt: FIXED_LADDER_MARGIN_USDT,
         orderType: "market",
@@ -243,6 +243,9 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
     merged.stagedTrade = kolvipPolicy.executionTemplate !== "tp1_all";
     merged.initialSlPct = merged.initialSlPct > 0 ? merged.initialSlPct : config.bitgetInitialSlPct;
   }
+
+  merged.marginMode = "crossed";
+  merged.orderSizeUsdt = FIXED_LADDER_MARGIN_USDT;
 
   return { enabled: true, dryRun: cfg.dryRun, channel: merged };
 }
