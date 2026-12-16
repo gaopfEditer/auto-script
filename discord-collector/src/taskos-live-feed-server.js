@@ -51,6 +51,10 @@ import {
 } from "./taskos-live-feed.js";
 import { loadOperateCopyCardsFromLocalDb } from "./binance-copy-operate-local.js";
 import { shouldAutotradeCopyOperateCard } from "./binance-copy-autotrade.js";
+import {
+  enrichCopyClosePriorityItemsWithPositionHistory,
+  fetchLeadPositionHistory,
+} from "./binance-copy-position-history.js";
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const COLLECTOR_ROOT = path.resolve(__dir, "..");
@@ -249,6 +253,23 @@ export function createTaskosLiveFeedServer(opts = {}) {
   let lastWatchDay = "";
   let collectWs = null;
   let collectRetry = null;
+  /** @type {Map<string, { at: number, rows: Record<string, unknown>[] }>} */
+  const positionHistoryCache = new Map();
+  const POSITION_HISTORY_TTL_MS = 5 * 60 * 1000;
+
+  async function loadPositionHistoryCached(portfolioId) {
+    const pid = String(portfolioId || "").trim();
+    if (!pid) return [];
+    const hit = positionHistoryCache.get(pid);
+    if (hit && Date.now() - hit.at < POSITION_HISTORY_TTL_MS) return hit.rows;
+    const rows = await fetchLeadPositionHistory(pid);
+    positionHistoryCache.set(pid, { at: Date.now(), rows });
+    return rows;
+  }
+
+  function copyClosePositionAvgEnrichEnabled() {
+    return String(process.env.COPY_CLOSE_POSITION_AVG_ENRICH ?? "1").trim() !== "0";
+  }
 
   function snapshot() {
     items = capItems(loadFeedItemsFromFiles(paths));
@@ -681,11 +702,23 @@ export function createTaskosLiveFeedServer(opts = {}) {
       const source = String(url.searchParams.get("source") || "").trim();
       const rawLimit = Number(url.searchParams.get("limit") || QUEUE_LIMIT);
       const limit = clampQueueLimit(rawLimit, source || "");
-      if (!source) {
-        sendJson(res, 200, { items: capItems(items, rawLimit) });
+      const baseItems = source
+        ? itemsForSource(items, source, limit)
+        : capItems(items, rawLimit);
+      if (!copyClosePositionAvgEnrichEnabled()) {
+        sendJson(res, 200, source ? queuePayload(items, source, limit) : { items: baseItems });
         return;
       }
-      sendJson(res, 200, queuePayload(items, source, limit));
+      enrichCopyClosePriorityItemsWithPositionHistory(baseItems, {
+        loadHistory: loadPositionHistoryCached,
+      })
+        .then((enriched) => {
+          sendJson(res, 200, { items: enriched });
+        })
+        .catch((err) => {
+          log.warn?.(`copy close position avg enrich: ${err && err.message ? err.message : err}`);
+          sendJson(res, 200, { items: baseItems });
+        });
       return;
     }
     sendJson(res, 404, { error: "not_found" });

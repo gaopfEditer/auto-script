@@ -556,7 +556,9 @@ export function orderItemFingerprint(item) {
   return [
     card.status, card.reason, card.title, card.text, card.entry,
     card.symbol, card.direction, card.exchange, card.cardId,
+    card.close_px, card.avg_cost, card.avg_entry_px, card.yield_pct,
     meta.event, meta.result, meta.reason,
+    meta.avgCost, meta.positionAvgEntryPx, meta.closePx, meta.yield_pct,
   ].map((v) => String(v == null ? "" : v)).join("\0");
 }
 
