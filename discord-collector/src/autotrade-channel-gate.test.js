@@ -111,16 +111,17 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     }
   });
 
-  it("KOLVIP 策略保证金统一为 3 USDT", () => {
+  it("KOLVIP 策略保证金统一为 2 USDT", () => {
     const cfgPath = defaultKolvipBitgetAutotradePath();
     for (const ch of KOLVIP_CHANNELS) {
       const pol = resolveKolvipBitgetPolicy(ch.id, ch.name);
       assert.ok(pol, ch.name);
-      assert.equal(pol.orderSizeUsdt, 3, `${ch.name} orderSizeUsdt`);
+      assert.equal(pol.orderSizeUsdt, 2, `${ch.name} orderSizeUsdt`);
     }
     const cfg = loadBitgetTradeConfig();
-    assert.equal(cfg.default.orderSizeUsdt, 3);
-    assert.equal(getTradeOrderSizeUsdt(), 3);
+    assert.equal(cfg.default.orderSizeUsdt, 2);
+    assert.equal(cfg.default.marginMode, "crossed");
+    assert.equal(getTradeOrderSizeUsdt(), 2);
   });
 
   it("resolveChannelBitgetTrade 在 env 仅 seven/山寨 时仍解析 kolvip 频道", () => {
@@ -131,7 +132,8 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     try {
       const huajie = resolveChannelBitgetTrade("kolvip-scan-39", tradeCfg, EXAMPLE, "华尔街女王");
       assert.ok(huajie);
-      assert.equal(huajie.channel.orderSizeUsdt, 3);
+      assert.equal(huajie.channel.orderSizeUsdt, 2);
+      assert.equal(huajie.channel.marginMode, "crossed");
       assert.equal(huajie.channel.executionTemplate, "track2");
     } finally {
       config.bitgetAutoTradeChannelIds = prev;

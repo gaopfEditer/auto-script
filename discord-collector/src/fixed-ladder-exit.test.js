@@ -13,9 +13,9 @@ import { resolveChannelWeexTrade, loadWeexTradeConfig } from "./weex-trade-confi
 import { resolveBitgetOrderSize } from "./bitget-order-from-signal.js";
 
 const channelTrade = {
-  marginMode: "isolated",
+  marginMode: "crossed",
   leverage: 10,
-  orderSizeUsdt: 3,
+  orderSizeUsdt: 2,
   orderType: "market",
   productType: "USDT-FUTURES",
   stagedTrade: true,
@@ -41,26 +41,28 @@ describe("固定阶梯计算", () => {
     assert.equal(Number(p.halfSize), 1);
     assert.equal(Number(p.finalSize), 2);
   });
-  it("3u 保证金 × 10x = 名义 30u", () => {
-    const r = resolveBitgetOrderSize(3, 2, { minTradeNum: 0, minTradeUsdt: 0, volumePlace: 3, sizeMultiplier: 0 }, { dryRun: true, leverage: 10 });
+  it("2u 保证金 × 10x = 名义 20u", () => {
+    const r = resolveBitgetOrderSize(2, 2, { minTradeNum: 0, minTradeUsdt: 0, volumePlace: 3, sizeMultiplier: 0 }, { dryRun: true, leverage: 10 });
     assert.equal(r.ok, true);
-    assert.equal(Number(r.size), 15);
+    assert.equal(Number(r.size), 10);
   });
 });
 
-describe("渠道参数 3u / 10x / 初始止损 10%", () => {
+describe("渠道参数 2u / 10x / 初始止损 10%", () => {
   it("Telegram 下单白名单与 copy_lead", () => {
     const cfg = loadBitgetTradeConfig();
     for (const cid of ["-1001720924085", "copy_lead_123"]) {
       const r = resolveChannelBitgetTrade(cid, { ...cfg, enabled: true });
       if (!r) continue;
-      assert.equal(r.channel.orderSizeUsdt, 3, cid);
+      assert.equal(r.channel.orderSizeUsdt, 2, cid);
+      assert.equal(r.channel.marginMode, "crossed", cid);
       assert.equal(r.channel.leverage, 10, cid);
       assert.equal(r.channel.initialSlPct, 10, cid);
     }
     const w = resolveChannelWeexTrade("-1001720924085", { ...loadWeexTradeConfig(), enabled: true });
     if (w) {
-      assert.equal(w.channel.orderSizeUsdt, 3);
+      assert.equal(w.channel.orderSizeUsdt, 2);
+      assert.equal(w.channel.marginMode, "crossed");
       assert.equal(w.channel.leverage, 10);
     }
   });

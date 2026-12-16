@@ -49,7 +49,7 @@ describe("bitget live entry defaults", () => {
       assert.equal(fallback.plan.orderType, "market");
       assert.equal(fallback.plan.price, null);
       assert.equal(fallback.plan.leverage, 10);
-      assert.equal(fallback.plan.orderSizeUsdt, 3);
+      assert.equal(fallback.plan.orderSizeUsdt, 2);
       assert.equal(fallback.plan.stopLossPrice, "90");
       assert.equal(fallback.plan.takeProfitPrice, null);
 
@@ -64,7 +64,7 @@ describe("bitget live entry defaults", () => {
       assert.equal(signal.plan.stopLossPrice, "90");
       assert.equal(signal.plan.takeProfitPrice, null);
       assert.equal(signal.plan.leverage, 10);
-      assert.equal(signal.plan.orderSizeUsdt, 3);
+      assert.equal(signal.plan.orderSizeUsdt, 2);
 
       const blocked = buildBitgetOrderPlan({
         cardId: 9,

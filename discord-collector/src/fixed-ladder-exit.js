@@ -1,6 +1,6 @@
 /**
  * 固定出场规则（WEEX / Bitget 自动下单共用，用户 2026-12-15 确认）：
- *   3u 保证金、10x 杠杆（名义 30u）；
+ *   2u 保证金、10x 杠杆（名义 20u）；
  *   初始止损 = 成本价 ∓10%；
  *   价格到 +10%：平掉一半仓位，剩余仓位止损上移到成本价（开仓价 / 保本）；
  *   价格到 +20%：剩余仓位全部止盈。
@@ -14,7 +14,7 @@ import { formatOrderSize } from "./bitget-order-from-signal.js";
 import { isShortDirection, resolveTradeDirection } from "./card-direction.js";
 
 export const FIXED_LADDER_POLICY = "fixed_3u_10x_sl10_half10_be_tp20";
-export const FIXED_LADDER_MARGIN_USDT = 3;
+export const FIXED_LADDER_MARGIN_USDT = 2;
 export const FIXED_LADDER_LEVERAGE = 10;
 export const FIXED_LADDER_SL_PCT = 10;
 export const FIXED_LADDER_HALF_TP_PCT = 10;
