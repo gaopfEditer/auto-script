@@ -12,6 +12,7 @@ import {
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
+import { resolveCopyClosePositionAvgFromCard } from "./binance-copy-position-avg.js";
 import {
   appendMultipleLine,
   copyOpenNotionalMultipleForCard,
@@ -1014,9 +1015,14 @@ export function mapOperateCopyTradeCard(card) {
       card.time_label,
     ),
   );
+  const positionAvgPx =
+    isCloseAction && !isSettled ? resolveCopyClosePositionAvgFromCard(card, closePx) : null;
   let yieldPct = pickCopyNum(settlement.pnl_pct, rt.actual_pnl_pct, legs.pnl_pct);
-  if (yieldPct == null && openPx != null && closePx != null) {
-    yieldPct = copyLegPnlPct(direction, openPx, closePx);
+  if (yieldPct == null && closePx != null) {
+    const avgForMove = openPx != null ? openPx : positionAvgPx;
+    if (avgForMove != null) {
+      yieldPct = copyLegPnlPct(direction, avgForMove, closePx);
+    }
   }
   const pnlStr = yieldPct != null ? formatCopyPnlPct(yieldPct) : "";
   let copySummary = "";
@@ -1042,13 +1048,14 @@ export function mapOperateCopyTradeCard(card) {
       .filter(Boolean)
       .join(" · ");
   } else if (isCloseAction) {
+    const closeHeadAvg = openPx != null ? openPx : positionAvgPx;
     headline = `【平仓】${symbol || "—"} ${direction || ""}`.trim();
     if (pnlStr) headline += ` · 盈亏 ${pnlStr}`;
-    if (openPx != null) headline += ` · 均价 ${openPx}`;
+    if (closeHeadAvg != null) headline += ` · 均价 ${closeHeadAvg}`;
     if (closePx != null) headline += ` → 平 ${closePx}`;
     copySummary = [
       pnlStr && `盈亏 ${pnlStr}`,
-      openPx != null && `均价 ${openPx}`,
+      closeHeadAvg != null && `均价 ${closeHeadAvg}`,
       closePx != null && `平仓价 ${closePx}`,
     ]
       .filter(Boolean)
@@ -1079,6 +1086,10 @@ export function mapOperateCopyTradeCard(card) {
     yield_pct: yieldPct != null ? yieldPct : undefined,
   };
   if (openPx != null) payload.avg_entry_px = openPx;
+  if (positionAvgPx != null && openPx == null) {
+    payload.avg_cost = positionAvgPx;
+    payload.position_avg_entry_px = positionAvgPx;
+  }
   if (closePx != null) payload.close_px = closePx;
   if (copySummary) payload.copy_summary = copySummary;
   if (openTimeLabel) payload.open_time_label = openTimeLabel;
@@ -1101,6 +1112,9 @@ export function mapOperateCopyTradeCard(card) {
     actual_r: actualR != null ? actualR : undefined,
     copySummary: copySummary || undefined,
     avgEntryPx: openPx != null ? openPx : undefined,
+    avgCost: positionAvgPx != null && openPx == null ? positionAvgPx : undefined,
+    positionAvgEntryPx:
+      positionAvgPx != null && openPx == null ? positionAvgPx : undefined,
     closePx: closePx != null ? closePx : undefined,
     openTimeLabel: openTimeLabel || undefined,
     closeTimeLabel: closeTimeLabel || undefined,
