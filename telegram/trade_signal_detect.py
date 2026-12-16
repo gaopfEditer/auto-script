@@ -153,6 +153,11 @@ _RECAP_PROMO = re.compile(
     re.I,
 )
 _RECAP_TP_HIT = re.compile(r"TP\s*\d?\s*[+＋]\s*\d", re.I)
+# 只有方向的一行，如「📈多」「📉 空」「多」
+_DIR_ONLY_LINE = re.compile(
+    r"^[\s\W_]*(?:📈|📉|🔼|🔽|⬆|⬇|🔺|🔻)?\s*[多空]\s*[!！。]*$",
+)
+
 # 结构化信号行（币种/方向/进场/止盈止损/#prom 等）
 _STRUCTURE_LINE = re.compile(
     r"(?:"
@@ -379,8 +384,10 @@ def _pick_symbol(text: str) -> str:
 
 
 def _pick_direction(text: str) -> str:
-    if _BUY_LONG_HINT.search(text) and not _DIR_SHORT.search(text) and not re.search(
-        r"卖(?:了|出)|减仓空|做空", text
+    # 「买了点fight…暴跌的话也没办法」：买入动作表示做多；「跌/暴跌」只是行情描述，不算做空方向。
+    # 只有明确的做空/空单字样才不按买入判多。
+    if _BUY_LONG_HINT.search(text) and not re.search(
+        r"做空|开空|開空|空单|空單|市[价價]\s*空|轻仓空|輕倉空|入空|卖(?:了|出)|賣(?:了|出)|减仓空|減倉空", text
     ):
         if _SL.search(text) or _SL_POS.search(text) or _pick_symbol(text):
             return "多"
@@ -557,6 +564,9 @@ def refine_trade_text(text: str) -> str:
             picked.append(ln.rstrip())
         elif has_dir_hint and _ticker_only_symbol(chunk):
             picked.append(ln.rstrip())
+        elif _DIR_ONLY_LINE.match(_t2s(chunk)):
+            # 「📈多」「📉空」单独一行的方向行（熊貓說交易 ENTRY 格式），不要在抽行时丢掉
+            picked.append(ln.rstrip())
     if picked:
         return dedupe_trade_text_lines("\n".join(picked).strip())
     return dedupe_trade_text_lines(raw.strip())
@@ -622,10 +632,99 @@ def is_casual_chat_only(text: str) -> bool:
     return False
 
 
+
+_QUESTION_OPEN = re.compile(
+    r"有[没沒]有想法|想法做[多空]|有[没沒]有[兴興]趣|[要能可]不[要能可].{0,8}做[多空]",
+    re.I,
+)
+_RESULT_UPDATE = re.compile(
+    r"TP\s*\d*\s*(?:[觸触]發|精準觸發|精准触发)|"
+    r"(?:[觸触]發).{0,8}(?:止盈|止损|止損)|"
+    r"止盈\s*平[仓倉]|"
+    r"平[仓倉]|"
+    r"千趴拿下|"
+    r"收益[率率]?\s*[:：]?\s*[+＋]|"
+    r"(?:做|手动|手動止?)\s*TP\s*\d|"
+    r"接近止盈|"
+    r"止盈已[觸触]發",
+    re.I,
+)
+_FRESH_OPEN = re.compile(
+    r"轻[仓倉]|輕倉|"
+    r"市[价價]\s*[多空]|市[价價][多空]|"
+    r"进[场場]|入[场場]|开[仓倉]|開倉|"
+    r"开[多空]|開[多空]|"
+    r"方向\s*[:：]|币[种種]\s*[:：]|"
+    r"附近开[多空]|附近開[多空]",
+    re.I,
+)
+
+
+# 止盈/盈利回报、出局、复盘、广告、尚未执行的计划：即使同一条里带「进场/方向」字样，也不是新开仓。
+_RESULT_RECAP_STRONG = re.compile(
+    r"已完成\s*TP|"
+    r"TP\s*\d*\s*(?:已)?(?:全部)?完成|"
+    r"完成\s*TP|"
+    r"(?:把)?补仓出掉|出掉补仓|"
+    r"跌幅\D{0,3}\d|自行了结|思路验证|"
+    r"加入跟单|开仓同步|"
+    r"[鱼魚][头頭]|"
+    r"[减減]仓位抵达|[减減]仓位置抵达|持[续續]盈利中|"
+    r"[体體][验驗][单單]\s*(?:十|[0-9]+)\s*倍|"
+    r"涨幅\s*\d+(?:\.\d+)?\s*%\s*[,，]?\s*TP|"
+    r"止损出局|"
+    r"[利][润潤]翻倍|翻倍盈利|"
+    r"捡钱|撒花|"
+    r"含金量[还還]在[继繼][续續]|"
+    r"止盈展示|已止盈\s*\S{0,4}\s*单|止盈总数|"
+    r"\d+\s*倍\s*捡钱|"
+    r"[体體][验驗][单單]\s*TP\s*\d|"
+    r"今日止盈|昨天止盈|昨日止盈|"
+    r"止盈展示|硬单大肉|大肉[准準]备|"
+    # 「#IOTX 短多收資費…空單佈局」：盈利回顾 + 引流，不是新开仓
+    r"收[资資][费費]",
+    re.I,
+)
+# 计划/分析/观望：说的是「考虑」「不宜」「不适合」，不是已经开仓
+_PLAN_OR_ANALYSIS = re.compile(
+    r"考[虑慮]入手|考[虑慮](?:右侧|做|入|开)|"
+    r"不[适適]合[^。\n]{0,6}做[多空]|"
+    r"不宜追[多空]|"
+    r"思路分享|今日分析|"
+    # 已开仓后的补仓/止损补充：「市價0.1333附近補一筆，回成本出補倉 / 止損帶在0.1247」，本身没有新的开仓方向
+    r"(?:(?:补|補)一[笔筆]|一[笔筆](?:补|補)[仓倉])[\s\S]{0,40}止[损損][带帶]|止[损損][带帶][\s\S]{0,40}(?:(?:(?:补|補)一[笔筆]|一[笔筆](?:补|補)[仓倉])|(?:补|補)[仓倉])|"
+    # 观察/计划口吻，尚未买入：「会找个机会买点彩票」「at钓鱼中」「待定是否后续会操盘」
+    r"[会會]找个机会|[会會]找個機會|找个机会看看|找個機會看看|钓鱼中|釣魚中|待定是否",
+    re.I,
+)
+_KEYCAP_DIGIT = re.compile("[0-9]\uFE0F?\u20E3")
+
+
+def is_question_or_result_update(text: str) -> bool:
+    """提问、止盈触发、平仓或盈利回顾：不是新的开仓信号。"""
+    # 先看原文：「#KAI的會員群 昨日止盈展示」这类行会被 strip_promotional_lines 当推广行删掉
+    raw_norm = _KEYCAP_DIGIT.sub(lambda m: m.group(0)[0], _t2s(text or ""))
+    if _RESULT_RECAP_STRONG.search(raw_norm) or _PLAN_OR_ANALYSIS.search(raw_norm):
+        return True
+    t = _t2s(strip_promotional_lines(text or "")).strip()
+    if not t:
+        return False
+    t_norm = _KEYCAP_DIGIT.sub(lambda m: m.group(0)[0], t)
+    if _RESULT_RECAP_STRONG.search(t_norm) or _PLAN_OR_ANALYSIS.search(t_norm):
+        return True
+    if _QUESTION_OPEN.search(t) and not _FRESH_OPEN.search(t):
+        return True
+    if _RESULT_UPDATE.search(t) and not _FRESH_OPEN.search(t):
+        return True
+    return False
+
+
 def is_spam_or_recap_message(text: str) -> bool:
     """营销话术、历史战绩回顾等非开仓消息。"""
     t = _t2s(strip_promotional_lines(text))
     if not t.strip():
+        return True
+    if is_question_or_result_update(text):
         return True
     if _RECAP_PROMO.search(t) and not _looks_like_trade_message_inner(t):
         return True
@@ -645,9 +744,11 @@ def signal_skip_reason(
     sender: str = "",
 ) -> str | None:
     """不应推送时返回原因；可推送返回 None。无止盈止损的开仓信号仍可通过。"""
+    src = text or (sig.source_text if sig is not None else "") or ""
+    if is_question_or_result_update(src):
+        return "提问/止盈平仓/盈利回顾"
     if sig is None:
         return "无法解析为交易信号"
-    src = text or sig.source_text or ""
     if is_casual_chat_only(src):
         return "闲聊/非策略消息"
     if is_spam_or_recap_message(src):
@@ -717,6 +818,170 @@ def _clean_field(v: str) -> str:
     return s[:80]
 
 
+def _parse_float_price(raw: str) -> float | None:
+    s = (raw or "").strip().replace(",", "")
+    m = re.search(r"([0-9]+(?:\.[0-9]+)?)", s)
+    if not m:
+        return None
+    try:
+        v = float(m.group(1))
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def _is_short_direction(direction: str | None) -> bool | None:
+    d = (direction or "").strip()
+    if d in ("空", "short", "Short"):
+        return True
+    if d in ("多", "long", "Long"):
+        return False
+    return None
+
+
+def _tp_level_valid(entry: float, tp: float, is_short: bool | None) -> bool:
+    if entry <= 0 or tp <= 0 or is_short is None:
+        return True
+    return (tp < entry) if is_short else (tp > entry)
+
+
+def _sl_level_valid(entry: float, sl: float, is_short: bool | None) -> bool:
+    if entry <= 0 or sl <= 0 or is_short is None:
+        return True
+    return (sl > entry) if is_short else (sl < entry)
+
+
+def _split_tp_tokens(raw: str) -> list[str]:
+    s = _clean_field(raw or "")
+    if not s:
+        return []
+    parts = re.split(r"[-–—,，、/\s]+", s.replace("—", "-").replace("–", "-"))
+    out: list[str] = []
+    for p in parts:
+        p = p.strip()
+        if not p or not re.search(r"[0-9]", p):
+            continue
+        if re.fullmatch(r"tp\s*[123]", p, re.I):
+            continue
+        out.append(p)
+    return out
+
+
+def _symbol_scoped_text(body: str, symbol: str | None) -> str:
+    """取 #SYMBOL 所在段，避免误吸其它币种的止盈止损。"""
+    if not symbol or not body:
+        return body
+    sym = symbol.upper()
+    m = re.search(rf"#\s*{re.escape(sym)}\b", body, re.I)
+    if not m:
+        return body
+    start = m.start()
+    rest = body[m.end() :]
+    nxt = re.search(r"#[A-Za-z]{2,12}\b", rest)
+    end = m.end() + nxt.start() if nxt else len(body)
+    line_start = body.rfind("\n", 0, start)
+    line_start = 0 if line_start < 0 else line_start + 1
+    return body[line_start:end].strip() or body
+
+
+def _tpsl_from_chunk(chunk: str) -> tuple[str, str]:
+    """从一段文本提取最匹配的止盈/止损（优先显式 TP1/2/3）。"""
+    chunk = chunk or ""
+    tm_profit = _TP_PROFIT.search(chunk)
+    tm_colon = re.search(
+        r"(?:止盈|目标)\s*[:：]\s*([^\n止损止損]{1,60})",
+        chunk,
+        re.I,
+    )
+    levels = _pick_tp_levels(chunk)
+    tp_raw = ""
+    if tm_colon:
+        tp_raw = _clean_field(tm_colon.group(1))
+    elif tm_profit:
+        tp_raw = _clean_field(tm_profit.group(1))
+    elif levels:
+        tp_raw = levels
+    sm_pos = _SL_POS.search(chunk)
+    sm = _SL.search(chunk)
+    sl_raw = ""
+    if sm_pos:
+        sl_raw = _clean_field(sm_pos.group(1))
+    elif sm:
+        sl_raw = _clean_field(sm.group(1))
+    if sl_raw:
+        sl_raw = re.split(r"(?:止盈|目标|TP\s*[123])\b", sl_raw, maxsplit=1, flags=re.I)[0].strip()
+    return tp_raw, sl_raw
+
+
+def _pick_tpsl_for_signal(
+    body: str,
+    *,
+    symbol: str | None,
+    direction: str | None,
+    entry: str | None,
+) -> tuple[str, str]:
+    """按币种片段 + 入场价方向，选择几何上合理的止盈止损。"""
+    scoped = _symbol_scoped_text(body, symbol)
+    chunks = [scoped]
+    if scoped != body:
+        chunks.append(body)
+    entry_px = None
+    if entry and entry not in ("市价", "现价", "限价", "市场"):
+        entry_px = _parse_float_price(entry)
+    is_short = _is_short_direction(direction)
+
+    best_tp, best_sl = "", ""
+    best_score = -10_000
+    for chunk in chunks:
+        tp_raw, sl_raw = _tpsl_from_chunk(chunk)
+        if not tp_raw and not sl_raw:
+            continue
+        score = 0
+        if symbol and symbol.upper() in chunk.upper():
+            score += 4
+        if chunk is scoped:
+            score += 3
+        if entry_px:
+            tps = [_parse_float_price(x) for x in _split_tp_tokens(tp_raw)]
+            tps = [x for x in tps if x is not None]
+            sl_px = _parse_float_price(sl_raw) if sl_raw else None
+            valid_tp = sum(
+                1 for x in tps if _tp_level_valid(entry_px, x, is_short)
+            )
+            score += valid_tp * 2
+            if sl_px is not None and _sl_level_valid(entry_px, sl_px, is_short):
+                score += 3
+            elif sl_raw and sl_px is not None:
+                score -= 2
+        if tp_raw:
+            score += 1
+        if score > best_score:
+            best_score = score
+            best_tp, best_sl = tp_raw, sl_raw
+    if best_tp or best_sl:
+        return best_tp, best_sl
+    return _tpsl_from_chunk(body)
+
+
+def _order_tp_raw(tp_raw: str, direction: str | None, entry: str | None) -> str:
+    """多：止盈价从近到远；空：从远到近。"""
+    tokens = _split_tp_tokens(tp_raw)
+    if len(tokens) < 2:
+        return tp_raw
+    prices: list[tuple[float, str]] = []
+    for t in tokens:
+        px = _parse_float_price(t)
+        if px is not None:
+            prices.append((px, t))
+    if len(prices) < 2:
+        return tp_raw
+    prices.sort(key=lambda x: x[0])
+    is_short = _is_short_direction(direction)
+    if is_short is True:
+        prices.reverse()
+    return "-".join(t for _, t in prices)
+
+
 def _pick_tp_levels(text: str) -> str:
     """收集 tp1/tp2/tp3 或 止盈1/2/3，按档位排序后逗号拼接。"""
     found: dict[int, str] = {}
@@ -759,6 +1024,8 @@ def _looks_like_trade_message_inner(t: str) -> bool:
 
 def parse_trade_text(text: str, *, sender: str = "", msg_id: int | None = None) -> TradeSignal | None:
     """单条消息解析；无有效交易字段则返回 None。"""
+    if is_question_or_result_update(text):
+        return None
     body = _t2s(refine_trade_text(text))
     if not body:
         return None
@@ -802,27 +1069,26 @@ def parse_trade_text(text: str, *, sender: str = "", msg_id: int | None = None) 
         elif re.search(r"入场\s*[:：]?\s*现价|现价\s*入场|市价\s*开", body):
             sig.entry = "现价"
 
-    levels = _pick_tp_levels(body)
-    tm_profit = _TP_PROFIT.search(body)
-    tm = _TP.search(body)
-    if levels:
-        # 若通用止盈行也有内容，合并去重
-        base = _clean_field(tm.group(1)) if tm else ""
-        if base and base not in levels:
-            sig.take_profit = f"{levels},{base}" if not re.search(r"tp\s*[123]", base, re.I) else levels
+    tp_raw, sl_raw = _pick_tpsl_for_signal(
+        body,
+        symbol=sig.symbol,
+        direction=sig.direction,
+        entry=sig.entry,
+    )
+    if tp_raw:
+        sig.take_profit = _order_tp_raw(tp_raw, sig.direction, sig.entry)
+    if sl_raw:
+        sl_px = _parse_float_price(sl_raw)
+        entry_px = (
+            _parse_float_price(sig.entry)
+            if sig.entry and sig.entry not in ("市价", "现价", "限价", "市场")
+            else None
+        )
+        is_short = _is_short_direction(sig.direction)
+        if entry_px and sl_px is not None and not _sl_level_valid(entry_px, sl_px, is_short):
+            sig.stop_loss = ""
         else:
-            sig.take_profit = levels
-    elif tm_profit:
-        raw_tp = _clean_field(tm_profit.group(1))
-        sig.take_profit = raw_tp.replace("-", "—") if "—" in (tm_profit.group(1) or "") else raw_tp
-    elif tm:
-        sig.take_profit = _clean_field(tm.group(1) or tm.group(2) or "")
-    sm_pos = _SL_POS.search(body)
-    sm = _SL.search(body)
-    if sm_pos:
-        sig.stop_loss = _clean_field(sm_pos.group(1))
-    elif sm:
-        sig.stop_loss = _clean_field(sm.group(1))
+            sig.stop_loss = sl_raw
     pm = _POS.search(body)
     if pm:
         sig.position = _clean_field(pm.group(1) or pm.group(2) or "")
@@ -846,6 +1112,8 @@ def parse_trade_text(text: str, *, sender: str = "", msg_id: int | None = None) 
 def looks_like_trade_message(text: str) -> bool:
     """粗筛：是否 worth 进窗口分析（须为结构化策略，排除闲聊）。"""
     if is_spam_or_recap_message(text):
+        return False
+    if is_question_or_result_update(text):
         return False
     refined = refine_trade_text(text)
     target = refined or _t2s(strip_promotional_lines(text))

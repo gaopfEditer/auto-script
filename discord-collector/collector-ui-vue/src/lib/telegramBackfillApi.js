@@ -1,4 +1,4 @@
-/** @typedef {"week"|"month1"|"month2"|"month3"|"month4"} BackfillPeriod */
+/** @typedef {"week"|"month1"|"month2"|"month3"|"month4"|"month6"} BackfillPeriod */
 
 const LS_PREFIX = "manual-stats-tg-backfill-v2:";
 const LS_SELECTED = "manual-stats-tg-backfill-selected-v1";
@@ -30,6 +30,7 @@ export const BACKFILL_PERIOD_OPTIONS = [
   { id: "month2", label: "近 2 月" },
   { id: "month3", label: "近 3 月" },
   { id: "month4", label: "近 4 月" },
+  { id: "month6", label: "近 6 月" },
 ];
 
 /** @param {BackfillPeriod} period */

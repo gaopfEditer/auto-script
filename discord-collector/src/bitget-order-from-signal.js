@@ -7,6 +7,7 @@ import { normalizeExecution } from "./discord-signal-execution.js";
 import { detectSymbolTier } from "./card-backtest-policy.js";
 import { config } from "./config.js";
 import { isValidStopLoss, resolveOpenTpslPrices } from "./bitget-tpsl-guard.js";
+import { computeFixedLadderPrices, resolveAutoTradeLeverage, FIXED_LADDER_MARGIN_USDT } from "./fixed-ladder-exit.js";
 
 /**
  * @typedef {{
@@ -257,7 +258,8 @@ export function buildBitgetOrderPlan(input) {
   if (refPrice == null || refPrice <= 0) return { ok: false, reason: "price_reference_invalid" };
 
   const channelLev = Number(input.channelTrade.leverage);
-  const leverage = channelLev > 0 ? channelLev : resolveOrderLeverage(symbol);
+  // 杠杆按币种约定：山寨 10x、BTC/ETH 100x、黄金与美股代币 50x
+  const leverage = resolveAutoTradeLeverage(symbol);
   const slPct =
     Number(input.channelTrade.initialSlPct) > 0
       ? Number(input.channelTrade.initialSlPct)
@@ -265,7 +267,7 @@ export function buildBitgetOrderPlan(input) {
         ? Number(config.bitgetInitialSlPct)
         : 5;
 
-  const sizeResult = resolveBitgetOrderSize(input.channelTrade.orderSizeUsdt, refPrice, undefined, {
+  const sizeResult = resolveBitgetOrderSize(FIXED_LADDER_MARGIN_USDT, refPrice, undefined, {
     dryRun: false,
     leverage,
   });
@@ -273,15 +275,14 @@ export function buildBitgetOrderPlan(input) {
   const size = sizeResult.size;
 
   const holdSide = side === "buy" ? "long" : "short";
-  const tpsl = resolveOpenTpslPrices({
-    parsed,
-    executionJson: input.executionJson,
-    fillPrice: refPrice,
-    direction,
-    initialSlPct: slPct,
-    preserveSignalStop: true,
-    allowMissingTakeProfit: true,
-  });
+  // 固定规则：初始止损 = 成本价 ∓10%，忽略信号自带止损；止盈由开仓后预挂的 +10% / +20% 分批止盈单负责。
+  const ladder = computeFixedLadderPrices(refPrice, direction || holdSide);
+  const tpsl = {
+    stopLossStr: ladder ? ladder.stopLoss : "",
+    stopLossPrice: ladder ? Number(ladder.stopLoss) : 0,
+    takeProfitStr: "",
+    takeProfits: [],
+  };
   if (!tpsl.stopLossStr || !isValidStopLoss(refPrice, Number(tpsl.stopLossPrice), holdSide)) {
     return { ok: false, reason: "missing_stop_loss" };
   }
@@ -303,7 +304,8 @@ export function buildBitgetOrderPlan(input) {
     clientOid: `dc-${input.cardId}-${Date.now()}`,
     direction,
     entryRaw,
-    orderSizeUsdt: input.channelTrade.orderSizeUsdt,
+    refPrice,
+    orderSizeUsdt: FIXED_LADDER_MARGIN_USDT,
   };
 
   return { ok: true, plan };

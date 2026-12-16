@@ -12,7 +12,7 @@ export const DISPLAY_CACHE_DIR = path.join(__dirname, "..", "data", "kolvip-sig-
 export const OPEN_POSITION_RECOMPUTE_MS = 4 * 60 * 60 * 1000;
 
 /** 展示层语义版本；带单 ROE/平仓占位等变更后递增，旧缓存视为失效 */
-export const DISPLAY_PAYLOAD_SCHEMA = 3;
+export const DISPLAY_PAYLOAD_SCHEMA = 9;
 
 /**
  * @param {string} name
@@ -282,6 +282,7 @@ export function mergeTimePricesFromCachedPayload(target, tpPayload) {
  * @param {Record<string, unknown>} display
  */
 export async function mergeFreshTimePricesCacheIntoDisplay(key, display) {
+  const { enrichBloggerPayloadForClient } = await import("./kolvip-sig-blogger-display.js");
   const cachedTp = await loadBloggerDisplayCache({
     name: key.name,
     range: key.range,
@@ -289,14 +290,23 @@ export async function mergeFreshTimePricesCacheIntoDisplay(key, display) {
     light: true,
     timePrices: true,
   });
-  if (!cachedTp?.payload || typeof cachedTp.payload !== "object") return display;
+  if (!cachedTp?.payload || typeof cachedTp.payload !== "object") {
+    return enrichBloggerPayloadForClient(
+      /** @type {Record<string, unknown>} */ (display),
+    );
+  }
   const fresh = isBloggerDisplayCacheFresh(cachedTp, {
     sourceSyncedAt: key.sourceSyncedAt,
     openCount: key.openCount,
   });
-  if (!fresh) return display;
-  return mergeTimePricesFromCachedPayload(
+  if (!fresh) {
+    return enrichBloggerPayloadForClient(
+      /** @type {Record<string, unknown>} */ (display),
+    );
+  }
+  const merged = mergeTimePricesFromCachedPayload(
     /** @type {Record<string, unknown>} */ (display),
     /** @type {Record<string, unknown>} */ (cachedTp.payload),
   );
+  return enrichBloggerPayloadForClient(merged);
 }

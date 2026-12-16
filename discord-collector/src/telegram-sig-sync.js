@@ -21,7 +21,9 @@ import {
   readTelegramChannelProfiles,
   telegramChatIdsMatch,
   telegramChannelEvalSideDefault,
+  telegramChannelEvalMessageTpslOnly,
 } from "./telegram-channel-profiles.js";
+import { sumPartialExitPriceMovePct } from "./card-liquidation-engine.js";
 import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
 import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
 import {
@@ -143,11 +145,26 @@ function evalItemsToHistory(items, chatId = "") {
     }
     const done =
       it.outcome === "take_profit" || it.outcome === "stop_loss";
-    let side = sideDefault ?? it.direction;
-    const priceMove =
-      entryPx != null && exitPx != null
-        ? evalPriceMovePct(side, entryPx, exitPx)
-        : null;
+    let side = it.direction;
+    const rawDir = String(it.direction ?? "").trim();
+    if (!rawDir && sideDefault) side = sideDefault;
+    const tpHits = Array.isArray(prog?.tpHits) ? prog.tpHits : [];
+    const slHitAt = prog?.slHitAt ?? null;
+    const slPx = prog?.slPrice ?? prog?.stopLoss ?? null;
+    const isShort = String(side ?? "").includes("空");
+    const isLong = String(side ?? "").includes("多");
+    let priceMove = null;
+    if (entryPx != null && (tpHits.length > 0 || slHitAt) && (isShort || isLong)) {
+      priceMove = sumPartialExitPriceMovePct(
+        /** @type {Array<{ sizePct: number, price: number }>} */ (tpHits),
+        slPx != null ? Number(slPx) : null,
+        slHitAt ? String(slHitAt) : null,
+        entryPx,
+        isShort,
+      );
+    } else if (entryPx != null && exitPx != null) {
+      priceMove = evalPriceMovePct(side, entryPx, exitPx);
+    }
     const levPnl =
       it.pnlPct != null && Number.isFinite(Number(it.pnlPct))
         ? Number(it.pnlPct)
@@ -347,16 +364,16 @@ export async function syncTelegramSigRange(cardStore, range) {
     let rankRow = metricsToRankRow(m, name);
     let blogger = buildBloggerPayload(cards, name, chatId);
     const decided = (m.winCount || 0) + (m.lossCount || 0);
-    if (!decided) {
-      const overlay = buildTelegramSigOverlayForChat(chatId, range);
-      if (overlay) {
-        rankRow = { ...rankRow, ...overlay.rankRow };
-        blogger = {
-          stat: overlay.stat,
-          history: overlay.history,
-          open: overlay.open,
-        };
-      }
+    const overlay = buildTelegramSigOverlayForChat(chatId, range);
+    const preferBackfill =
+      telegramChannelEvalMessageTpslOnly(chatId) && overlay?.stat?.count;
+    if ((!decided || preferBackfill) && overlay) {
+      rankRow = { ...rankRow, ...overlay.rankRow };
+      blogger = {
+        stat: overlay.stat,
+        history: overlay.history,
+        open: overlay.open,
+      };
     }
     list.push({
       ...rankRow,
@@ -415,6 +432,7 @@ export function applyBackfillOverlayToTelegramRank(data, range) {
       chatId,
       ...overlay.rankRow,
     };
+    const preferBackfill = telegramChannelEvalMessageTpslOnly(chatId);
     if (idx >= 0) {
       const prev = list[idx];
       list[idx] = { ...prev, ...row };

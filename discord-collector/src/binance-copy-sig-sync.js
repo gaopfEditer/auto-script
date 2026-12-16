@@ -18,6 +18,7 @@ import {
   isCopySettlementOpen,
 } from "./binance-copy-open-snapshot.js";
 import { resolveCopyCardEntryFields } from "./binance-copy-entry-resolve.js";
+import { COPY_DISPLAY_ROE_ABS_MAX, sanitizeCopyDisplayRow } from "./binance-copy-row-sanitize.js";
 import { applyCopyExcursionPricesToRow } from "./binance-copy-exit-resolve.js";
 import {
   buildCopyLeadProfile,
@@ -220,8 +221,8 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     row.entry_px_kind = pricing.entry_px_kind ?? "mark_at_open";
   }
   const withPrices = applyCopyExcursionPricesToRow(row, card);
-  if (snapshotOverlay) return applyCopySnapshotOverlay(withPrices, snapshotOverlay);
-  return withPrices;
+  if (snapshotOverlay) return sanitizeCopyDisplayRow(applyCopySnapshotOverlay(withPrices, snapshotOverlay));
+  return sanitizeCopyDisplayRow(withPrices);
 }
 
 /**
@@ -311,7 +312,13 @@ export function buildBloggerPayload(name, cards, leadRow = null, overlays = {}, 
   let wins = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) > 0.01).length;
   let losses = settled.filter((h) => (Number(h.pnl_pct ?? h.r) || 0) < -0.01).length;
   const count = settled.length;
-  const sumR = settled.reduce((s, h) => s + (Number(h.r) || 0), 0);
+  const sumR = settled.reduce((s, h) => {
+    const p = Number(h.pnl_pct);
+    if (Number.isFinite(p) && Math.abs(p) <= COPY_DISPLAY_ROE_ABS_MAX) return s + p;
+    const rr = Number(h.r);
+    if (Number.isFinite(rr) && Math.abs(rr) <= COPY_DISPLAY_ROE_ABS_MAX) return s + rr;
+    return s;
+  }, 0);
   const sumU = settled.reduce((s, h) => {
     const nu = Number(h.net_u_5);
     return Number.isFinite(nu) ? s + nu : s;

@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeExecution } from "./discord-signal-execution.js";
 import {
+  extractTelegramTradeFieldsLatest,
   prepareAutoTradeForOrder,
   telegramTradeRequiresStopLoss,
 } from "./telegram-auto-trade.js";
@@ -63,6 +64,17 @@ describe("prepareAutoTradeForOrder", () => {
     assert.notEqual(out.parsed.tradeTpslFromMark, true);
     assert.equal(String(out.parsed.stopLoss), "0.0394");
     assert.equal(telegramTradeRequiresStopLoss(out.execution), true);
+  });
+});
+
+describe("extractTelegramTradeFieldsLatest", () => {
+  it("多段正文取最后一组止盈止损", () => {
+    const body =
+      "止盈：0.02774—0.02867—0.03043\n止損：0.02589\n#SAPIEN 輕倉市價多 0.04126\n補倉：0.0396\n止盈：0.0431-0.0449-0.0479\n止損：0.03794\n接近TP1 手動止盈";
+    const f = extractTelegramTradeFieldsLatest(body);
+    assert.deepEqual(f.takeProfits, ["0.0431", "0.0449", "0.0479"]);
+    assert.equal(f.stopLoss, "0.03794");
+    assert.equal(f.addEntry, "0.0396");
   });
 });
 

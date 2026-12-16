@@ -3,6 +3,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
 import { scheduleIdlePortraitStats } from "../lib/copyLeadPortraitCache.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import CopyLeadProfilePopover from "./CopyLeadProfilePopover.vue";
+import { useDeployLoginGate } from "../composables/useDeployLoginGate.js";
 
 defineOptions({ name: "KolvipSigRankPane" });
 
@@ -13,7 +14,10 @@ if (!sig) throw new Error("kolvipSig provide missing");
 const { hideKolControlVisible, hideKolName, toggleHideKol, maskKolChannelLabel } = useHideKolName();
 
 /** @param {{ name?: string, sigSource?: string }} row */
+const deployLoginGate = useDeployLoginGate();
+
 function pickRow(row) {
+  if (!deployLoginGate.requireLogin("查看频道详情需要先登录")) return;
   if (row?.name) sig.pickBlogger(row.name, row.sigSource || "");
 }
 

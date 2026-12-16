@@ -6,15 +6,19 @@ Telegram 群组历史回溯：按时间正序重放消息，复用 TradeCardPush
 from __future__ import annotations
 
 import os
+import re
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+
+BACKFILL_PENDING_TTL = timedelta(minutes=int(os.environ.get("TELEGRAM_BACKFILL_PENDING_TTL_MIN", "30") or "30"))
 
 from cards_client import signal_to_card_payload
 from trade_card_pusher import TradeCardPusher
 from trade_signal_detect import (
     is_push_bypass_message,
     is_spam_or_recap_message,
+    is_question_or_result_update,
     looks_like_trade_message,
     strip_promotional_lines,
 )
@@ -146,8 +150,36 @@ async def replay_chat_messages(
     """
     messages: (msg_id, sender, text, at) 按时间从旧到新。
     """
+    # 同一币种最近一次开仓时间，用来判断「#RIVER 📉」这类只有币种+方向箭头的跟进
+    last_open_at: dict[str, datetime] = {}
+    bare_dir = re.compile(r"^\s*[#$]([A-Za-z0-9]{1,15})\s*[📉📈🔽🔼⬆⬇]+\s*$")
     for msg_id, sender, text, at in messages:
         pusher._current_msg_id = int(msg_id)
+        bm = bare_dir.match(text or "")
+        if bm:
+            sym = bm.group(1).upper()
+            prev = last_open_at.get(sym)
+            at_cmp = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
+            if prev is not None:
+                if prev.tzinfo is None:
+                    prev = prev.replace(tzinfo=timezone.utc)
+                # 开仓后 48 小时内、同一币种只有箭头的消息是持仓跟进，不是新开仓
+                if timedelta(0) <= at_cmp - prev <= timedelta(hours=48):
+                    continue
+        # 回放按历史消息时间推进：同一币种+方向的「等待止盈止损」pending 超过合并窗口后清掉，
+        # 否则同一币种后续几天的新开仓会被当成「已有开仓 pending」丢掉（实时监听里 pending 随真实时间推移）。
+        msg_at = at if at.tzinfo is not None else at.replace(tzinfo=timezone.utc)
+        for k, pf in list(pusher._pending.items()):
+            sig_at = getattr(pf, "signal_at", None)
+            if sig_at is None:
+                continue
+            if sig_at.tzinfo is None:
+                sig_at = sig_at.replace(tzinfo=timezone.utc)
+            if msg_at - sig_at > BACKFILL_PENDING_TTL:
+                pusher._pending.pop(k, None)
+        # 推广行被剥离前先按原文判断止盈回顾/计划类消息（如「#KAI的會員群 昨日止盈展示」）
+        if is_question_or_result_update(text or ""):
+            continue
         body = strip_promotional_lines((text or "").strip())
         if not body:
             continue
@@ -156,6 +188,7 @@ async def replay_chat_messages(
             continue
         if looks_like_trade_message(body):
             pusher.stats.trade_like_count += 1
+        before = len(pusher.stats.cards)
         await pusher.on_group_message(
             chat_id,
             msg_id=msg_id,
@@ -164,4 +197,8 @@ async def replay_chat_messages(
             title=title,
             at=at,
         )
+        for c in pusher.stats.cards[before:]:
+            csym = str(c.get("symbol") or "").strip().upper()
+            if csym and c.get("direction"):
+                last_open_at[csym] = msg_at
     return pusher.stats

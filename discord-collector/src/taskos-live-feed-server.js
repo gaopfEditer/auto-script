@@ -274,7 +274,8 @@ export function createTaskosLiveFeedServer(opts = {}) {
       copyLeadCatalog = buildCopyLeadSourceEntries({ leads, byLead, rankRows });
     } catch (err) {
       log.warn?.(`copy lead catalog: ${err && err.message ? err.message : err}`);
-      copyLeadCatalog = buildCopyLeadSourceEntries({ rankRows });
+      copyLeadCatalog = defaultCopyLeadCatalogFromDisk();
+      if (!copyLeadCatalog.length) copyLeadCatalog = buildCopyLeadSourceEntries({ rankRows });
     }
     if (!copyLeadCatalog.length) copyLeadCatalog = defaultCopyLeadCatalogFromDisk();
     return copyLeadCatalog;

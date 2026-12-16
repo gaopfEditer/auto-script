@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { kolvipScanVirtualChannelId } from "./kolvip-scan-config.js";
+import { resolveAutoTradeLeverage, FIXED_LADDER_MARGIN_USDT } from "./fixed-ladder-exit.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -147,10 +148,11 @@ function enrichTemplate(p) {
  * @param {Record<string, unknown> | null | undefined} channelTrade
  */
 export function resolveKolvipMarginUsdt(parsed, channelTrade) {
-  const fromParsed = Number(parsed?.kolvipOrderSizeUsdt);
-  if (Number.isFinite(fromParsed) && fromParsed > 0) return fromParsed;
-  const fromCh = Number(channelTrade?.orderSizeUsdt);
-  if (Number.isFinite(fromCh) && fromCh > 0) return fromCh;
+  // 统一约定：自动下单保证金一律 3u（不沿用卡片或频道里残留的旧 2u）
+  void parsed;
+  void channelTrade;
+  return FIXED_LADDER_MARGIN_USDT;
+
   const cfg = loadKolvipBitgetAutotrade();
   const key = String(channelTrade?.kolvipPolicyKey ?? parsed?.kolvipPolicyKey ?? "").trim();
   if (key) {
@@ -160,15 +162,18 @@ export function resolveKolvipMarginUsdt(parsed, channelTrade) {
   const defs = cfg.marginDefaultUsdt && typeof cfg.marginDefaultUsdt === "object"
     ? /** @type {{ queen?: number; others?: number }} */ (cfg.marginDefaultUsdt)
     : {};
-  return Number(defs.others) > 0 ? Number(defs.others) : 2;
+  return Number(defs.others) > 0 ? Number(defs.others) : 3;
 }
 
 /** @param {string} symbol @param {KolvipBitgetPolicy | null} policy */
 export function leverageForKolvipSymbol(symbol, policy) {
+  // 统一约定：山寨 10x、BTC/ETH 100x、黄金与美股代币（MU、SNDK 等）50x
+  void policy;
+  return resolveAutoTradeLeverage(symbol);
   const s = String(symbol ?? "").toUpperCase();
   const gold = Number(policy?.leverageGold) > 0 ? Number(policy.leverageGold) : 50;
   const major = Number(policy?.leverageMajor) > 0 ? Number(policy.leverageMajor) : 100;
-  const crypto = Number(policy?.leverageCrypto) > 0 ? Number(policy.leverageCrypto) : 20;
+  const crypto = Number(policy?.leverageCrypto) > 0 ? Number(policy.leverageCrypto) : 10;
   if (/XAU|XAG|GOLD|PAXG/.test(s)) return gold;
   const bare = s.replace(/(USDT|USDC|BUSD)$/, "");
   if (bare === "BTC" || bare === "ETH") return major;

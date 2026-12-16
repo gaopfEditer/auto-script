@@ -160,6 +160,43 @@ class TradeSignalFilterTest(unittest.TestCase):
         out = dedupe_trade_text_lines(raw)
         self.assertEqual(out.count("0.0584"), 1)
 
+    def test_nuclear_kaia_invalid_sl_not_used(self) -> None:
+        raw = (
+            "#KAIA 轻仓市价多 进场：0.02682 Tp2止盈已觸發 可留底倉繼續持有 "
+            "止盈：0.0589-0.0548-0.0488 止損：0.0642"
+        )
+        sig = parse_trade_text(raw)
+        assert sig is not None
+        self.assertEqual(sig.symbol, "KAIA")
+        self.assertIn("0.0488", sig.take_profit)
+        self.assertNotIn("0.0642", sig.stop_loss)
+
+    def test_symbol_scoped_sndk_not_other_coin_sl(self) -> None:
+        raw = (
+            "#SNDK 85.3-85.6轻仓市价多 止盈：87.6-90.6 止损：83.5 "
+            "止盈：0.02774—0.02867—0.03043 止損：0.02589"
+        )
+        sig = parse_trade_text(raw)
+        assert sig is not None
+        self.assertEqual(sig.symbol, "SNDK")
+        self.assertIn("87.6", sig.take_profit)
+        self.assertEqual(sig.stop_loss, "83.5")
+
+    def test_question_and_tp_result_not_cards(self) -> None:
+        bad = [
+            "復聯5明日上綫\n💰 DIS 迪士尼有沒有想法做多",
+            "#ICNT  TP1觸發止盈平倉！✅\n收益率：+205.04",
+            "#AT 千趴拿下，做TP3，可留小倉格局",
+        ]
+        for raw in bad:
+            self.assertIsNone(parse_trade_text(raw, sender="Ashley"))
+            self.assertFalse(looks_like_trade_message(raw))
+        ok = "#PONS 輕倉市價空"
+        self.assertIsNotNone(parse_trade_text(ok, sender="Ashley"))
+        mixed = "#KAIA 轻仓市价多 进场：0.02682 Tp2止盈已觸發 可留底倉繼續持有 止盈：0.0589-0.0548-0.0488 止損：0.0642"
+        self.assertIsNotNone(parse_trade_text(mixed))
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,8 +2,15 @@ import { formatKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
 import {
   priceMovePnlPct,
   reconcileBloggerRowYield,
+  rowDisplayYieldPct,
   rowSymbolKey,
 } from "./kolvipSigBloggerRows.js";
+import {
+  annotateBloggerRowYieldAnomaly,
+  detectBloggerYieldAnomaly,
+  rowCountsForYieldStats,
+  tryRepairMisscaledBloggerEntry,
+} from "./kolvipSigYieldAnomaly.js";
 
 export const LS_REALTIME_SETTLE_PREFIX = "kolvip.sig.realtime-settle.v1";
 
@@ -91,8 +98,19 @@ export function settleOpenRowAtMark(row, markPrice, settledAtIso) {
   const px = Number(markPrice);
   if (!Number.isFinite(px) || px <= 0) return null;
   /** @type {Record<string, unknown>} */
-  const next = { ...row };
-  const pnl = priceMovePnlPct({ ...next, mark_price: px });
+  let next = { ...row };
+  const repaired = tryRepairMisscaledBloggerEntry({
+    ...next,
+    exit_px: px,
+    mark_price: px,
+  });
+  if (repaired) next = repaired;
+  const probe = { ...next, mark_price: px, exit_px: px };
+  const det = detectBloggerYieldAnomaly(probe);
+  if (det.anomaly) {
+    return annotateBloggerRowYieldAnomaly(next);
+  }
+  const pnl = priceMovePnlPct(probe);
   next.realtime_settlement_px = Math.round(px * 1e6) / 1e6;
   next.mark_price = next.realtime_settlement_px;
   if (pnl != null) next.pnl_pct = pnl;
@@ -100,7 +118,7 @@ export function settleOpenRowAtMark(row, markPrice, settledAtIso) {
   next.settlement_state = "realtime_locked";
   next.pnl_kind = "realtime_settle";
   next.realtime_settled_at = settledAtIso;
-  return reconcileBloggerRowYield(next);
+  return annotateBloggerRowYieldAnomaly(reconcileBloggerRowYield(next));
 }
 
 /**
@@ -123,8 +141,8 @@ export function buildRealtimeSettlementState(openRows, pricesBySymbol, settledAt
       continue;
     }
     const settled = settleOpenRowAtMark(row, mark, settledAtIso);
-    if (!settled) {
-      applied.push(row);
+    if (!settled || settled.yield_anomaly) {
+      applied.push(settled && settled.yield_anomaly ? settled : row);
       continue;
     }
     locks[key] = {
@@ -170,7 +188,7 @@ export function applyRealtimeSettlementToOpenRows(openRows, state) {
     patched.settlement_state = "realtime_locked";
     patched.pnl_kind = "realtime_settle";
     patched.realtime_settled_at = settledAt;
-    return reconcileBloggerRowYield(patched);
+    return annotateBloggerRowYieldAnomaly(reconcileBloggerRowYield(patched));
   });
 }
 
@@ -184,7 +202,10 @@ export function pruneRealtimeSettlementState(state, openRows) {
   /** @type {Record<string, unknown>} */
   const nextRows = {};
   for (const [k, v] of Object.entries(state.rows)) {
-    if (keys.has(k)) nextRows[k] = v;
+    if (!keys.has(k)) continue;
+    const pnl = Number(/** @type {{ pnl_pct?: number }} */ (v)?.pnl_pct);
+    if (Number.isFinite(pnl) && Math.abs(pnl) >= 500) continue;
+    nextRows[k] = v;
   }
   const out = { ...state, rows: nextRows };
   if (!Object.keys(nextRows).length) {
@@ -203,9 +224,10 @@ export function computeOpenFloatingSummary(openRows, opts = {}) {
   let sum = 0;
   let hasAny = false;
   for (const r of rows) {
-    const p = Number(r.pnl_pct);
-    if (Number.isFinite(p)) {
-      sum += p;
+    if (!rowCountsForYieldStats(r)) continue;
+    const y = rowDisplayYieldPct(r);
+    if (y != null && Number.isFinite(y)) {
+      sum += y;
       hasAny = true;
     }
   }

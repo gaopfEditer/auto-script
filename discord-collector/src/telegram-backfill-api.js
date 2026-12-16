@@ -47,6 +47,7 @@ export const BACKFILL_PERIODS = {
   month2: { days: 60, label: "近 2 月" },
   month3: { days: 90, label: "近 3 月" },
   month4: { days: 120, label: "近 4 月" },
+  month6: { days: 180, label: "近 6 月" },
 };
 
 function resolvePythonBin() {
@@ -99,7 +100,14 @@ function msgLimitForPeriod(period) {
   const env = Number(process.env.TELEGRAM_BACKFILL_MSG_LIMIT);
   if (Number.isFinite(env) && env > 0) return env;
   const key = normalizePeriod(period);
-  const map = { week: 4000, month1: 8000, month2: 12000, month3: 16000, month4: 20000 };
+  const map = {
+    week: 4000,
+    month1: 8000,
+    month2: 12000,
+    month3: 16000,
+    month4: 20000,
+    month6: 24000,
+  };
   return map[key] ?? 4000;
 }
 

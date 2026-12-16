@@ -48,9 +48,9 @@ describe("bitget live entry defaults", () => {
       if (!fallback.ok) return;
       assert.equal(fallback.plan.orderType, "market");
       assert.equal(fallback.plan.price, null);
-      assert.equal(fallback.plan.leverage, 20);
-      assert.equal(fallback.plan.orderSizeUsdt, 1);
-      assert.equal(fallback.plan.stopLossPrice, "95");
+      assert.equal(fallback.plan.leverage, 10);
+      assert.equal(fallback.plan.orderSizeUsdt, 3);
+      assert.equal(fallback.plan.stopLossPrice, "90");
       assert.equal(fallback.plan.takeProfitPrice, null);
 
       const signal = buildBitgetOrderPlan({
@@ -61,19 +61,20 @@ describe("bitget live entry defaults", () => {
       });
       assert.equal(signal.ok, true);
       if (!signal.ok) return;
-      assert.equal(signal.plan.stopLossPrice, "97");
-      assert.equal(signal.plan.takeProfitPrice, "110");
-      assert.equal(signal.plan.leverage, 20);
-      assert.equal(signal.plan.orderSizeUsdt, 1);
+      assert.equal(signal.plan.stopLossPrice, "90");
+      assert.equal(signal.plan.takeProfitPrice, null);
+      assert.equal(signal.plan.leverage, 10);
+      assert.equal(signal.plan.orderSizeUsdt, 3);
 
       const blocked = buildBitgetOrderPlan({
         cardId: 9,
         parsed: { symbol: "SOL", direction: "long", entry: "100", stopLoss: "110" },
         channelTrade: channel,
       });
-      assert.equal(blocked.ok, false);
-      if (blocked.ok) return;
-      assert.equal(blocked.reason, "missing_stop_loss");
+      // 固定规则：信号止损无效也按入场价 ∓10% 给出止损
+      assert.equal(blocked.ok, true);
+      if (!blocked.ok) return;
+      assert.equal(blocked.plan.stopLossPrice, "90");
     } finally {
       config.bitgetMajorLeverage = prev.major;
       config.bitgetAltcoinLeverage = prev.alt;

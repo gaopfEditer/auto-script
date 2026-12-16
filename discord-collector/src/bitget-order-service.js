@@ -56,6 +56,8 @@ import {
   placeBitgetPartialTakeProfits,
   resolveOpenTpslPrices,
 } from "./bitget-tpsl-guard.js";
+import { computeFixedLadderPrices } from "./fixed-ladder-exit.js";
+import { attachFixedLadderAfterOpen, runFixedLadderStep } from "./fixed-ladder-exchange.js";
 
 
 
@@ -641,6 +643,18 @@ export function createBitgetOrderService(store, log, deps = {}) {
 
       orderRecord.status = "dry_run";
 
+      await attachFixedLadderAfterOpen(
+        "bitget",
+        null,
+        Object.assign(orderRecord, {
+          fillPrice: Number(plan.refPrice ?? 0),
+          holdSide: plan.side === "buy" ? "long" : "short",
+          size: plan.size,
+          symbol: plan.symbol,
+        }),
+        { cardId: input.cardId, dryRun: true }
+      );
+
       await persistOrderResult(input.cardId, input.parsed, orderRecord);
 
       return { dryRun: true, plan };
@@ -804,23 +818,17 @@ export function createBitgetOrderService(store, log, deps = {}) {
             refForTpsl = Number(ticker?.markPrice ?? ticker?.lastPr ?? 0);
           }
 
-          const tpslResolved = resolveOpenTpslPrices({
-
-            parsed: input.parsed,
-
-            executionJson,
-
-            fillPrice: refForTpsl,
-
-            direction: plan.direction ?? String(input.parsed?.direction ?? ""),
-
-            initialSlPct: Number(resolved.channel.initialSlPct ?? tradeCfg.default?.initialSlPct ?? 5),
-
-            preserveSignalStop: true,
-
-            allowMissingTakeProfit: true,
-
-          });
+          // 固定规则：按开仓参考价 ∓10% 止损，忽略信号自带止损；不预设整仓止盈
+          const ladderAtOpen = computeFixedLadderPrices(
+            refForTpsl,
+            String(plan.direction ?? input.parsed?.direction ?? "") || holdSide
+          );
+          const tpslResolved = {
+            stopLossStr: ladderAtOpen ? ladderAtOpen.stopLoss : "",
+            stopLossPrice: ladderAtOpen ? Number(ladderAtOpen.stopLoss) : 0,
+            takeProfitStr: "",
+            takeProfits: [],
+          };
 
           const presetResult = await placeBitgetOpenWithPresets(client, {
 
@@ -840,7 +848,7 @@ export function createBitgetOrderService(store, log, deps = {}) {
 
             initialSlPct: Number(resolved.channel.initialSlPct ?? 5),
 
-            stopLossStr: plan.stopLossPrice ?? tpslResolved.stopLossStr,
+            stopLossStr: tpslResolved.stopLossStr || plan.stopLossPrice,
 
             takeProfitStr: plan.takeProfitPrice ?? tpslResolved.takeProfitStr,
 
@@ -884,7 +892,13 @@ export function createBitgetOrderService(store, log, deps = {}) {
 
           orderRecord.presetStopSurplusPrice = presetResult.presetStopSurplusPrice;
 
-          orderRecord.takeProfits = tpslResolved.takeProfits;
+          orderRecord.takeProfits = [];
+          orderRecord.fillPrice = refForTpsl;
+          orderRecord.holdSide = holdSide;
+          orderRecord.size = plan.size;
+          orderRecord.symbol = plan.symbol;
+          orderRecord.marginMode = plan.marginMode;
+          orderRecord.productType = plan.productType;
 
           await new Promise((r) => setTimeout(r, 500 * attempt));
 
@@ -1024,57 +1038,12 @@ export function createBitgetOrderService(store, log, deps = {}) {
 
       Object.assign(orderRecord, verify.record ?? {});
 
-      const tpList =
-
-        Array.isArray(orderRecord.takeProfits) && orderRecord.takeProfits.length
-
-          ? /** @type {string[]} */ (orderRecord.takeProfits)
-
-          : (exAfterPrepare.planned?.takeProfitPrices ?? []).map((p) => String(p));
-
-      if (tpList.length > 1) {
-
-        let contractMeta = enrichBitgetContractMeta(null);
-
-        try {
-
-          const contract = await client.getMixContract({ symbol: plan.symbol, productType: plan.productType });
-
-          contractMeta = enrichBitgetContractMeta(contract);
-
-        } catch {
-
-          /* ignore */
-
-        }
-
-        const partial = await placeBitgetPartialTakeProfits(client, {
-
-          symbol: plan.symbol,
-
-          productType: plan.productType,
-
-          marginCoin: plan.marginCoin,
-
-          holdSide,
-
-          size: plan.size,
-
-          takeProfits: tpList,
-
-          tpPartialRatios: /** @type {number[]} */ (resolved.channel.tpPartialRatios ?? STAGED_TP_PARTIAL_RATIOS),
-
-          contractMeta,
-
-          cardId: input.cardId,
-
-          skipFirstLevel: resolved.channel.tpSkipFirstLevel === true,
-
-        });
-
-        orderRecord.tpResults = partial.tpResults;
-
-      }
+      // 固定阶梯：预挂 +10% 减半止盈与 +20% 剩余全平止盈
+      await attachFixedLadderAfterOpen("bitget", client, orderRecord, {
+        cardId: input.cardId,
+        dryRun: false,
+        log,
+      });
 
       log.info(
 
@@ -1230,6 +1199,41 @@ export function createBitgetOrderService(store, log, deps = {}) {
    * TP1 触达 → 止损移至开仓价（保本）。
    * @param {{ cardId: number; parsed: Record<string, unknown>; dryRun?: boolean }} input
    */
+  /**
+   * 固定阶梯：前一半 +10% 止盈单成交后，把剩余仓位止损移到成本价。
+   * @param {{ cardId: number; parsed: Record<string, unknown>; price: number; dryRun?: boolean }} input
+   */
+  async function onFixedLadderStep(input) {
+    const prev =
+      input.parsed?.bitgetOrder && typeof input.parsed.bitgetOrder === "object"
+        ? /** @type {Record<string, unknown>} */ (input.parsed.bitgetOrder)
+        : null;
+    if (!prev) return { skipped: "no_bitget_order" };
+    const dryRun =
+      input.dryRun === true || String(prev.status) === "dry_run" || loadBitgetTradeConfig().dryRun === true;
+    const creds = credentials();
+    if (!creds && !dryRun) return { skipped: "credentials_missing" };
+    const client = creds ? createBitgetClient(creds) : null;
+    const result = await runFixedLadderStep("bitget", client, {
+      prevOrder: prev,
+      cardId: input.cardId,
+      price: input.price,
+      dryRun,
+      log,
+    });
+    if (result.record) {
+      await persistOrderResult(input.cardId, input.parsed, result.record);
+    }
+    if (result.ok && !result.skipped) {
+      log.info(
+        `Bitget 固定阶梯 ${result.action} card=#${input.cardId} ${result.record?.symbol ?? ""} SL→${result.record?.stopLossPrice ?? ""}`
+      );
+    } else if (!result.ok) {
+      log.warn(`Bitget 固定阶梯处理失败 card=#${input.cardId}: ${result.error ?? result.reason}`);
+    }
+    return result;
+  }
+
   async function onTp1Breakeven(input) {
     const prev =
       input.parsed?.bitgetOrder && typeof input.parsed.bitgetOrder === "object"
@@ -1377,6 +1381,8 @@ export function createBitgetOrderService(store, log, deps = {}) {
     onTpslUpdate,
 
     onTp1Breakeven,
+
+    onFixedLadderStep,
 
     reloadConfig,
 

@@ -23,6 +23,7 @@ import { prepareAutoTradeForOrder } from "./telegram-auto-trade.js";
 import { isShortDirection } from "./card-direction.js";
 import { hasWeexSymbolExposure } from "./trade-position-guard.js";
 import { applyKolvipRangeEntryGate } from "./range-entry-service.js";
+import { runFixedLadderStep } from "./fixed-ladder-exchange.js";
 
 /** @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} store @param {ReturnType<typeof import("./logger.js").createLogger>} log */
 export function createWeexOrderService(store, log, deps = {}) {
@@ -313,6 +314,41 @@ export function createWeexOrderService(store, log, deps = {}) {
    * TP1 触达 → 止损移至开仓价（保本）。
    * @param {{ cardId: number; parsed: Record<string, unknown>; dryRun?: boolean }} input
    */
+  /**
+   * 固定阶梯：前一半 +10% 止盈单成交后，把剩余仓位止损移到成本价。
+   * @param {{ cardId: number; parsed: Record<string, unknown>; price: number; dryRun?: boolean }} input
+   */
+  async function onFixedLadderStep(input) {
+    const prev =
+      input.parsed?.weexOrder && typeof input.parsed.weexOrder === "object"
+        ? /** @type {Record<string, unknown>} */ (input.parsed.weexOrder)
+        : null;
+    if (!prev) return { skipped: "no_weex_order" };
+    const dryRun =
+      input.dryRun === true || String(prev.status) === "dry_run" || loadWeexTradeConfig().dryRun === true;
+    const creds = credentials();
+    if (!creds && !dryRun) return { skipped: "credentials_missing" };
+    const client = creds ? createWeexClient(creds) : null;
+    const result = await runFixedLadderStep("weex", client, {
+      prevOrder: prev,
+      cardId: input.cardId,
+      price: input.price,
+      dryRun,
+      log,
+    });
+    if (result.record) {
+      await persistOrderResult(input.cardId, input.parsed, result.record);
+    }
+    if (result.ok && !result.skipped) {
+      log.info(
+        `WEEX 固定阶梯 ${result.action} card=#${input.cardId} ${result.record?.symbol ?? ""} SL→${result.record?.stopLossPrice ?? ""}`
+      );
+    } else if (!result.ok) {
+      log.warn(`WEEX 固定阶梯处理失败 card=#${input.cardId}: ${result.error ?? result.reason}`);
+    }
+    return result;
+  }
+
   async function onTp1Breakeven(input) {
     const prev =
       input.parsed?.weexOrder && typeof input.parsed.weexOrder === "object"
@@ -447,6 +483,7 @@ export function createWeexOrderService(store, log, deps = {}) {
     closeCopyLeadMirror,
     onTpslUpdate,
     onTp1Breakeven,
+    onFixedLadderStep,
     reloadConfig,
     getStatus: getWeexTradeStatus,
     testConnection,

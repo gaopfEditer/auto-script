@@ -86,6 +86,62 @@ export function detectBloggerYieldAnomaly(row) {
     Number.isFinite(pnl) ? Math.abs(pnl) : 0,
     fromPx != null ? Math.abs(fromPx) : 0,
   );
+  const status = String(row.status ?? "");
+  const openLike =
+    status === "open" ||
+    row.pnl_kind === "snapshot" ||
+    row.settlement_state === "unsettled" ||
+    row.settlement_state === "realtime_locked";
+
+  if (sym && Number.isFinite(entry) && entry > 0 && !priceSaneForSymbol(symbol, entry)) {
+    return { anomaly: true, reason: "开仓价与币种不符" };
+  }
+  if (
+    sym &&
+    Number.isFinite(exit) &&
+    exit > 0 &&
+    !priceSaneForSymbol(symbol, exit) &&
+    (!Number.isFinite(entry) || entry <= 0 || !priceSaneForSymbol(symbol, entry))
+  ) {
+    return { anomaly: true, reason: "平仓价与币种不符" };
+  }
+
+  if (openLike && Number.isFinite(pnl) && Math.abs(pnl) > 500) {
+    return { anomaly: true, reason: "Operate ROE 超界" };
+  }
+  if (
+    (openLike ||
+      row.pnl_kind === "realtime_settle" ||
+      String(row.sourceTag ?? "") === "实时带单" ||
+      String(row.sourceTag ?? "") === "币安带单" ||
+      String(row.lead_id ?? "").trim() !== "") &&
+    Number.isFinite(pnl) &&
+    Math.abs(pnl) > 100
+  ) {
+    const entryOk =
+      sym &&
+      Number.isFinite(entry) &&
+      entry > 0 &&
+      priceSaneForSymbol(symbol, entry);
+    if (!entryOk || (fromPx != null && Math.abs(pnl - fromPx) > 40)) {
+      return { anomaly: true, reason: "未平 ROE 不可信" };
+    }
+  }
+  if (openLike && Number.isFinite(pnl) && Math.abs(pnl) > 180 && sym) {
+    const entryOk = Number.isFinite(entry) && entry > 0 && priceSaneForSymbol(symbol, entry);
+    if (!entryOk) {
+      return { anomaly: true, reason: "Operate ROE 与开仓价不符" };
+    }
+  }
+  if (
+    openLike &&
+    row.pnl_kind === "snapshot" &&
+    Number.isFinite(pnl) &&
+    fromPx != null &&
+    Math.abs(pnl) > Math.max(80, Math.abs(fromPx) * 2 + 25)
+  ) {
+    return { anomaly: true, reason: "ROE 与价幅不一致" };
+  }
 
   if (Number.isFinite(entry) && entry > 0 && Number.isFinite(exit) && exit > 0) {
     const lo = Math.min(entry, exit);
@@ -95,6 +151,9 @@ export function detectBloggerYieldAnomaly(row) {
     const exitOk = priceSaneForSymbol(symbol, exit);
     if (sym && (!entryOk || !exitOk) && ratio > 8) {
       return { anomaly: true, reason: "开/平价与币种量级不符" };
+    }
+    if (ratio > 25 && yieldAbs > 150) {
+      return { anomaly: true, reason: "开平价相差过大" };
     }
     if (ratio > 120 && yieldAbs > 80) {
       return { anomaly: true, reason: "开平价相差过大" };

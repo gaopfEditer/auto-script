@@ -26,6 +26,7 @@ import {
   UI_MODULES,
 } from "./lib/uiMode.js";
 import MemberLockOverlay from "./components/MemberLockOverlay.vue";
+import DeployLoginControl from "./components/DeployLoginControl.vue";
 import MembershipContactModal from "./components/MembershipContactModal.vue";
 import { isMemberLockedPath, useMembership } from "./composables/useMembership.js";
 import {
@@ -254,6 +255,7 @@ function onModuleNav(m, ev) {
       >
         客服留言<span v-if="memberInboxCount" class="member-inbox-count">{{ memberInboxCount }}</span>
       </button>
+      <DeployLoginControl v-if="isDeployUi()" />
       <button
         type="button"
         class="guide-btn"

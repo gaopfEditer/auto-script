@@ -22,6 +22,7 @@ import { resolveCardSignalAt } from "./discord-signal-card-service.js";
 import { archiveCardToClient, normalizeCardSourceType } from "./card-archive-service.js";
 import { archiveCardMatchesSourceTypes } from "./card-archive-list-cache.js";
 import { detectAssetClass } from "./card-verify-policy.js";
+import { telegramChannelEvalMessageTpslOnly } from "./telegram-channel-profiles.js";
 
 export const LIQUIDATION_ENTRY_TOLERANCE_PCT = 0.5;
 export const LIQUIDATION_DEFAULT_TP_SL_PCT = 5;
@@ -151,6 +152,38 @@ export function slPriceAfterTpHit(plan, tpIndex, entry, tps) {
  * @param {boolean} isShort
  * @param {number} leverage
  */
+/**
+ * 分批止盈/止损后的 1× 价幅收益 %（Show 榜单用，不含杠杆）。
+ */
+export function sumPartialExitPriceMovePct(tpHits, sl, slHitAt, entry, isShort) {
+  let pct = 0;
+  let used = 0;
+  const leg = (exitPx, w) => {
+    if (!Number.isFinite(exitPx) || exitPx <= 0 || w <= 1e-9) return;
+    const move = isShort
+      ? ((entry - exitPx) / entry) * 100
+      : ((exitPx - entry) / entry) * 100;
+    pct += w * move;
+    used += w;
+  };
+  for (const h of tpHits) {
+    leg(Number(h.price), Number(h.sizePct) || 0);
+  }
+  if (slHitAt && sl != null && Number.isFinite(Number(sl))) {
+    leg(Number(sl), Math.max(0, 1 - used));
+  } else if (tpHits.length > 0 && used < 1 - 1e-9) {
+    const last = tpHits[tpHits.length - 1];
+    leg(Number(last?.price), Math.max(0, 1 - used));
+  }
+  return Math.round(pct * 100) / 100;
+}
+
+/** @param {number} entry @param {boolean} isShort @param {number[]} tps */
+export function sortTakeProfitLevels(entry, isShort, tps) {
+  const valid = tps.filter((tp) => isValidTpLevel(entry, tp, isShort));
+  return [...valid].sort((a, b) => (isShort ? b - a : a - b));
+}
+
 export function sumPartialExitPnlPct(tpHits, sl, slHitAt, entry, isShort, leverage) {
   let pnlPct = 0;
   let used = 0;
@@ -198,6 +231,19 @@ export function sanitizeLiquidationLevels(entry, isShort, tps, sl) {
   const validTps = tps.filter((tp) => isValidTpLevel(entry, tp, isShort));
   const validSl = sl != null && isValidSlLevel(entry, sl, isShort) ? sl : null;
   return applyDefaultTpSl(entry, isShort, validTps, validSl);
+}
+
+/**
+ * 只用卡片/消息里方向正确的止盈止损；缺失则不补默认 ±5%。
+ * @param {number} entry
+ * @param {boolean} isShort
+ * @param {number[]} tps
+ * @param {number | null} sl
+ */
+export function sanitizeLiquidationLevelsMessageOnly(entry, isShort, tps, sl) {
+  const validTps = tps.filter((tp) => isValidTpLevel(entry, tp, isShort));
+  const validSl = sl != null && isValidSlLevel(entry, sl, isShort) ? sl : null;
+  return { tps: validTps, sl: validSl };
 }
 
 /** @param {number} a @param {number} b @param {number} ref */
@@ -459,8 +505,13 @@ export function evaluateLiquidation(card, klines, opts) {
     tps = fixedLevels.tps.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0);
     sl = Number(fixedLevels.sl);
   } else {
-    const sanitized = sanitizeLiquidationLevels(entryPriceUsed, isShort, tps, sl);
-    tps = sanitized.tps;
+    const messageOnly =
+      telegramChannelEvalMessageTpslOnly(card.channelId ?? card.channel_id) ||
+      Boolean(card.parsedJson?.evalMessageTpslOnly ?? card.parsed_json?.evalMessageTpslOnly);
+    const sanitized = messageOnly
+      ? sanitizeLiquidationLevelsMessageOnly(entryPriceUsed, isShort, tps, sl)
+      : sanitizeLiquidationLevels(entryPriceUsed, isShort, tps, sl);
+    tps = sortTakeProfitLevels(entryPriceUsed, isShort, sanitized.tps);
     sl = sanitized.sl;
   }
 
@@ -529,15 +580,19 @@ export function evaluateLiquidation(card, klines, opts) {
     }
 
     if (slTouch && pendingTpIdx.length > 0) {
-      if (applyStopLoss(hitAt, high, low, remaining)) {
-        break;
-      }
       applyTakeProfitTouches(hitAt, high, low);
       if (hitIdx.size >= tps.length && tps.length > 0) {
         const lastTp = tpHits[tpHits.length - 1];
         settlementPrice = lastTp?.price ?? tps[tps.length - 1];
         settlementAt = lastTp?.hitAt ?? hitAt;
         outcome = "take_profit";
+        break;
+      }
+      const remainingAfterTp = Math.max(
+        0,
+        1 - tpHits.reduce((s, h) => s + (h.sizePct || 0), 0),
+      );
+      if (applyStopLoss(hitAt, high, low, remainingAfterTp)) {
         break;
       }
     } else if (slTouch && applyStopLoss(hitAt, high, low, remaining)) {

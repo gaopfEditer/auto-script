@@ -74,6 +74,7 @@ import MemberLockOverlay from "../components/MemberLockOverlay.vue";
 import { useMembership } from "../composables/useMembership.js";
 import { useHideKolName } from "../composables/useHideKolName.js";
 import { SHOW_RESET_HOME_EVENT } from "../lib/showNav.js";
+import { useDeployLoginGate } from "../composables/useDeployLoginGate.js";
 
 defineOptions({ name: "ShowView" });
 
@@ -84,6 +85,8 @@ const { canViewMemberContent } = useMembership();
 const { hideKolControlVisible, hideKolName, namesHidden, toggleHideKol, maskKolChannelLabel } = useHideKolName();
 const router = useRouter();
 provide("kolvipSig", kolvipSig);
+/** 部署版：频道详情需登录；本地构建不启用 */
+const deployLoginGate = useDeployLoginGate();
 
 const SHOW_CACHE_KEY = "discord-collector.show.v1";
 const SHOW_LAYOUT_KEY = "discord-collector.show.layout.v1";
@@ -1375,6 +1378,7 @@ function ensureShowMessagesRoute() {
 }
 
 async function selectChannel(ch) {
+  if (!deployLoginGate.requireLogin("查看频道详情需要先登录")) return;
   reportQueueOpen.value = false;
   /** 博主胜率页：只换右侧明细，不切到消息页（否则明细栏隐藏、历史表像「消失」） */
   if (route.name === "show-rank") {
@@ -2526,6 +2530,24 @@ onUnmounted(() => {
     </aside>
 
     <section class="main" data-onboard="show-messages">
+      <div
+        v-if="deployLoginGate.detailLocked.value && route.name === 'show-messages'"
+        class="deploy-messages-login"
+        data-deploy-messages-login
+      >
+        <p class="deploy-messages-login-title">频道详情需要登录后查看</p>
+        <p class="deploy-messages-login-sub">频道列表和榜单可直接浏览；查看频道消息 / 详情前请先登录。</p>
+        <div class="deploy-messages-login-actions">
+          <button
+            type="button"
+            class="deploy-messages-login-btn"
+            @click="deployLoginGate.openLoginDialog('查看频道详情需要先登录')"
+          >
+            登录后查看详情
+          </button>
+          <button type="button" class="kolvip-back-rank" @click="showBloggerRankHome">← 榜单</button>
+        </div>
+      </div>
       <header class="main-header">
         <template v-if="reportQueueOpen">
           <span class="main-hash">▣</span>
@@ -2693,5 +2715,46 @@ a.main-sub {
   border-color: #5865f2;
   background: rgba(88, 101, 242, 0.18);
   color: #aeb4ff;
+}
+</style>
+
+<style scoped>
+.deploy-messages-login {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1.5rem;
+  background: #313338;
+  text-align: center;
+}
+.deploy-messages-login-title {
+  margin: 0;
+  color: #f2f3f5;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.deploy-messages-login-sub {
+  margin: 0 0 0.6rem;
+  color: #949ba4;
+  font-size: 0.82rem;
+}
+.deploy-messages-login-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.deploy-messages-login-btn {
+  border: 1px solid #5865f2;
+  background: #5865f2;
+  color: #fff;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  cursor: pointer;
 }
 </style>

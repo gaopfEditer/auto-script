@@ -1,9 +1,25 @@
 import { parseKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
+import {
+  adjustHistoricalStockPrice,
+  bareEquitySymbol,
+  entryNeedsSplitAdjust,
+} from "../../../src/stock-split-adjust.js";
 import { buildOpenNotionalMeta, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
 import {
   annotateBloggerRowYieldAnomaly,
   rowCountsForYieldStats,
 } from "./kolvipSigYieldAnomaly.js";
+import { sanitizeCopyDisplayRow } from "../../../src/binance-copy-row-sanitize.js";
+
+/** 带单镜像行：打上 sourceTag 并剔除超界 ROE。 */
+export function sanitizeCopyLeadRowForDisplay(row) {
+  if (!row || typeof row !== "object") return row;
+  return sanitizeCopyDisplayRow({
+    ...row,
+    sourceTag: row.sourceTag || "实时带单",
+    copy_lead_mirror: true,
+  });
+}
 
 /** @param {unknown} raw */
 function blankTime(raw) {
@@ -208,9 +224,20 @@ export function rowOpenTimeMs(row, refMs = NaN) {
  * @param {Record<string, unknown>} row
  */
 export function priceMovePnlPct(row) {
-  const entry = Number(row.entry_px ?? row.entry_price);
+  let entry = Number(row.entry_px ?? row.entry_price);
   const exit = Number(row.exit_px ?? row.mark_price ?? row.exit_price);
   if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) return null;
+  const sym = bareEquitySymbol(rowSymbolKey(row));
+  const entryMs = rowOpenTimeMs(row);
+  const splitEntry = adjustHistoricalStockPrice(sym, entry, entryMs);
+  if (
+    splitEntry != null &&
+    Number.isFinite(splitEntry) &&
+    splitEntry > 0 &&
+    entryNeedsSplitAdjust(sym, entry, exit, entryMs)
+  ) {
+    entry = splitEntry;
+  }
   const kind = rowSideKind(row.side);
   if (kind === "short") return Math.round(((entry - exit) / entry) * 10000) / 100;
   if (kind === "long") return Math.round(((exit - entry) / entry) * 10000) / 100;
@@ -256,9 +283,20 @@ export function reconcileBloggerRowYield(row) {
 
   /** 币安带单镜像行：盈亏以 Operate copy_settlement 的 ROE 为准，不用价幅覆盖。 */
   const copyTradeRow =
+    next.copy_lead_mirror === true ||
     String(next.lead_id ?? "").trim() !== "" ||
     String(next.sourceTag ?? "") === "实时带单" ||
-    String(next.sourceTag ?? "") === "币安带单";
+    String(next.sourceTag ?? "") === "币安带单" ||
+    next.pnl_kind === "snapshot" ||
+    String(next.yield_basis ?? "").startsWith("copy_");
+
+  if (isOpen && Number.isFinite(pnl) && Math.abs(pnl) > 500) {
+    next.pnl_pct = null;
+    next.r = null;
+    next.yield_anomaly = true;
+    next.yield_anomaly_excluded = true;
+    next.yield_anomaly_reason = next.yield_anomaly_reason || "Operate ROE 超界";
+  }
 
   if (
     !isOpen &&
@@ -276,6 +314,13 @@ export function reconcileBloggerRowYield(row) {
     const pnlMissing = !Number.isFinite(pnl);
     if (copyTradeRow && !pnlMissing && !isOpen) {
       if (next.yield_basis == null) next.yield_basis = "copy_settlement_roe";
+    } else if (
+      copyTradeRow &&
+      isOpen &&
+      next.pnl_kind === "snapshot" &&
+      Number.isFinite(pnl)
+    ) {
+      if (next.yield_basis == null) next.yield_basis = "copy_snapshot_roe";
     } else {
     const rMissing = !Number.isFinite(r);
     const rZeroed = Number.isFinite(r) && Math.abs(r) < 0.0001 && Math.abs(fromPx) > 0.02;
@@ -369,9 +414,15 @@ export function alignPnlSnapshotLatestToOpenRows(openRows, latest) {
   let sum = 0;
   let n = 0;
   for (const s of filtered) {
-    const p = Number(s?.pnl_pct);
-    if (Number.isFinite(p)) {
-      sum += p;
+    const row = reconcileBloggerRowYield(
+      annotateBloggerRowYieldAnomaly(
+        sanitizeCopyLeadRowForDisplay({ ...(s && typeof s === "object" ? s : {}), sourceTag: "实时带单" }),
+      ),
+    );
+    if (!rowCountsForYieldStats(row)) continue;
+    const y = rowDisplayYieldPct(row);
+    if (y != null && Number.isFinite(y)) {
+      sum += y;
       n += 1;
     }
   }
@@ -403,14 +454,19 @@ export function applySnapshotPnlToOpenRows(open, snapRows) {
   return list.map((row) => {
     const id = String(row.id ?? "").trim();
     const hit = id ? byId.get(id) : null;
-    if (hit == null) return reconcileBloggerRowYield(row);
-    return reconcileBloggerRowYield({
-      ...row,
-      ...(hit.pnl_pct != null ? { pnl_pct: hit.pnl_pct } : {}),
-      ...(hit.mark_price != null ? { mark_price: hit.mark_price } : {}),
-      pnl_kind: row.pnl_kind || "snapshot",
-      settlement_state: row.settlement_state || "unsettled",
-    });
+    let next = row;
+    if (hit != null) {
+      next = {
+        ...row,
+        ...(hit.pnl_pct != null ? { pnl_pct: hit.pnl_pct } : {}),
+        ...(hit.mark_price != null ? { mark_price: hit.mark_price } : {}),
+        pnl_kind: row.pnl_kind || "snapshot",
+        settlement_state: row.settlement_state || "unsettled",
+      };
+    }
+    return annotateBloggerRowYieldAnomaly(
+      reconcileBloggerRowYield(sanitizeCopyLeadRowForDisplay(next)),
+    );
   });
 }
 
@@ -727,6 +783,7 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
  */
 export function rowDisplayYieldPct(row) {
   if (!row || typeof row !== "object") return null;
+  if (row.yield_anomaly_excluded || row.yield_anomaly) return null;
   const rec = reconcileBloggerRowYield(row);
   const p = Number(rec.pnl_pct);
   if (Number.isFinite(p)) return Math.round(p * 100) / 100;
@@ -749,6 +806,7 @@ export function formatBloggerYieldPct(row, opts = {}) {
     String(row?.status ?? "") === "open" ||
     row?.pnl_kind === "snapshot" ||
     row?.settlement_state === "unsettled";
+  if (row?.yield_anomaly) return `–（价量异常·已排除）`;
   if (openLike && (row?.pnl_kind === "snapshot" || row?.settlement_state === "unsettled")) {
     return `${base}（当时结算盈亏·未平）`;
   }
@@ -775,6 +833,9 @@ export function formatBloggerYieldPct(row, opts = {}) {
  */
 export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) {
   if (!row || typeof row !== "object") return "–";
+  if (row.yield_anomaly && /开仓价|开\/平价/.test(String(row.yield_anomaly_reason ?? ""))) {
+    return "–";
+  }
   const fill = row.entry_px ?? row.entry_price;
   if (fill != null && fill !== "" && Number.isFinite(Number(fill)) && Number(fill) > 0) {
     return fmtPrice(Number(fill));
@@ -797,6 +858,9 @@ export function formatBloggerEntryPx(row, fmtPrice = (n) => String(n ?? "–")) 
  */
 export function formatBloggerExitPx(row, fmtPrice = (n) => String(n ?? "–")) {
   if (!row || typeof row !== "object") return "–";
+  if (row.yield_anomaly && /平仓价|开\/平价/.test(String(row.yield_anomaly_reason ?? ""))) {
+    return "–";
+  }
   if (row.exit_px_stale_placeholder && !row.exit_from_kline) return "–";
   const exit = row.exit_px ?? row.exit_price;
   if (exit != null && exit !== "" && Number.isFinite(Number(exit)) && Number(exit) > 0) {
@@ -848,9 +912,10 @@ function sumOpenFloatingYieldPct(openRows, snapshotTotal) {
   let sum = 0;
   let has = false;
   for (const r of rows) {
-    const p = Number(r.pnl_pct);
-    if (Number.isFinite(p)) {
-      sum += p;
+    if (!rowCountsForYieldStats(r)) continue;
+    const y = rowDisplayYieldPct(r);
+    if (y != null && Number.isFinite(y)) {
+      sum += y;
       has = true;
     }
   }
@@ -933,18 +998,50 @@ export function bloggerCumulativeReturnPct(detail) {
   return cum != null && Number.isFinite(Number(cum)) ? Number(cum) : null;
 }
 
+/** @param {unknown} sigSource */
+export function isBinanceCopySigSource(sigSource) {
+  return String(sigSource ?? "").trim() === "binance_copy";
+}
+
 /** Operate 带单镜像：胜率/笔数/盈亏比以 stat 为准，不用 Telegram 价幅 KPI 重算。 */
 export function isCopyLeadOfficialStat(stat) {
   if (!stat || typeof stat !== "object") return false;
   const tag = String(stat.sourceTag ?? "");
-  return tag === "实时带单" || tag === "币安带单";
+  if (tag === "实时带单" || tag === "币安带单") return true;
+  return isBinanceCopySigSource(stat.sig_source ?? stat.sigSource);
+}
+
+/**
+ * 当前明细是否为币安实时带单（含 sigSource 未传但 stat 已标识的情况）。
+ * @param {Record<string, unknown>|null|undefined} detail
+ * @param {unknown} [sigSource]
+ */
+export function isCopyLeadDetail(detail, sigSource = "") {
+  if (isBinanceCopySigSource(sigSource)) return true;
+  if (!detail || typeof detail !== "object") return false;
+  if (isBinanceCopySigSource(detail.sig_source ?? detail.sigSource)) return true;
+  const st = detail.stat;
+  return isCopyLeadOfficialStat(st && typeof st === "object" ? st : null);
+}
+
+/** 前端/API 返回的 displayReady 缓存仍须过一遍展示层（避免旧口径 KPI 滞留）。 */
+export function enrichBloggerPayloadForClient(payload) {
+  if (!payload || typeof payload !== "object") return payload;
+  const raw = { ...payload };
+  delete raw.displayReady;
+  return enrichBloggerDetailForDisplay(raw);
 }
 
 export function enrichBloggerDetailForDisplay(detail) {
   if (!detail || typeof detail !== "object") return detail;
   const out = { ...detail };
-  const openRaw = Array.isArray(out.open) ? out.open : [];
-  const historyRaw = Array.isArray(out.history) ? out.history : [];
+  const copyLeadSeed = isCopyLeadDetail(out);
+  const stampCopy = (r) =>
+    copyLeadSeed && r && typeof r === "object"
+      ? sanitizeCopyLeadRowForDisplay(r)
+      : r;
+  const openRaw = (Array.isArray(out.open) ? out.open : []).map(stampCopy);
+  const historyRaw = (Array.isArray(out.history) ? out.history : []).map(stampCopy);
   const snaps =
     out.pnl_snapshots && typeof out.pnl_snapshots === "object"
       ? /** @type {Record<string, unknown>} */ (out.pnl_snapshots)
@@ -954,14 +1051,18 @@ export function enrichBloggerDetailForDisplay(detail) {
       ? /** @type {Record<string, unknown>} */ ({ ...snaps.latest })
       : null;
 
-  let open = openRaw.map((r) => reconcileBloggerRowYield({ ...r }));
+  let open = openRaw.map((r) =>
+    annotateBloggerRowYieldAnomaly(reconcileBloggerRowYield({ ...r })),
+  );
   let history = historyRaw.map((r) =>
     annotateBloggerRowYieldAnomaly(
       sanitizeHistoryRowCloseFields(reconcileBloggerRowYield({ ...r })),
     ),
   );
 
-  open = mergeBloggerRowsBySymbolOpenWindow(open);
+  open = mergeBloggerRowsBySymbolOpenWindow(
+    open.map((r) => annotateBloggerRowYieldAnomaly({ ...r })),
+  );
   history = mergeBloggerRowsBySymbolOpenWindow(
     history.map((r) => annotateBloggerRowYieldAnomaly({ ...r })),
   );
@@ -974,6 +1075,7 @@ export function enrichBloggerDetailForDisplay(detail) {
     snapRows = mergeBloggerRowsBySymbolOpenWindow(snapRows);
     let total = 0;
     for (const r of snapRows) {
+      if (!rowCountsForYieldStats(r)) continue;
       const p = Number(r.pnl_pct);
       if (Number.isFinite(p)) total += p;
     }
@@ -986,6 +1088,9 @@ export function enrichBloggerDetailForDisplay(detail) {
     open = applySnapshotPnlToOpenRows(open, snapRows);
   }
 
+  open = open.map((r) => annotateBloggerRowYieldAnomaly({ ...r }));
+  history = history.map((r) => annotateBloggerRowYieldAnomaly({ ...r }));
+
   out.open = open;
   out.history = history;
 
@@ -995,12 +1100,22 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (out.stat && typeof out.stat === "object") {
     const stat = { ...out.stat };
-    const anomN = history.filter((r) => r?.yield_anomaly).length;
+    const anomN =
+      history.filter((r) => r?.yield_anomaly).length +
+      open.filter((r) => r?.yield_anomaly).length;
     if (anomN > 0) {
       stat.yield_anomaly_count = anomN;
       stat.yield_anomaly_note = `${anomN} 笔价量异常已排除累计收益`;
     }
-    const copyOfficial = isCopyLeadOfficialStat(stat);
+    const copyOfficial = isCopyLeadOfficialStat(stat) || isCopyLeadDetail(out);
+    const plRaw = String(stat.pl ?? "").trim();
+    if (
+      copyOfficial &&
+      (/^\d+(\.\d+)?U$/i.test(plRaw) || (Number.isFinite(Number(plRaw)) && Number(plRaw) > 500))
+    ) {
+      const ratio = computeLocalPayoffRatio(history);
+      stat.pl = ratio != null ? String(ratio) : "–";
+    }
     if (history.length && !copyOfficial) {
       const ratio = computeLocalPayoffRatio(history);
       if (ratio != null) stat.pl = String(ratio);
@@ -1057,7 +1172,30 @@ export function enrichBloggerDetailForDisplay(detail) {
     const detailTotal = computeDetailTotalPnlPct(history, open, {
       snapshotTotal: snapTotal,
     });
-    if (detailTotal != null) stat.total_pnl_pct = detailTotal;
+    if (detailTotal != null) {
+      stat.total_pnl_pct = detailTotal;
+      if (copyOfficial) {
+        const r0 = Number(stat.r);
+        if (
+          !Number.isFinite(r0) ||
+          Math.abs(r0) > 500 ||
+          Math.abs(r0 - detailTotal) > Math.max(50, Math.abs(detailTotal) * 0.25)
+        ) {
+          stat.r = detailTotal;
+        }
+      } else {
+        const r0 = Number(stat.r);
+        const plStr = String(stat.pl ?? "");
+        if (
+          !Number.isFinite(r0) ||
+          Math.abs(r0) > 5000 ||
+          /^\d+(\.\d+)?U$/i.test(plStr.trim())
+        ) {
+          stat.r = detailTotal;
+          stat.pl = `${Math.round(detailTotal * 10) / 10}%`;
+        }
+      }
+    }
     out.stat = stat;
   }
 

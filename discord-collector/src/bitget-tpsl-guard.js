@@ -6,6 +6,7 @@ import { isLongDirection, isShortDirection } from "./card-direction.js";
 import { normalizeExecution } from "./discord-signal-execution.js";
 import { widenStopLossToMinPct } from "./card-liquidation-engine.js";
 import { envBool, envInt, envStr } from "./env-defaults.js";
+import { computeFixedLadderPrices } from "./fixed-ladder-exit.js";
 
 const LIQUIDATION_DEFAULT_TP_SL_PCT = 5;
 const LIQUIDATION_DEFAULT_TP_PCTS = [0.05, 0.08, 0.12];
@@ -910,16 +911,17 @@ export async function placeBitgetOpenWithPresets(client, p) {
       continue;
     }
 
-    const resolved = resolveOpenTpslPrices({
-      parsed: p.parsed ?? {},
-      executionJson: p.executionJson,
-      fillPrice: mark,
-      direction: p.direction,
-      initialSlPct: slPct,
-      contractMeta,
-      preserveSignalStop: true,
-      allowMissingTakeProfit: true,
-    });
+    // 固定规则：初始止损 = 当前标记价 ∓10%，忽略信号自带止损；不预设整仓止盈，
+    // 止盈由开仓后预挂的 +10% 减半 / +20% 剩余全平计划单负责。
+    const ladder = computeFixedLadderPrices(mark, p.direction || holdSide);
+    const resolved = {
+      stopLossStr: ladder
+        ? sanitizeBitgetTriggerPrice(ladder.stopLoss, contractMeta, 0, {
+            mode: bitgetPriceRoundMode(holdSide, "sl"),
+          }) || ladder.stopLoss
+        : "",
+      takeProfitStr: "",
+    };
     const presetPrices = sanitizeBitgetOpenPresetPrices({
       stopLossRaw: resolved.stopLossStr,
       takeProfitRaw: resolved.takeProfitStr,

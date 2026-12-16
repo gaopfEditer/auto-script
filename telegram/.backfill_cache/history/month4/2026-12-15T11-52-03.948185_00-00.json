@@ -1,0 +1,5736 @@
+{
+  "ok": true,
+  "replayMode": "trade_card_pusher",
+  "incrementalMode": true,
+  "forceFetch": false,
+  "forceReplay": false,
+  "incrementalTotals": {
+    "messagesFetchedNew": 24,
+    "messagesSkippedExisting": 0,
+    "messagesReplayed": 24,
+    "fetchGaps": 1
+  },
+  "period": "month4",
+  "periodDays": 120,
+  "fromMs": 1786967521465,
+  "toMs": 1797335521465,
+  "generatedAt": "2026-12-15T11:52:03.948185+00:00",
+  "configFile": "/Users/maotouying/frontend/code/1.operations/auto-script/telegram/backfill_groups.json",
+  "selectedChatIds": [
+    "-1006046756625"
+  ],
+  "groupCount": 1,
+  "groups": [
+    {
+      "chatId": "-1006046756625",
+      "name": "核動力鈔級玩家",
+      "avatar": "",
+      "ok": true,
+      "messageCount": 337,
+      "tradeLikeCount": 224,
+      "cardEmitCount": 182,
+      "parsedSignalCount": 182,
+      "symbols": {
+        "SNDK": 12,
+        "BTC": 9,
+        "PUMP": 8,
+        "RIVER": 8,
+        "AT": 8,
+        "ETH": 7,
+        "SKHYNIX": 7,
+        "PONS": 6,
+        "SOL": 6,
+        "ENA": 6,
+        "ICNT": 5,
+        "待补充": 5,
+        "FIGHT": 5,
+        "PEPE": 5,
+        "MU": 5,
+        "STRK": 5,
+        "GRASS": 4,
+        "MMT": 4,
+        "HYPE": 4,
+        "ANT": 4
+      },
+      "samples": [
+        {
+          "phase": "initial",
+          "symbol": "ICNT",
+          "direction": "多",
+          "at": "2026-11-30T02:12:58+00:00",
+          "preview": "#ICNT 市價多 進場：0.34"
+        },
+        {
+          "phase": "update",
+          "symbol": "ICNT",
+          "direction": "多",
+          "at": "2026-11-30T02:14:40+00:00",
+          "preview": "止盈：0.357—0.3753—0.4086 止损：0.3226 #ICNT 市價多 進場：0.34"
+        },
+        {
+          "phase": "full",
+          "symbol": "WLFI",
+          "direction": "多",
+          "at": "2026-11-30T02:23:22+00:00",
+          "preview": "#WLFI 市价多 进场：0.01336 止盈：0.357—0.3753—0.4086 止損：0.3226"
+        },
+        {
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "at": "2026-11-30T02:26:11+00:00",
+          "preview": "#BTC 轻仓市价多 ✅止盈：61000-62100 ❌止损：59000 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 59900-59800"
+        },
+        {
+          "phase": "full",
+          "symbol": "GRASS",
+          "direction": "多",
+          "at": "2026-11-30T02:28:12+00:00",
+          "preview": "#GRASS 轻仓市价多 ✅止盈：0.3572-0.3711 ❌止损：0.3345 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 進場 :0.34746"
+        },
+        {
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "at": "2026-11-30T03:19:11+00:00",
+          "preview": "#MMT 轻仓市价多 0.1277 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 頭倉先進，留個補倉位置"
+        },
+        {
+          "phase": "full",
+          "symbol": "JUP",
+          "direction": "空",
+          "at": "2026-11-30T03:28:19+00:00",
+          "preview": "#JUP 轻仓市价空 ✅止盈：0.2423-0.2323 ❌止损：0.2586 止盈：0.01419-0.01484-0.01578 止損：0.01248 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119 進場 :0.2493"
+        },
+        {
+          "phase": "full",
+          "symbol": "PONS",
+          "direction": "多",
+          "at": "2026-11-30T03:51:57+00:00",
+          "preview": "#PONS 市价多 0.1186 Tp1完成✅ 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119"
+        }
+      ],
+      "cards": [
+        {
+          "digest": "4a75fac8e3d2b67faa19",
+          "msgId": 122,
+          "phase": "initial",
+          "symbol": "ICNT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:12:58+00:00",
+          "at": "2026-11-30T02:12:58+00:00",
+          "entry": "0.34",
+          "stopLoss": "0.32",
+          "targets": [
+            "0.37"
+          ],
+          "preview": "#ICNT 市價多 進場：0.34",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "long",
+            "entry": "0.34",
+            "stopLoss": "0.32",
+            "targets": [
+              "0.37"
+            ],
+            "signalAt": "2026-11-30T02:12:58Z",
+            "body": "#ICNT 市價多 進場：0.34",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:122"
+          }
+        },
+        {
+          "digest": "dc9e4229163efe2dd98c",
+          "msgId": 123,
+          "phase": "update",
+          "symbol": "ICNT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:14:40+00:00",
+          "at": "2026-11-30T02:14:40+00:00",
+          "entry": "0.34",
+          "stopLoss": "0.3226",
+          "targets": [
+            "0.357",
+            "0.3753",
+            "0.4086"
+          ],
+          "preview": "止盈：0.357—0.3753—0.4086 止损：0.3226 #ICNT 市價多 進場：0.34",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "long",
+            "entry": "0.34",
+            "stopLoss": "0.3226",
+            "targets": [
+              "0.357",
+              "0.3753",
+              "0.4086"
+            ],
+            "signalAt": "2026-11-30T02:14:40Z",
+            "body": "止盈：0.357—0.3753—0.4086\n止损：0.3226\n#ICNT 市價多 進場：0.34",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:123,122"
+          }
+        },
+        {
+          "digest": "dcd95b0602e16641a1a8",
+          "msgId": 124,
+          "phase": "full",
+          "symbol": "WLFI",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:23:22+00:00",
+          "at": "2026-11-30T02:23:22+00:00",
+          "entry": "0.01336",
+          "stopLoss": "0.3226",
+          "targets": [
+            "0.357",
+            "0.3753",
+            "0.4086"
+          ],
+          "preview": "#WLFI 市价多 进场：0.01336 止盈：0.357—0.3753—0.4086 止損：0.3226",
+          "cardPayload": {
+            "symbol": "WLFI",
+            "direction": "long",
+            "entry": "0.01336",
+            "stopLoss": "0.3226",
+            "targets": [
+              "0.357",
+              "0.3753",
+              "0.4086"
+            ],
+            "signalAt": "2026-11-30T02:23:22Z",
+            "body": "#WLFI  市价多 进场：0.01336\n止盈：0.357—0.3753—0.4086\n止損：0.3226",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:124,123"
+          }
+        },
+        {
+          "digest": "6ae6204224b4a44ca0fe",
+          "msgId": 126,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:26:11+00:00",
+          "at": "2026-11-30T02:26:11+00:00",
+          "entry": "市价",
+          "stopLoss": "59000",
+          "targets": [
+            "61000",
+            "62100"
+          ],
+          "preview": "#BTC 轻仓市价多 ✅止盈：61000-62100 ❌止损：59000 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 59900-59800",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "59000",
+            "targets": [
+              "61000",
+              "62100"
+            ],
+            "signalAt": "2026-11-30T02:26:11Z",
+            "body": "#BTC 轻仓市价多\n✅止盈：61000-62100\n❌止损：59000\n止盈：0.357—0.3753—0.4086\n止損：0.3226\n止盈：0.01419-0.01484-0.01578\n止損：0.01248",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:126,125,123"
+          }
+        },
+        {
+          "digest": "b2e9eeaad552e5410633",
+          "msgId": 127,
+          "phase": "full",
+          "symbol": "GRASS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T02:28:12+00:00",
+          "at": "2026-11-30T02:28:12+00:00",
+          "entry": "市价",
+          "stopLoss": "0.3345",
+          "targets": [
+            "0.3572",
+            "0.3711"
+          ],
+          "preview": "#GRASS 轻仓市价多 ✅止盈：0.3572-0.3711 ❌止损：0.3345 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 進場 :0.34746",
+          "cardPayload": {
+            "symbol": "GRASS",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.3345",
+            "targets": [
+              "0.3572",
+              "0.3711"
+            ],
+            "signalAt": "2026-11-30T02:28:12Z",
+            "body": "#GRASS 轻仓市价多\n✅止盈：0.3572-0.3711\n❌止损：0.3345\n止盈：0.357—0.3753—0.4086\n止損：0.3226\n止盈：0.01419-0.01484-0.01578\n止損：0.01248",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:127,125,123"
+          }
+        },
+        {
+          "digest": "014f5139c39634c9faf6",
+          "msgId": 131,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T03:19:11+00:00",
+          "at": "2026-11-30T03:19:11+00:00",
+          "entry": "0.1277",
+          "stopLoss": "0.01248",
+          "targets": [
+            "0.01419",
+            "0.01484",
+            "0.01578"
+          ],
+          "preview": "#MMT 轻仓市价多 0.1277 止盈：0.357—0.3753—0.4086 止損：0.3226 止盈：0.01419-0.01484-0.01578 止損：0.01248 頭倉先進，留個補倉位置",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "0.1277",
+            "stopLoss": "0.01248",
+            "targets": [
+              "0.01419",
+              "0.01484",
+              "0.01578"
+            ],
+            "signalAt": "2026-11-30T03:19:11Z",
+            "body": "#MMT 轻仓市价多 0.1277\n止盈：0.357—0.3753—0.4086\n止損：0.3226\n止盈：0.01419-0.01484-0.01578\n止損：0.01248",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:131,125,123"
+          }
+        },
+        {
+          "digest": "d1ef39c685c741b9fb6a",
+          "msgId": 134,
+          "phase": "full",
+          "symbol": "JUP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T03:28:19+00:00",
+          "at": "2026-11-30T03:28:19+00:00",
+          "entry": "市价",
+          "stopLoss": "0.2586",
+          "targets": [
+            "0.2423",
+            "0.2323"
+          ],
+          "preview": "#JUP 轻仓市价空 ✅止盈：0.2423-0.2323 ❌止损：0.2586 止盈：0.01419-0.01484-0.01578 止損：0.01248 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119 進場 :0.2493",
+          "cardPayload": {
+            "symbol": "JUP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.2586",
+            "targets": [
+              "0.2423",
+              "0.2323"
+            ],
+            "signalAt": "2026-11-30T03:28:19Z",
+            "body": "#JUP 轻仓市价空\n✅止盈：0.2423-0.2323\n❌止损：0.2586\n止盈：0.01419-0.01484-0.01578\n止損：0.01248\n止盈：0.133-0.1407-0.154\n止損：0.119",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:134,133,125"
+          }
+        },
+        {
+          "digest": "8856f65589957cbf20fb",
+          "msgId": 135,
+          "phase": "full",
+          "symbol": "PONS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T03:51:57+00:00",
+          "at": "2026-11-30T03:51:57+00:00",
+          "entry": "0.1186",
+          "stopLoss": "0.119",
+          "targets": [
+            "0.133",
+            "0.1407",
+            "0.154"
+          ],
+          "preview": "#PONS 市价多 0.1186 Tp1完成✅ 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "long",
+            "entry": "0.1186",
+            "stopLoss": "0.119",
+            "targets": [
+              "0.133",
+              "0.1407",
+              "0.154"
+            ],
+            "signalAt": "2026-11-30T03:51:57Z",
+            "body": "#PONS 市价多 0.1186\nTp1完成✅\n止盈：0.133-0.1407-0.154\n止損：0.119",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:135,133,132"
+          }
+        },
+        {
+          "digest": "1fc4556d78604b9e432c",
+          "msgId": 139,
+          "phase": "full",
+          "symbol": "ANTHROPIC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-11-30T06:14:26+00:00",
+          "at": "2026-11-30T06:14:26+00:00",
+          "entry": "市价",
+          "stopLoss": "93",
+          "targets": [
+            "97.4",
+            "100"
+          ],
+          "preview": "#anthropic ANT轻仓市价多 ✅止盈：97.4-100 ❌止损：93 Tp1完成✅ 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119 止盈：0.1234-0.1306-0.143 止損：0.1138 95.1-95.5",
+          "cardPayload": {
+            "symbol": "ANTHROPIC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "93",
+            "targets": [
+              "97.4",
+              "100"
+            ],
+            "signalAt": "2026-11-30T06:14:26Z",
+            "body": "#anthropic  ANT轻仓市价多\n✅止盈：97.4-100\n❌止损：93\nTp1完成✅\n止盈：0.133-0.1407-0.154\n止損：0.119\n止盈：0.1234-0.1306-0.143\n止損：0.1138",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:139,136,133,132"
+          }
+        },
+        {
+          "digest": "2f6848875621ddac0c75",
+          "msgId": 140,
+          "phase": "full",
+          "symbol": "HYPE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T06:16:49+00:00",
+          "at": "2026-11-30T06:16:49+00:00",
+          "entry": "市价",
+          "stopLoss": "69.336",
+          "targets": [
+            "64.97",
+            "62.29"
+          ],
+          "preview": "#HYPE 轻仓市价空 ✅止盈：64.97-62.29 ❌止损：69.336 補倉：0.123 止盈：0.133-0.1407-0.154 止損：0.119 止盈：0.1234-0.1306-0.143 止損：0.1138 進場 :66.841",
+          "cardPayload": {
+            "symbol": "HYPE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "69.336",
+            "targets": [
+              "64.97",
+              "62.29"
+            ],
+            "signalAt": "2026-11-30T06:16:49Z",
+            "body": "#HYPE 轻仓市价空\n✅止盈：64.97-62.29\n❌止损：69.336\n止盈：0.133-0.1407-0.154\n止損：0.119\n止盈：0.1234-0.1306-0.143\n止損：0.1138",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:140,136,133"
+          }
+        },
+        {
+          "digest": "bcec8f5c1f73c97b9216",
+          "msgId": 141,
+          "phase": "initial",
+          "symbol": "WLFI",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-11-30T06:23:28+00:00",
+          "at": "2026-11-30T06:23:28+00:00",
+          "entry": null,
+          "stopLoss": "0.1138",
+          "targets": [
+            "1拿下"
+          ],
+          "preview": "#WLFI TP1拿下",
+          "cardPayload": {
+            "symbol": "WLFI",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.1138",
+            "targets": [
+              "1拿下"
+            ],
+            "signalAt": "2026-11-30T06:23:28Z",
+            "body": "#WLFI TP1拿下",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:141,136,133,132"
+          }
+        },
+        {
+          "digest": "55b28a761b40c6ea700a",
+          "msgId": 144,
+          "phase": "update",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T08:21:56+00:00",
+          "at": "2026-11-30T08:21:56+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1635",
+            "1601"
+          ],
+          "preview": "#ETH 轻仓市价空 ✅止盈：1635-1601 ❌止损：1687 止盈：0.1234-0.1306-0.143 止損：0.1138 1660-1663",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1635",
+              "1601"
+            ],
+            "signalAt": "2026-11-30T08:21:56Z",
+            "body": "#ETH  轻仓市价空\n✅止盈：1635-1601\n❌止损：1687\n止盈：0.1234-0.1306-0.143\n止損：0.1138",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:144,136"
+          }
+        },
+        {
+          "digest": "cf860e01d5e57b122fd1",
+          "msgId": 144,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T08:21:56+00:00",
+          "at": "2026-11-30T08:21:56+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1635",
+            "1601"
+          ],
+          "preview": "#ETH 轻仓市价空 ✅止盈：1635-1601 ❌止损：1687 止盈：0.1234-0.1306-0.143 止損：0.1138 1660-1663",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1635",
+              "1601"
+            ],
+            "signalAt": "2026-11-30T08:21:56Z",
+            "body": "#ETH  轻仓市价空\n✅止盈：1635-1601\n❌止损：1687\n止盈：0.1234-0.1306-0.143\n止損：0.1138",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:144,136"
+          }
+        },
+        {
+          "digest": "fd98f616846653ec389e",
+          "msgId": 147,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T10:01:43+00:00",
+          "at": "2026-11-30T10:01:43+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1順利完成✅"
+          ],
+          "preview": "#ETH 輕倉市價空 1660-1663 ✅止盈：1635-1601 ❌止損：1687 Tp1順利完成✅",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1順利完成✅"
+            ],
+            "signalAt": "2026-11-30T10:01:43Z",
+            "body": "#ETH  輕倉市價空\n✅止盈：1635-1601\n❌止損：1687\nTp1順利完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:147,144"
+          }
+        },
+        {
+          "digest": "69f1364333b05f1ad391",
+          "msgId": 149,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T10:55:05+00:00",
+          "at": "2026-11-30T10:55:05+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 #ETH 輕倉市價空 1660-1663 ✅止盈：1635-1601 ❌止損：1687 Tp1順利完成✅",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-11-30T10:55:05Z",
+            "body": "tp1減仓止盈\n#ETH  輕倉市價空\n✅止盈：1635-1601\n❌止損：1687\nTp1順利完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:149,147,144"
+          }
+        },
+        {
+          "digest": "fba058750dfe5e23b1ea",
+          "msgId": 151,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T12:03:26+00:00",
+          "at": "2026-11-30T12:03:26+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1完成"
+          ],
+          "preview": "#ETH 輕倉市價空 1660-1663 ✅止盈：1635-1601 ❌止損：1687 Tp1順利完成✅ tp1減倉止盈 暴跌！tp1完成",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1完成"
+            ],
+            "signalAt": "2026-11-30T12:03:26Z",
+            "body": "#ETH  輕倉市價空\n✅止盈：1635-1601\n❌止損：1687\nTp1順利完成✅\ntp1減倉止盈\n暴跌！tp1完成",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:151,149,147,144"
+          }
+        },
+        {
+          "digest": "c8f5f9a03e3c9777285d",
+          "msgId": 153,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T14:00:51+00:00",
+          "at": "2026-11-30T14:00:51+00:00",
+          "entry": "市价",
+          "stopLoss": "1687",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 #ETH 輕倉市價空 1660-1663 ✅止盈：1635-1601 ❌止損：1687 Tp1順利完成✅ 暴跌！tp1完成",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "1687",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-11-30T14:00:51Z",
+            "body": "tp1減仓止盈\n#ETH  輕倉市價空\n✅止盈：1635-1601\n❌止損：1687\nTp1順利完成✅\n暴跌！tp1完成",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:153,151,149,147,144"
+          }
+        },
+        {
+          "digest": "4854ac928f3a92407a9a",
+          "msgId": 154,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-11-30T14:54:23+00:00",
+          "at": "2026-11-30T14:54:23+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2"
+          ],
+          "preview": "tp2止盈 五倍",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "short",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-11-30T14:54:23Z",
+            "body": "tp2止盈  五倍",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:154,153,151,149,147"
+          }
+        },
+        {
+          "digest": "94b83f8564b6435984f6",
+          "msgId": 155,
+          "phase": "update",
+          "symbol": null,
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T01:21:59+00:00",
+          "at": "2026-12-01T01:21:59+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "2"
+          ],
+          "preview": "Tp1順利完成✅ tp1減倉止盈 暴跌！tp1完成 tp2止盈 五倍 五倍tp2止盈 可留底倉設成本損繼續持有",
+          "cardPayload": {
+            "symbol": "",
+            "direction": "short",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-01T01:21:59Z",
+            "body": "Tp1順利完成✅\ntp1減倉止盈\n暴跌！tp1完成\ntp2止盈  五倍\n五倍tp2止盈 可留底倉設成本損繼續持有",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:154,153,151,149,147"
+          }
+        },
+        {
+          "digest": "8025c4388f76c46ab53c",
+          "msgId": 156,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T01:49:46+00:00",
+          "at": "2026-12-01T01:49:46+00:00",
+          "entry": "市价",
+          "stopLoss": "60400",
+          "targets": [
+            "58500",
+            "57300"
+          ],
+          "preview": "#BTC 轻仓市价空 ✅止盈：58500-57300 ❌止损：60400 59500-59200",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "60400",
+            "targets": [
+              "58500",
+              "57300"
+            ],
+            "signalAt": "2026-12-01T01:49:46Z",
+            "body": "#BTC  轻仓市价空\n✅止盈：58500-57300\n❌止损：60400",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:156"
+          }
+        },
+        {
+          "digest": "43caee858676d33afa5b",
+          "msgId": 157,
+          "phase": "initial",
+          "symbol": "FIGHT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T01:59:31+00:00",
+          "at": "2026-12-01T01:59:31+00:00",
+          "entry": "0.018362",
+          "stopLoss": "0.01928",
+          "targets": [
+            "0.016526"
+          ],
+          "preview": "#FIGHT 市價空 進場：0.018362",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "short",
+            "entry": "0.018362",
+            "stopLoss": "0.01928",
+            "targets": [
+              "0.016526"
+            ],
+            "signalAt": "2026-12-01T01:59:31Z",
+            "body": "#FIGHT  市價空  進場：0.018362",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:157"
+          }
+        },
+        {
+          "digest": "a272ace973952f58c608",
+          "msgId": 157,
+          "phase": "full",
+          "symbol": "FIGHT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T01:59:31+00:00",
+          "at": "2026-12-01T01:59:31+00:00",
+          "entry": "0.018362",
+          "stopLoss": "0.01928",
+          "targets": [
+            "2"
+          ],
+          "preview": "#FIGHT 市价空 进场：0.018362 tp1減倉止盈 暴跌！tp1完成 tp2止盈 五倍 五倍tp2止盈 可留底倉設成本損繼續持有",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "short",
+            "entry": "0.018362",
+            "stopLoss": "0.01928",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-01T01:59:31Z",
+            "body": "#FIGHT  市价空  进场：0.018362\ntp1減倉止盈\n暴跌！tp1完成\ntp2止盈  五倍\n五倍tp2止盈 可留底倉設成本損繼續持有",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:157,155,154,153,151"
+          }
+        },
+        {
+          "digest": "1a0b7cdfc380d0986acf",
+          "msgId": 158,
+          "phase": "update",
+          "symbol": "FIGHT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T02:01:42+00:00",
+          "at": "2026-12-01T02:01:42+00:00",
+          "entry": "0.018362",
+          "stopLoss": "0.019914",
+          "targets": [
+            "0.013818",
+            "0.015532",
+            "0.016937"
+          ],
+          "preview": "止盈：0.016937-0.015532-0.013818 止损：0.019914 #FIGHT 市價空 進場：0.018362",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "short",
+            "entry": "0.018362",
+            "stopLoss": "0.019914",
+            "targets": [
+              "0.013818",
+              "0.015532",
+              "0.016937"
+            ],
+            "signalAt": "2026-12-01T02:01:42Z",
+            "body": "止盈：0.016937-0.015532-0.013818\n止损：0.019914\n#FIGHT  市價空  進場：0.018362",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:158,157"
+          }
+        },
+        {
+          "digest": "bf85df735a28d79475cc",
+          "msgId": 159,
+          "phase": "full",
+          "symbol": "MANTRA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:03:02+00:00",
+          "at": "2026-12-01T02:03:02+00:00",
+          "entry": "0.002213",
+          "stopLoss": "0.019914",
+          "targets": [
+            "0.013818",
+            "0.015532",
+            "0.016937"
+          ],
+          "preview": "#MANTRA 轻仓市价多 0.002213 止盈：0.016937-0.015532-0.013818 止損：0.019914",
+          "cardPayload": {
+            "symbol": "MANTRA",
+            "direction": "long",
+            "entry": "0.002213",
+            "stopLoss": "0.019914",
+            "targets": [
+              "0.013818",
+              "0.015532",
+              "0.016937"
+            ],
+            "signalAt": "2026-12-01T02:03:02Z",
+            "body": "#MANTRA 轻仓市价多 0.002213\n止盈：0.016937-0.015532-0.013818\n止損：0.019914",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:159,158"
+          }
+        },
+        {
+          "digest": "778daef8eede4ae111d4",
+          "msgId": 164,
+          "phase": "full",
+          "symbol": "VANA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:12:46+00:00",
+          "at": "2026-12-01T02:12:46+00:00",
+          "entry": "0.5966",
+          "stopLoss": "0.5668",
+          "targets": [
+            "0.00231",
+            "0.00244",
+            "0.00267"
+          ],
+          "preview": "#VANA 轻仓市价多 进场：0.5966 止盈：0.016937-0.015532-0.013818 止損：0.019914 止盈：0.00231-0.00244-0.00267 止損：0.002126 止損剛剛打錯了，重新發了一下",
+          "cardPayload": {
+            "symbol": "VANA",
+            "direction": "long",
+            "entry": "0.5966",
+            "stopLoss": "0.5668",
+            "targets": [
+              "0.00231",
+              "0.00244",
+              "0.00267"
+            ],
+            "signalAt": "2026-12-01T02:12:46Z",
+            "body": "#VANA 轻仓市价多 进场：0.5966\n止盈：0.016937-0.015532-0.013818\n止損：0.019914\n止盈：0.00231-0.00244-0.00267\n止損：0.002126\n止損剛剛打錯了，重新發了一下",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:164,162,161,158"
+          }
+        },
+        {
+          "digest": "d05db7850b1acc4986fe",
+          "msgId": 167,
+          "phase": "full",
+          "symbol": "SOXL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T02:48:17+00:00",
+          "at": "2026-12-01T02:48:17+00:00",
+          "entry": "市价",
+          "stopLoss": "39.9",
+          "targets": [
+            "43.8",
+            "46.7"
+          ],
+          "preview": "#SOXL 轻仓市价多 ✅止盈：43.8-46.7 ❌止损：39.9 止盈：0.016937-0.015532-0.013818 止損：0.019914 止盈：0.00231-0.00244-0.00267 止損：0.002126 止損剛剛打錯了，重新發了一下 止盈：0.6252—0.6586—0.7171 止損：0…",
+          "cardPayload": {
+            "symbol": "SOXL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "39.9",
+            "targets": [
+              "43.8",
+              "46.7"
+            ],
+            "signalAt": "2026-12-01T02:48:17Z",
+            "body": "#SOXL 轻仓市价多\n✅止盈：43.8-46.7\n❌止损：39.9\n止盈：0.016937-0.015532-0.013818\n止損：0.019914\n止盈：0.00231-0.00244-0.00267\n止損：0.002126\n止損剛剛打錯了，重新發了一下\n止盈：0.6252—0.6586—0.7171\n止損：0.5673",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:167,165,162,161,158"
+          }
+        },
+        {
+          "digest": "363c6fb90210527a4bc4",
+          "msgId": 171,
+          "phase": "full",
+          "symbol": "ETH",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T03:31:59+00:00",
+          "at": "2026-12-01T03:31:59+00:00",
+          "entry": "市价",
+          "stopLoss": "1674",
+          "targets": [
+            "1726",
+            "1762"
+          ],
+          "preview": "#ETH 1699-1704 轻仓市价多 止盈：1726-1762 止损：1674 止盈：0.00231-0.00244-0.00267 止損：0.002126 止損剛剛打錯了，重新發了一下 止盈：0.6252—0.6586—0.7171 止損：0.5673 翻倍浮盈中 注意利潤 重倉可手動tp1",
+          "cardPayload": {
+            "symbol": "ETH",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "1674",
+            "targets": [
+              "1726",
+              "1762"
+            ],
+            "signalAt": "2026-12-01T03:31:59Z",
+            "body": "#ETH\n1699-1704 轻仓市价多\n止盈：1726-1762\n止损：1674\n止盈：0.00231-0.00244-0.00267\n止損：0.002126\n止損剛剛打錯了，重新發了一下\n止盈：0.6252—0.6586—0.7171\n止損：0.5673",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:171,169,165,162,161"
+          }
+        },
+        {
+          "digest": "9b1c9afeb8bfb6889421",
+          "msgId": 173,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T04:20:25+00:00",
+          "at": "2026-12-01T04:20:25+00:00",
+          "entry": "市价",
+          "stopLoss": "0.003074",
+          "targets": [
+            "0.002895",
+            "0.002776"
+          ],
+          "preview": "#PUMP 0.002979 轻仓市价空 止盈：0.002895-0.002776 止损：0.003074 止盈：0.6252—0.6586—0.7171 止損：0.5673",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.003074",
+            "targets": [
+              "0.002895",
+              "0.002776"
+            ],
+            "signalAt": "2026-12-01T04:20:25Z",
+            "body": "#PUMP\n0.002979  轻仓市价空\n止盈：0.002895-0.002776\n止损：0.003074\n止盈：0.6252—0.6586—0.7171\n止損：0.5673",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:173,165"
+          }
+        },
+        {
+          "digest": "3bfcdecb58b0d4dbd196",
+          "msgId": 176,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-01T06:43:45+00:00",
+          "at": "2026-12-01T06:43:45+00:00",
+          "entry": "市价",
+          "stopLoss": "0.003074",
+          "targets": [
+            "1完成"
+          ],
+          "preview": "翻倍浮盈中 注意利潤 重倉可手動tp1 #PUMP 0.002979 輕倉市價空 止盈：0.002895-0.002776 止損：0.003074 Tp1完成",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.003074",
+            "targets": [
+              "1完成"
+            ],
+            "signalAt": "2026-12-01T06:43:45Z",
+            "body": "#PUMP\n0.002979  輕倉市價空\n止盈：0.002895-0.002776\n止損：0.003074\nTp1完成",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:176,173,169"
+          }
+        },
+        {
+          "digest": "c0d246cd1e0b6a51290a",
+          "msgId": 177,
+          "phase": "full",
+          "symbol": "PI",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T07:11:29+00:00",
+          "at": "2026-12-01T07:11:29+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0466",
+          "targets": [
+            "0.0507",
+            "0.0536"
+          ],
+          "preview": "#PI 0.04864 轻仓市价多 止盈：0.0507-0.0536 止损：0.0466",
+          "cardPayload": {
+            "symbol": "PI",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0466",
+            "targets": [
+              "0.0507",
+              "0.0536"
+            ],
+            "signalAt": "2026-12-01T07:11:29Z",
+            "body": "#PI\n0.04864  轻仓市价多\n止盈：0.0507-0.0536\n止损：0.0466",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:177"
+          }
+        },
+        {
+          "digest": "5bb3bf2ac441410dea85",
+          "msgId": 179,
+          "phase": "full",
+          "symbol": "PONS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T08:43:39+00:00",
+          "at": "2026-12-01T08:43:39+00:00",
+          "entry": "0.11656",
+          "stopLoss": "0.11073",
+          "targets": [
+            "1完成"
+          ],
+          "preview": "#PONS 市价多 0.11656 Tp1完成",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "long",
+            "entry": "0.11656",
+            "stopLoss": "0.11073",
+            "targets": [
+              "1完成"
+            ],
+            "signalAt": "2026-12-01T08:43:39Z",
+            "body": "#PONS 市价多 0.11656\nTp1完成",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:179,176"
+          }
+        },
+        {
+          "digest": "5bb547234fe1924a7648",
+          "msgId": 179,
+          "phase": "initial",
+          "symbol": "PONS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T08:43:39+00:00",
+          "at": "2026-12-01T08:43:39+00:00",
+          "entry": "0.11656",
+          "stopLoss": "0.11073",
+          "targets": [
+            "0.12822"
+          ],
+          "preview": "#PONS 市價多 0.11656",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "long",
+            "entry": "0.11656",
+            "stopLoss": "0.11073",
+            "targets": [
+              "0.12822"
+            ],
+            "signalAt": "2026-12-01T08:43:39Z",
+            "body": "#PONS 市價多 0.11656",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:179"
+          }
+        },
+        {
+          "digest": "62de61081c43ce836307",
+          "msgId": 180,
+          "phase": "update",
+          "symbol": "PONS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T08:48:00+00:00",
+          "at": "2026-12-01T08:48:00+00:00",
+          "entry": "0.11656",
+          "stopLoss": "0.1116",
+          "targets": [
+            "0.12153",
+            "0.1283",
+            "0.1407"
+          ],
+          "preview": "止盈：0.12153-0.1283-0.1407 止损：0.1116 #PONS 市價多 0.11656",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "long",
+            "entry": "0.11656",
+            "stopLoss": "0.1116",
+            "targets": [
+              "0.12153",
+              "0.1283",
+              "0.1407"
+            ],
+            "signalAt": "2026-12-01T08:48:00Z",
+            "body": "止盈：0.12153-0.1283-0.1407\n止损：0.1116\n#PONS 市價多 0.11656",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:180,179"
+          }
+        },
+        {
+          "digest": "d905a5163e031ab1b50b",
+          "msgId": 182,
+          "phase": "full",
+          "symbol": "PONS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-01T09:07:10+00:00",
+          "at": "2026-12-01T09:07:10+00:00",
+          "entry": "0.11656",
+          "stopLoss": "0.1116",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "翻倍浮盈中 波動很大 重仓可tp1減仓止盈 Tp1完成 #PONS 市價多 0.11656 止盈：0.12153-0.1283-0.1407 止損：0.1116",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "long",
+            "entry": "0.11656",
+            "stopLoss": "0.1116",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-01T09:07:10Z",
+            "body": "翻倍浮盈中  波動很大  重仓可tp1減仓止盈\nTp1完成\n#PONS 市價多 0.11656\n止盈：0.12153-0.1283-0.1407\n止損：0.1116",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:182,180,179,176"
+          }
+        },
+        {
+          "digest": "3c5762f32d28211642cc",
+          "msgId": 188,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:01:18+00:00",
+          "at": "2026-12-02T02:01:18+00:00",
+          "entry": "市价",
+          "stopLoss": "58800",
+          "targets": [
+            "60600",
+            "61800"
+          ],
+          "preview": "#BTC 59600-59500 轻仓市价多 止盈：60600-61800 止损：58800 止盈：0.12153-0.1283-0.1407 止損：0.1116 翻倍浮盈中 波動很大 重倉可tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58800",
+            "targets": [
+              "60600",
+              "61800"
+            ],
+            "signalAt": "2026-12-02T02:01:18Z",
+            "body": "#BTC\n59600-59500 轻仓市价多\n止盈：60600-61800\n止损：58800\n止盈：0.12153-0.1283-0.1407\n止損：0.1116\n翻倍浮盈中  波動很大  重倉可tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:188,182,180"
+          }
+        },
+        {
+          "digest": "01b1ab21d19147674330",
+          "msgId": 190,
+          "phase": "full",
+          "symbol": "BTW",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-02T02:10:29+00:00",
+          "at": "2026-12-02T02:10:29+00:00",
+          "entry": "价：2.35355",
+          "stopLoss": "0.1116",
+          "targets": [
+            "0.12153",
+            "0.1283",
+            "0.1407"
+          ],
+          "preview": "#BTW 市价空 进场价：2.35355 止盈：0.12153-0.1283-0.1407 止損：0.1116",
+          "cardPayload": {
+            "symbol": "BTW",
+            "direction": "short",
+            "entry": "价：2.35355",
+            "stopLoss": "0.1116",
+            "targets": [
+              "0.12153",
+              "0.1283",
+              "0.1407"
+            ],
+            "signalAt": "2026-12-02T02:10:29Z",
+            "body": "#BTW 市价空  进场价：2.35355\n止盈：0.12153-0.1283-0.1407\n止損：0.1116",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:190,180"
+          }
+        },
+        {
+          "digest": "2876270fa07ace3a7e8a",
+          "msgId": 192,
+          "phase": "full",
+          "symbol": "EUL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:11:33+00:00",
+          "at": "2026-12-02T02:11:33+00:00",
+          "entry": "1.127",
+          "stopLoss": "1.071",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "#EUL 市价多 进场：1.127 翻倍浮盈中 波動很大 重倉可tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "EUL",
+            "direction": "long",
+            "entry": "1.127",
+            "stopLoss": "1.071",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-02T02:11:33Z",
+            "body": "#EUL 市价多 进场：1.127\n翻倍浮盈中  波動很大  重倉可tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:192,182"
+          }
+        },
+        {
+          "digest": "a9328bb3fbbf09c7d4a5",
+          "msgId": 192,
+          "phase": "initial",
+          "symbol": "EUL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:11:33+00:00",
+          "at": "2026-12-02T02:11:33+00:00",
+          "entry": "1.127",
+          "stopLoss": "1.071",
+          "targets": [
+            "1.24"
+          ],
+          "preview": "#EUL 市價多 進場：1.127",
+          "cardPayload": {
+            "symbol": "EUL",
+            "direction": "long",
+            "entry": "1.127",
+            "stopLoss": "1.071",
+            "targets": [
+              "1.24"
+            ],
+            "signalAt": "2026-12-02T02:11:33Z",
+            "body": "#EUL 市價多 進場：1.127",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:192"
+          }
+        },
+        {
+          "digest": "f4cf58b16bfae5454b96",
+          "msgId": 193,
+          "phase": "update",
+          "symbol": "EUL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:11:42+00:00",
+          "at": "2026-12-02T02:11:42+00:00",
+          "entry": "1.127",
+          "stopLoss": "1.009",
+          "targets": [
+            "1.185",
+            "1.239",
+            "1.361"
+          ],
+          "preview": "止盈：1.185—1.239—1.361 止损：1.009 #EUL 市價多 進場：1.127 補倉：1.068",
+          "cardPayload": {
+            "symbol": "EUL",
+            "direction": "long",
+            "entry": "1.127",
+            "stopLoss": "1.009",
+            "targets": [
+              "1.185",
+              "1.239",
+              "1.361"
+            ],
+            "signalAt": "2026-12-02T02:11:42Z",
+            "body": "止盈：1.185—1.239—1.361\n止损：1.009\n#EUL 市價多 進場：1.127",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:193,192"
+          }
+        },
+        {
+          "digest": "a51e82175b887497709e",
+          "msgId": 195,
+          "phase": "full",
+          "symbol": "MANTRA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:19:30+00:00",
+          "at": "2026-12-02T02:19:30+00:00",
+          "entry": "0.002164",
+          "stopLoss": "2.61625",
+          "targets": [
+            "1.45155",
+            "1.86975",
+            "2.10496"
+          ],
+          "preview": "#MANTRA 市价多 0.002164 補倉：1.068 止盈：1.185—1.239—1.361 止損：1.009 止盈：2.10496-1.86975-1.45155 止損：2.61625",
+          "cardPayload": {
+            "symbol": "MANTRA",
+            "direction": "long",
+            "entry": "0.002164",
+            "stopLoss": "2.61625",
+            "targets": [
+              "1.45155",
+              "1.86975",
+              "2.10496"
+            ],
+            "signalAt": "2026-12-02T02:19:30Z",
+            "body": "#MANTRA 市价多 0.002164\n止盈：1.185—1.239—1.361\n止損：1.009\n止盈：2.10496-1.86975-1.45155\n止損：2.61625",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:195,194,193"
+          }
+        },
+        {
+          "digest": "33c590a7df1decf805e7",
+          "msgId": 197,
+          "phase": "full",
+          "symbol": "ANTHROPIC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:21:54+00:00",
+          "at": "2026-12-02T02:21:54+00:00",
+          "entry": "市价",
+          "stopLoss": "105.7",
+          "targets": [
+            "110.8",
+            "114.7"
+          ],
+          "preview": "#anthropic ANT 107.9-108.3轻仓市价多 止盈：110.8-114.7 止损：105.7 補倉：1.068 止盈：1.185—1.239—1.361 止損：1.009 止盈：2.10496-1.86975-1.45155 止損：2.61625",
+          "cardPayload": {
+            "symbol": "ANTHROPIC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "105.7",
+            "targets": [
+              "110.8",
+              "114.7"
+            ],
+            "signalAt": "2026-12-02T02:21:54Z",
+            "body": "#anthropic  ANT\n107.9-108.3轻仓市价多\n止盈：110.8-114.7\n止损：105.7\n止盈：1.185—1.239—1.361\n止損：1.009\n止盈：2.10496-1.86975-1.45155\n止損：2.61625",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:197,194,193"
+          }
+        },
+        {
+          "digest": "bda15363e07b338a0ee3",
+          "msgId": 199,
+          "phase": "full",
+          "symbol": "APT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:31:53+00:00",
+          "at": "2026-12-02T02:31:53+00:00",
+          "entry": "市价",
+          "stopLoss": "0.3643",
+          "targets": [
+            "0.3890",
+            "0.4042"
+          ],
+          "preview": "#APT 0.3785 轻仓市价多 止盈：0.3890-0.4042 止损：0.3643 補倉：1.068 止盈：1.185—1.239—1.361 止損：1.009 止盈：2.10496-1.86975-1.45155 止損：2.61625 止盈：0.002256-0.002386-0.00261 止損：0.002…",
+          "cardPayload": {
+            "symbol": "APT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.3643",
+            "targets": [
+              "0.3890",
+              "0.4042"
+            ],
+            "signalAt": "2026-12-02T02:31:53Z",
+            "body": "#APT\n0.3785  轻仓市价多\n止盈：0.3890-0.4042\n止损：0.3643\n止盈：1.185—1.239—1.361\n止損：1.009\n止盈：2.10496-1.86975-1.45155\n止損：2.61625\n止盈：0.002256-0.002386-0.00261\n止損：0.002072",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:199,198,194,193"
+          }
+        },
+        {
+          "digest": "a84d1af19e3bc3303463",
+          "msgId": 202,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T02:40:32+00:00",
+          "at": "2026-12-02T02:40:32+00:00",
+          "entry": "市价",
+          "stopLoss": "776.46",
+          "targets": [
+            "829.16",
+            "861.42"
+          ],
+          "preview": "#ZEC 806.58 轻仓市价多 止盈：829.16-861.42 止损：776.46 補倉：1.068 止盈：1.185—1.239—1.361 止損：1.009 止盈：2.10496-1.86975-1.45155 止損：2.61625 止盈：0.002256-0.002386-0.00261 止損：0.002…",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "776.46",
+            "targets": [
+              "829.16",
+              "861.42"
+            ],
+            "signalAt": "2026-12-02T02:40:32Z",
+            "body": "#ZEC\n806.58  轻仓市价多\n止盈：829.16-861.42\n止损：776.46\n止盈：1.185—1.239—1.361\n止損：1.009\n止盈：2.10496-1.86975-1.45155\n止損：2.61625\n止盈：0.002256-0.002386-0.00261\n止損：0.002072",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:202,198,194,193"
+          }
+        },
+        {
+          "digest": "2410fcd02c5bf6655ccf",
+          "msgId": 206,
+          "phase": "full",
+          "symbol": "PEPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T06:53:32+00:00",
+          "at": "2026-12-02T06:53:32+00:00",
+          "entry": "市价",
+          "stopLoss": "0,000003322",
+          "targets": [
+            "0.000003547",
+            "0.000003685"
+          ],
+          "preview": "#PEPE 0.0000034507 轻仓市价多 止盈：0.000003547-0.000003685 止损：0,000003322 止盈：0.002256-0.002386-0.00261 止損：0.002072",
+          "cardPayload": {
+            "symbol": "PEPE",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0,000003322",
+            "targets": [
+              "0.000003547",
+              "0.000003685"
+            ],
+            "signalAt": "2026-12-02T06:53:32Z",
+            "body": "#PEPE\n0.0000034507 轻仓市价多\n止盈：0.000003547-0.000003685\n止损：0,000003322\n止盈：0.002256-0.002386-0.00261\n止損：0.002072",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:206,198"
+          }
+        },
+        {
+          "digest": "db517dd6ef91bac833ef",
+          "msgId": 208,
+          "phase": "full",
+          "symbol": "PEPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T08:02:29+00:00",
+          "at": "2026-12-02T08:02:29+00:00",
+          "entry": "市价",
+          "stopLoss": "0,000003322",
+          "targets": [
+            "1",
+            "減仓"
+          ],
+          "preview": "兩倍 手動tp1 減仓止盈 #PEPE 0.0000034507 輕倉市價多 止盈：0.000003547-0.000003685 止損：0,000003322",
+          "cardPayload": {
+            "symbol": "PEPE",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0,000003322",
+            "targets": [
+              "1",
+              "減仓"
+            ],
+            "signalAt": "2026-12-02T08:02:29Z",
+            "body": "兩倍  手動tp1 減仓止盈\n#PEPE\n0.0000034507 輕倉市價多\n止盈：0.000003547-0.000003685\n止損：0,000003322",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:208,206"
+          }
+        },
+        {
+          "digest": "0decc1ff859f31e344fc",
+          "msgId": 210,
+          "phase": "initial",
+          "symbol": "LISTA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T09:24:07+00:00",
+          "at": "2026-12-02T09:24:07+00:00",
+          "entry": "0.09024",
+          "stopLoss": "0.08573",
+          "targets": [
+            "0.09926"
+          ],
+          "preview": "#LISTA 市價多 0.09024",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "long",
+            "entry": "0.09024",
+            "stopLoss": "0.08573",
+            "targets": [
+              "0.09926"
+            ],
+            "signalAt": "2026-12-02T09:24:07Z",
+            "body": "#LISTA 市價多 0.09024",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:210"
+          }
+        },
+        {
+          "digest": "c0632f5aa5cb52d6eb7c",
+          "msgId": 210,
+          "phase": "full",
+          "symbol": "LISTA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T09:24:07+00:00",
+          "at": "2026-12-02T09:24:07+00:00",
+          "entry": "0.09024",
+          "stopLoss": "0.08573",
+          "targets": [
+            "1",
+            "減仓"
+          ],
+          "preview": "#LISTA 市价多 0.09024 兩倍 手動tp1 減倉止盈",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "long",
+            "entry": "0.09024",
+            "stopLoss": "0.08573",
+            "targets": [
+              "1",
+              "減仓"
+            ],
+            "signalAt": "2026-12-02T09:24:07Z",
+            "body": "#LISTA 市价多 0.09024\n兩倍  手動tp1 減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:210,208"
+          }
+        },
+        {
+          "digest": "d5c84a83859e1fae09c5",
+          "msgId": 211,
+          "phase": "update",
+          "symbol": "LISTA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T09:27:13+00:00",
+          "at": "2026-12-02T09:27:13+00:00",
+          "entry": "0.09024",
+          "stopLoss": "0.0868",
+          "targets": [
+            "0.09398",
+            "0.0995",
+            "0.109"
+          ],
+          "preview": "止盈：0.09398-0.0995-0.109 止损：0.0868 #LISTA 市價多 0.09024",
+          "cardPayload": {
+            "symbol": "LISTA",
+            "direction": "long",
+            "entry": "0.09024",
+            "stopLoss": "0.0868",
+            "targets": [
+              "0.09398",
+              "0.0995",
+              "0.109"
+            ],
+            "signalAt": "2026-12-02T09:27:13Z",
+            "body": "止盈：0.09398-0.0995-0.109\n止损：0.0868\n#LISTA 市價多 0.09024",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:211,210"
+          }
+        },
+        {
+          "digest": "2c0f2dfd447791a1bcb6",
+          "msgId": 212,
+          "phase": "full",
+          "symbol": "HYPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-02T14:54:51+00:00",
+          "at": "2026-12-02T14:54:51+00:00",
+          "entry": "市价",
+          "stopLoss": "64.8",
+          "targets": [
+            "68.8",
+            "71.7"
+          ],
+          "preview": "#HYPE 66.8-67.3 轻仓市价多 止盈：68.8-71.7 止损：64.8 兩倍 手動tp1 減倉止盈 止盈：0.09398-0.0995-0.109 止損：0.0868",
+          "cardPayload": {
+            "symbol": "HYPE",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "64.8",
+            "targets": [
+              "68.8",
+              "71.7"
+            ],
+            "signalAt": "2026-12-02T14:54:51Z",
+            "body": "#HYPE\n66.8-67.3 轻仓市价多\n止盈：68.8-71.7\n止损：64.8\n兩倍  手動tp1 減倉止盈\n止盈：0.09398-0.0995-0.109\n止損：0.0868",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:212,211,208"
+          }
+        },
+        {
+          "digest": "e6b1d977c5ffc392fcc9",
+          "msgId": 214,
+          "phase": "full",
+          "symbol": "HYPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T00:26:01+00:00",
+          "at": "2026-12-03T00:26:01+00:00",
+          "entry": "市价",
+          "stopLoss": "64.8",
+          "targets": [
+            "2"
+          ],
+          "preview": "兩倍 手動tp1 減倉止盈 止盈：0.09398-0.0995-0.109 止損：0.0868 #HYPE 66.8-67.3 輕倉市價多 止盈：68.8-71.7 止損：64.8 六倍直達tp2",
+          "cardPayload": {
+            "symbol": "HYPE",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "64.8",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-03T00:26:01Z",
+            "body": "兩倍  手動tp1 減倉止盈\n止盈：0.09398-0.0995-0.109\n止損：0.0868\n#HYPE\n66.8-67.3 輕倉市價多\n止盈：68.8-71.7\n止損：64.8",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:214,212,211,208"
+          }
+        },
+        {
+          "digest": "e267af005e757bc2e6b1",
+          "msgId": 215,
+          "phase": "full",
+          "symbol": "NVDA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T02:01:43+00:00",
+          "at": "2026-12-03T02:01:43+00:00",
+          "entry": "152.03",
+          "stopLoss": "0.0868",
+          "targets": [
+            "2"
+          ],
+          "preview": "#NVDA 市价多 152.03 兩倍 手動tp1 減倉止盈 止盈：0.09398-0.0995-0.109 止損：0.0868 六倍直達tp2",
+          "cardPayload": {
+            "symbol": "NVDA",
+            "direction": "long",
+            "entry": "152.03",
+            "stopLoss": "0.0868",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-03T02:01:43Z",
+            "body": "#NVDA 市价多 152.03\n兩倍  手動tp1 減倉止盈\n止盈：0.09398-0.0995-0.109\n止損：0.0868",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:215,214,211,208"
+          }
+        },
+        {
+          "digest": "73434db3d01ff292bf0f",
+          "msgId": 217,
+          "phase": "full",
+          "symbol": "BILL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T02:31:00+00:00",
+          "at": "2026-12-03T02:31:00+00:00",
+          "entry": "0.005466",
+          "stopLoss": "149",
+          "targets": [
+            "155.26",
+            "159.8",
+            "1167.7"
+          ],
+          "preview": "#BILL 轻仓市价多 进场：0.005466 止盈：0.09398-0.0995-0.109 止損：0.0868 止盈：155.26-159.8-1167.7 止損：149",
+          "cardPayload": {
+            "symbol": "BILL",
+            "direction": "long",
+            "entry": "0.005466",
+            "stopLoss": "149",
+            "targets": [
+              "155.26",
+              "159.8",
+              "1167.7"
+            ],
+            "signalAt": "2026-12-03T02:31:00Z",
+            "body": "#BILL 轻仓市价多 进场：0.005466\n止盈：0.09398-0.0995-0.109\n止損：0.0868\n止盈：155.26-159.8-1167.7\n止損：149",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:217,216,211"
+          }
+        },
+        {
+          "digest": "c36df4715eca1f7d4169",
+          "msgId": 220,
+          "phase": "full",
+          "symbol": "SKHYNIX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T02:44:48+00:00",
+          "at": "2026-12-03T02:44:48+00:00",
+          "entry": "市价",
+          "stopLoss": "948",
+          "targets": [
+            "1039",
+            "1102"
+          ],
+          "preview": "#SKHYNIX 994-988轻仓市价多 止盈：1039-1102 止损：948 止盈：0.09398-0.0995-0.109 止損：0.0868 止盈：155.26-159.8-1167.7 止損：149 止盈：0.005772—0.006099—0.006861 止損：0.005105",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "948",
+            "targets": [
+              "1039",
+              "1102"
+            ],
+            "signalAt": "2026-12-03T02:44:48Z",
+            "body": "#SKHYNIX\n994-988轻仓市价多\n止盈：1039-1102\n止损：948\n止盈：0.09398-0.0995-0.109\n止損：0.0868\n止盈：155.26-159.8-1167.7\n止損：149\n止盈：0.005772—0.006099—0.006861\n止損：0.005105",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:220,218,216,211"
+          }
+        },
+        {
+          "digest": "f13ce4b634ab00f22688",
+          "msgId": 222,
+          "phase": "full",
+          "symbol": "SKHYNIX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T03:40:29+00:00",
+          "at": "2026-12-03T03:40:29+00:00",
+          "entry": "市价",
+          "stopLoss": "948",
+          "targets": [
+            "1"
+          ],
+          "preview": "翻倍浮盈中 注意利潤 重仓可手動tp1 六倍直達tp2 止盈：155.26-159.8-1167.7 止損：149 止盈：0.005772—0.006099—0.006861 止損：0.005105 #SKHYNIX 994-988輕倉市價多 止盈：1039-1102 止損：948",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "948",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-03T03:40:29Z",
+            "body": "止盈：155.26-159.8-1167.7\n止損：149\n止盈：0.005772—0.006099—0.006861\n止損：0.005105\n#SKHYNIX\n994-988輕倉市價多\n止盈：1039-1102\n止損：948",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:222,220,218,216,214"
+          }
+        },
+        {
+          "digest": "3ef211c79f79d7d6ed20",
+          "msgId": 223,
+          "phase": "full",
+          "symbol": "HYPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T03:42:04+00:00",
+          "at": "2026-12-03T03:42:04+00:00",
+          "entry": "64.17",
+          "stopLoss": "0.005105",
+          "targets": [
+            "1"
+          ],
+          "preview": "#HYPE 市价多 64.17 六倍直達tp2 止盈：155.26-159.8-1167.7 止損：149 止盈：0.005772—0.006099—0.006861 止損：0.005105 翻倍浮盈中 註意利潤 重倉可手動tp1",
+          "cardPayload": {
+            "symbol": "HYPE",
+            "direction": "long",
+            "entry": "64.17",
+            "stopLoss": "0.005105",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-03T03:42:04Z",
+            "body": "#HYPE 市价多 64.17\n止盈：155.26-159.8-1167.7\n止損：149\n止盈：0.005772—0.006099—0.006861\n止損：0.005105",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:223,222,218,216,214"
+          }
+        },
+        {
+          "digest": "58cf4f83e44277cb9861",
+          "msgId": 225,
+          "phase": "full",
+          "symbol": "HBAR",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T03:47:18+00:00",
+          "at": "2026-12-03T03:47:18+00:00",
+          "entry": "市价",
+          "stopLoss": "0.04814",
+          "targets": [
+            "0.0514",
+            "0.0534"
+          ],
+          "preview": "#HBAR 0.05000 轻仓市价多 止盈：0.0514-0.0534 止损：0.04814 止盈：155.26-159.8-1167.7 止損：149 止盈：0.005772—0.006099—0.006861 止損：0.005105 翻倍浮盈中 註意利潤 重倉可手動tp1 止盈：65.96-68.6-72.9 …",
+          "cardPayload": {
+            "symbol": "HBAR",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.04814",
+            "targets": [
+              "0.0514",
+              "0.0534"
+            ],
+            "signalAt": "2026-12-03T03:47:18Z",
+            "body": "#HBAR\n0.05000  轻仓市价多\n止盈：0.0514-0.0534\n止损：0.04814\n止盈：155.26-159.8-1167.7\n止損：149\n止盈：0.005772—0.006099—0.006861\n止損：0.005105\n止盈：65.96-68.6-72.9\n止損：62.5",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:225,224,222,218,216"
+          }
+        },
+        {
+          "digest": "1943980e3e443c01e075",
+          "msgId": 228,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-03T05:25:04+00:00",
+          "at": "2026-12-03T05:25:04+00:00",
+          "entry": null,
+          "stopLoss": "62.5",
+          "targets": [
+            "2完成"
+          ],
+          "preview": "暴跌！六倍tp2完成",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "short",
+            "entry": null,
+            "stopLoss": "62.5",
+            "targets": [
+              "2完成"
+            ],
+            "signalAt": "2026-12-03T05:25:04Z",
+            "body": "暴跌！六倍tp2完成",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:228,224,222"
+          }
+        },
+        {
+          "digest": "c5acaa9eb9f938f78e16",
+          "msgId": 230,
+          "phase": "update",
+          "symbol": "MU",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T06:45:37+00:00",
+          "at": "2026-12-03T06:45:37+00:00",
+          "entry": "市价",
+          "stopLoss": "703",
+          "targets": [
+            "775",
+            "821"
+          ],
+          "preview": "#MU 733.5-738.6轻仓市价多 止盈：775-821 止损：703 翻倍浮盈中 註意利潤 重倉可手動tp1 止盈：65.96-68.6-72.9 止損：62.5",
+          "cardPayload": {
+            "symbol": "MU",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "703",
+            "targets": [
+              "775",
+              "821"
+            ],
+            "signalAt": "2026-12-03T06:45:37Z",
+            "body": "#MU\n733.5-738.6轻仓市价多\n止盈：775-821\n止损：703\n止盈：65.96-68.6-72.9\n止損：62.5",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:230,224,222"
+          }
+        },
+        {
+          "digest": "f619fa6f07a9494178e7",
+          "msgId": 230,
+          "phase": "full",
+          "symbol": "MU",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T06:45:37+00:00",
+          "at": "2026-12-03T06:45:37+00:00",
+          "entry": "市价",
+          "stopLoss": "703",
+          "targets": [
+            "775",
+            "821"
+          ],
+          "preview": "#MU 733.5-738.6轻仓市价多 止盈：775-821 止损：703 止盈：65.96-68.6-72.9 止損：62.5",
+          "cardPayload": {
+            "symbol": "MU",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "703",
+            "targets": [
+              "775",
+              "821"
+            ],
+            "signalAt": "2026-12-03T06:45:37Z",
+            "body": "#MU\n733.5-738.6轻仓市价多\n止盈：775-821\n止损：703\n止盈：65.96-68.6-72.9\n止損：62.5",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:230,224"
+          }
+        },
+        {
+          "digest": "a1774e13754ea3e91ee6",
+          "msgId": 232,
+          "phase": "full",
+          "symbol": "GRASS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T08:31:48+00:00",
+          "at": "2026-12-03T08:31:48+00:00",
+          "entry": "市价",
+          "stopLoss": "0.3118",
+          "targets": [
+            "0.3329",
+            "0.3459"
+          ],
+          "preview": "#GRASS 0.32389 轻仓市价多 止盈：0.3329-0.3459 止损：0.3118 止盈：65.96-68.6-72.9 止損：62.5",
+          "cardPayload": {
+            "symbol": "GRASS",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.3118",
+            "targets": [
+              "0.3329",
+              "0.3459"
+            ],
+            "signalAt": "2026-12-03T08:31:48Z",
+            "body": "#GRASS\n0.32389 轻仓市价多\n止盈：0.3329-0.3459\n止损：0.3118\n止盈：65.96-68.6-72.9\n止損：62.5",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:232,224"
+          }
+        },
+        {
+          "digest": "1e4d50998b3ff3dd5cf2",
+          "msgId": 235,
+          "phase": "full",
+          "symbol": "GRASS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-03T16:05:37+00:00",
+          "at": "2026-12-03T16:05:37+00:00",
+          "entry": "市价",
+          "stopLoss": "0.3118",
+          "targets": [
+            "1"
+          ],
+          "preview": "#GRASS 0.32389 輕倉市價多 止盈：0.3329-0.3459 止損：0.3118 兩倍浮盈中 手動tp1",
+          "cardPayload": {
+            "symbol": "GRASS",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.3118",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-03T16:05:37Z",
+            "body": "#GRASS\n0.32389 輕倉市價多\n止盈：0.3329-0.3459\n止損：0.3118",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:235,232"
+          }
+        },
+        {
+          "digest": "ab4a99db8c8abb51f442",
+          "msgId": 238,
+          "phase": "initial",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T01:41:13+00:00",
+          "at": "2026-12-04T01:41:13+00:00",
+          "entry": "位 0.84",
+          "stopLoss": "0.88",
+          "targets": [
+            "0.76"
+          ],
+          "preview": "#RIVER 市價空 進場點位 0.84",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "位 0.84",
+            "stopLoss": "0.88",
+            "targets": [
+              "0.76"
+            ],
+            "signalAt": "2026-12-04T01:41:13Z",
+            "body": "#RIVER 市價空 進場點位 0.84",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:238"
+          }
+        },
+        {
+          "digest": "f5ba87a7273e88b91a28",
+          "msgId": 238,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T01:41:13+00:00",
+          "at": "2026-12-04T01:41:13+00:00",
+          "entry": "位 0.84",
+          "stopLoss": "0.88",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "#RIVER 市价空 进场点位 0.84 暴跌！六倍tp2完成 兩倍浮盈中 手動tp1 tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "位 0.84",
+            "stopLoss": "0.88",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-04T01:41:13Z",
+            "body": "#RIVER 市价空 进场点位 0.84\ntp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:238,236,235,228"
+          }
+        },
+        {
+          "digest": "c96c7e9e32b9b65e4ba9",
+          "msgId": 239,
+          "phase": "update",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T01:43:00+00:00",
+          "at": "2026-12-04T01:43:00+00:00",
+          "entry": "位 0.84",
+          "stopLoss": "0.895",
+          "targets": [
+            "0.651",
+            "0.748",
+            "0.789"
+          ],
+          "preview": "止盈：0.789-0.748-0.651 止损：0.895 #RIVER 市價空 進場點位 0.84",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "位 0.84",
+            "stopLoss": "0.895",
+            "targets": [
+              "0.651",
+              "0.748",
+              "0.789"
+            ],
+            "signalAt": "2026-12-04T01:43:00Z",
+            "body": "止盈：0.789-0.748-0.651\n止损：0.895\n#RIVER 市價空 進場點位 0.84",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:239,238"
+          }
+        },
+        {
+          "digest": "27e6d90caf5335a88045",
+          "msgId": 240,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T01:56:51+00:00",
+          "at": "2026-12-04T01:56:51+00:00",
+          "entry": "市价",
+          "stopLoss": "51600",
+          "targets": [
+            "53300",
+            "54400",
+            "56500"
+          ],
+          "preview": "#BTC 52500-52700轻仓市价多 止盈：53300-54400-56500 止损：51600 兩倍浮盈中 手動tp1 tp1減倉止盈 止盈：0.789-0.748-0.651 止損：0.895",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "51600",
+            "targets": [
+              "53300",
+              "54400",
+              "56500"
+            ],
+            "signalAt": "2026-12-04T01:56:51Z",
+            "body": "#BTC\n52500-52700轻仓市价多\n止盈：53300-54400-56500\n止损：51600\ntp1減倉止盈\n止盈：0.789-0.748-0.651\n止損：0.895",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:240,239,236,235"
+          }
+        },
+        {
+          "digest": "9535f657ec1b7e1b7411",
+          "msgId": 243,
+          "phase": "full",
+          "symbol": "INIT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T02:05:55+00:00",
+          "at": "2026-12-04T02:05:55+00:00",
+          "entry": "0.11481",
+          "stopLoss": "0.895",
+          "targets": [
+            "0.789",
+            "0.748",
+            "0.651"
+          ],
+          "preview": "#INIT 市价空 进场：0.11481 兩倍浮盈中 手動tp1 tp1減倉止盈 止盈：0.789-0.748-0.651 止損：0.895",
+          "cardPayload": {
+            "symbol": "INIT",
+            "direction": "short",
+            "entry": "0.11481",
+            "stopLoss": "0.895",
+            "targets": [
+              "0.789",
+              "0.748",
+              "0.651"
+            ],
+            "signalAt": "2026-12-04T02:05:55Z",
+            "body": "#INIT 市价空 进场：0.11481\ntp1減倉止盈\n止盈：0.789-0.748-0.651\n止損：0.895",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:243,239,236,235"
+          }
+        },
+        {
+          "digest": "87d4f6e94150154d0306",
+          "msgId": 245,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-04T02:38:52+00:00",
+          "at": "2026-12-04T02:38:52+00:00",
+          "entry": "位 0.84",
+          "stopLoss": "0.12078",
+          "targets": [
+            "1"
+          ],
+          "preview": "#RIVER 翻倍获利，手動TP1 兩倍浮盈中 手動tp1 tp1減倉止盈 #RIVER 市價空 進場點位 0.84 止盈：0.789-0.748-0.651 止損：0.895 止盈：0.10906—0.10332—0.09092 止損：0.12078",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "位 0.84",
+            "stopLoss": "0.12078",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-04T02:38:52Z",
+            "body": "#RIVER 翻倍获利，手動TP1\ntp1減倉止盈\n#RIVER 市價空 進場點位 0.84\n止盈：0.789-0.748-0.651\n止損：0.895\n止盈：0.10906—0.10332—0.09092\n止損：0.12078",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:245,244,239,238,236"
+          }
+        },
+        {
+          "digest": "79ab2a1be1fdc97816c5",
+          "msgId": 246,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T03:25:07+00:00",
+          "at": "2026-12-04T03:25:07+00:00",
+          "entry": "0.1049",
+          "stopLoss": "0.12078",
+          "targets": [
+            "0.09092",
+            "0.10332",
+            "0.10906"
+          ],
+          "preview": "#MMT 市价多 0.1049 止盈：0.789-0.748-0.651 止損：0.895 止盈：0.10906—0.10332—0.09092 止損：0.12078",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "0.1049",
+            "stopLoss": "0.12078",
+            "targets": [
+              "0.09092",
+              "0.10332",
+              "0.10906"
+            ],
+            "signalAt": "2026-12-04T03:25:07Z",
+            "body": "#MMT 市价多 0.1049\n止盈：0.789-0.748-0.651\n止損：0.895\n止盈：0.10906—0.10332—0.09092\n止損：0.12078",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:246,244,239"
+          }
+        },
+        {
+          "digest": "0b1dacffb3b10d4139c7",
+          "msgId": 254,
+          "phase": "full",
+          "symbol": "SOXL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T06:44:07+00:00",
+          "at": "2026-12-04T06:44:07+00:00",
+          "entry": "市价",
+          "stopLoss": "39.1",
+          "targets": [
+            "43",
+            "45.6"
+          ],
+          "preview": "#SOXL 41-41.3轻仓市价多 止盈：43-45.6 止损：39.1 止盈：0.10906—0.10332—0.09092 止損：0.12078 止盈：0.1092-0.1156-0.1265 止損：0.1008",
+          "cardPayload": {
+            "symbol": "SOXL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "39.1",
+            "targets": [
+              "43",
+              "45.6"
+            ],
+            "signalAt": "2026-12-04T06:44:07Z",
+            "body": "#SOXL\n41-41.3轻仓市价多\n止盈：43-45.6\n止损：39.1\n止盈：0.10906—0.10332—0.09092\n止損：0.12078\n止盈：0.1092-0.1156-0.1265\n止損：0.1008",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:254,247,244"
+          }
+        },
+        {
+          "digest": "75407fddaf1ccc4783ad",
+          "msgId": 255,
+          "phase": "full",
+          "symbol": "SOXL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-04T13:36:02+00:00",
+          "at": "2026-12-04T13:36:02+00:00",
+          "entry": "市价",
+          "stopLoss": "39.1",
+          "targets": [
+            "1",
+            "周五波動很大"
+          ],
+          "preview": "翻倍浮盈中 重仓的可手動tp1 周五波動很大 止盈：0.10906—0.10332—0.09092 止損：0.12078 止盈：0.1092-0.1156-0.1265 止損：0.1008 #SOXL 41-41.3輕倉市價多 止盈：43-45.6 止損：39.1",
+          "cardPayload": {
+            "symbol": "SOXL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "39.1",
+            "targets": [
+              "1",
+              "周五波動很大"
+            ],
+            "signalAt": "2026-12-04T13:36:02Z",
+            "body": "止盈：0.10906—0.10332—0.09092\n止損：0.12078\n止盈：0.1092-0.1156-0.1265\n止損：0.1008\n#SOXL\n41-41.3輕倉市價多\n止盈：43-45.6\n止損：39.1",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:255,254,247,244"
+          }
+        },
+        {
+          "digest": "6fb5fbc172ccee6dbb57",
+          "msgId": 256,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-05T03:25:59+00:00",
+          "at": "2026-12-05T03:25:59+00:00",
+          "entry": "市价",
+          "stopLoss": "98.2",
+          "targets": [
+            "104.5",
+            "108.6"
+          ],
+          "preview": "#SNDK 101.2-101.6轻仓市价多 止盈：104.5-108.6 止损：98.2 止盈：0.1092-0.1156-0.1265 止損：0.1008",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "98.2",
+            "targets": [
+              "104.5",
+              "108.6"
+            ],
+            "signalAt": "2026-12-05T03:25:59Z",
+            "body": "#SNDK\n101.2-101.6轻仓市价多\n止盈：104.5-108.6\n止损：98.2\n止盈：0.1092-0.1156-0.1265\n止損：0.1008",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:256,247"
+          }
+        },
+        {
+          "digest": "0a0ca595e66c92e27db7",
+          "msgId": 257,
+          "phase": "full",
+          "symbol": "BIGTIME",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-05T04:27:29+00:00",
+          "at": "2026-12-05T04:27:29+00:00",
+          "entry": "0.004620",
+          "stopLoss": "0.1008",
+          "targets": [
+            "0.1092",
+            "0.1156",
+            "0.1265"
+          ],
+          "preview": "#BIGTIME 市价多 进场：0.004620 止盈：0.1092-0.1156-0.1265 止損：0.1008",
+          "cardPayload": {
+            "symbol": "BIGTIME",
+            "direction": "long",
+            "entry": "0.004620",
+            "stopLoss": "0.1008",
+            "targets": [
+              "0.1092",
+              "0.1156",
+              "0.1265"
+            ],
+            "signalAt": "2026-12-05T04:27:29Z",
+            "body": "#BIGTIME 市价多 进场：0.004620\n止盈：0.1092-0.1156-0.1265\n止損：0.1008",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:257,247"
+          }
+        },
+        {
+          "digest": "a9a484a573bbb83e0ebf",
+          "msgId": 261,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-05T06:13:37+00:00",
+          "at": "2026-12-05T06:13:37+00:00",
+          "entry": "0.0981",
+          "stopLoss": "0.004389",
+          "targets": [
+            "0.004851",
+            "0.0051",
+            "0.005553"
+          ],
+          "preview": "#MMT 市价多 0.0981 止盈：0.004851–0.0051–0.005553 止損：0.004389",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "0.0981",
+            "stopLoss": "0.004389",
+            "targets": [
+              "0.004851",
+              "0.0051",
+              "0.005553"
+            ],
+            "signalAt": "2026-12-05T06:13:37Z",
+            "body": "#MMT 市价多 0.0981\n止盈：0.004851–0.0051–0.005553\n止損：0.004389",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:261,258"
+          }
+        },
+        {
+          "digest": "ab2b25a326cf1ee7a221",
+          "msgId": 266,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T06:46:25+00:00",
+          "at": "2026-12-05T06:46:25+00:00",
+          "entry": "0.8322",
+          "stopLoss": "0.9322",
+          "targets": [
+            "0.7822",
+            "0.7425",
+            "0.6734"
+          ],
+          "preview": "止盈：0.7822-0.7425-0.6734 止損：0.9322 補倉價：0.8940",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "short",
+            "entry": "0.8322",
+            "stopLoss": "0.9322",
+            "targets": [
+              "0.7822",
+              "0.7425",
+              "0.6734"
+            ],
+            "signalAt": "2026-12-05T06:46:25Z",
+            "body": "止盈：0.7822-0.7425-0.6734\n止損：0.9322",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:266,265,262,258,255"
+          }
+        },
+        {
+          "digest": "46888c9260b8a4c5baf9",
+          "msgId": 267,
+          "phase": "update",
+          "symbol": null,
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T14:12:03+00:00",
+          "at": "2026-12-05T14:12:03+00:00",
+          "entry": "0.8322",
+          "stopLoss": "0.9322",
+          "targets": [
+            "0.7822",
+            "0.7425",
+            "0.6734"
+          ],
+          "preview": "止盈：0.7822-0.7425-0.6734 止损：0.9322 翻倍浮盈中 重倉的可手動tp1 週五波動很大 止盈：0.004851–0.0051–0.005553 止損：0.004389 止盈：0.1022-0.1081-0.1184 止損：0.094 #O 市價空 0.8322 補倉價：0.8940 翻倍 重…",
+          "cardPayload": {
+            "symbol": "",
+            "direction": "short",
+            "entry": "0.8322",
+            "stopLoss": "0.9322",
+            "targets": [
+              "0.7822",
+              "0.7425",
+              "0.6734"
+            ],
+            "signalAt": "2026-12-05T14:12:03Z",
+            "body": "止盈：0.7822-0.7425-0.6734\n止损：0.9322\n止盈：0.004851–0.0051–0.005553\n止損：0.004389\n止盈：0.1022-0.1081-0.1184\n止損：0.094\n#O 市價空 0.8322\n翻倍  重倉的tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:266,265,262,258,255"
+          }
+        },
+        {
+          "digest": "913b408bbe414d70829c",
+          "msgId": 268,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-05T14:34:48+00:00",
+          "at": "2026-12-05T14:34:48+00:00",
+          "entry": "0.8322",
+          "stopLoss": "0.9322",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "short",
+            "entry": "0.8322",
+            "stopLoss": "0.9322",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-05T14:34:48Z",
+            "body": "tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:268,267,266,265,262"
+          }
+        },
+        {
+          "digest": "4751f3b8633a7ccadf3e",
+          "msgId": 269,
+          "phase": "update",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-06T03:22:15+00:00",
+          "at": "2026-12-06T03:22:15+00:00",
+          "entry": "市价",
+          "stopLoss": "57.6",
+          "targets": [
+            "60.5",
+            "62.4"
+          ],
+          "preview": "#SOL 58.8-59轻仓市价多 止盈：60.5-62.4 止损：57.6 止盈：0.004851–0.0051–0.005553 止損：0.004389 止盈：0.1022-0.1081-0.1184 止損：0.094 止盈：0.7822-0.7425-0.6734 止損：0.9322 補倉價：0.8940 翻倍…",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "57.6",
+            "targets": [
+              "60.5",
+              "62.4"
+            ],
+            "signalAt": "2026-12-06T03:22:15Z",
+            "body": "#SOL\n58.8-59轻仓市价多\n止盈：60.5-62.4\n止损：57.6\n止盈：0.004851–0.0051–0.005553\n止損：0.004389\n止盈：0.1022-0.1081-0.1184\n止損：0.094\n止盈：0.7822-0.7425-0.6734\n止損：0.9322\n翻倍  重倉的tp1減倉止盈\ntp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:269,268,267,266,262"
+          }
+        },
+        {
+          "digest": "466205d1d7e6e806dd85",
+          "msgId": 270,
+          "phase": "full",
+          "symbol": "HBAR",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-06T05:43:55+00:00",
+          "at": "2026-12-06T05:43:55+00:00",
+          "entry": "0.04871",
+          "stopLoss": "0.9322",
+          "targets": [
+            "0.6734",
+            "0.7425",
+            "0.7822"
+          ],
+          "preview": "#HBAR 市价空 0.04871 止盈：0.004851–0.0051–0.005553 止損：0.004389 止盈：0.1022-0.1081-0.1184 止損：0.094 #O 市價空 0.8322 止盈：0.7822-0.7425-0.6734 止損：0.9322 補倉價：0.8940",
+          "cardPayload": {
+            "symbol": "HBAR",
+            "direction": "short",
+            "entry": "0.04871",
+            "stopLoss": "0.9322",
+            "targets": [
+              "0.6734",
+              "0.7425",
+              "0.7822"
+            ],
+            "signalAt": "2026-12-06T05:43:55Z",
+            "body": "#HBAR 市价空 0.04871\n止盈：0.004851–0.0051–0.005553\n止損：0.004389\n止盈：0.1022-0.1081-0.1184\n止損：0.094\n#O 市價空 0.8322\n止盈：0.7822-0.7425-0.6734\n止損：0.9322",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:270,266,265,262,258"
+          }
+        },
+        {
+          "digest": "49ac749205bd030487a0",
+          "msgId": 272,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-06T05:45:57+00:00",
+          "at": "2026-12-06T05:45:57+00:00",
+          "entry": "0.058844",
+          "stopLoss": "0.0504",
+          "targets": [
+            "0.04718",
+            "0.04535",
+            "0.04224"
+          ],
+          "preview": "#STRK 轻仓市价多 进场：0.058844 止盈：0.1022-0.1081-0.1184 止損：0.094 止盈：0.7822-0.7425-0.6734 止損：0.9322 補倉價：0.8940 翻倍 重倉的tp1減倉止盈 tp1減倉止盈 止盈：0.04718-0.04535-0.04224 止損：0.0504",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "long",
+            "entry": "0.058844",
+            "stopLoss": "0.0504",
+            "targets": [
+              "0.04718",
+              "0.04535",
+              "0.04224"
+            ],
+            "signalAt": "2026-12-06T05:45:57Z",
+            "body": "#STRK 轻仓市价多 进场：0.058844\n止盈：0.1022-0.1081-0.1184\n止損：0.094\n止盈：0.7822-0.7425-0.6734\n止損：0.9322\n翻倍  重倉的tp1減倉止盈\ntp1減倉止盈\n止盈：0.04718-0.04535-0.04224\n止損：0.0504",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:272,271,268,267,266"
+          }
+        },
+        {
+          "digest": "7606c66829e1bc3abf89",
+          "msgId": 278,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-06T10:45:48+00:00",
+          "at": "2026-12-06T10:45:48+00:00",
+          "entry": "0.058844",
+          "stopLoss": "0.056804",
+          "targets": [
+            "1"
+          ],
+          "preview": "翻倍浮盈中 重仓的手動tp1 止盈：0.04718-0.04535-0.04224 止損：0.0504 #STRK 輕倉市價多 進場：0.058844 止盈：0.060805–0.062923–0.066768 止損：0.056804",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "long",
+            "entry": "0.058844",
+            "stopLoss": "0.056804",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-06T10:45:48Z",
+            "body": "止盈：0.04718-0.04535-0.04224\n止損：0.0504\n#STRK 輕倉市價多 進場：0.058844\n止盈：0.060805–0.062923–0.066768\n止損：0.056804",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:278,273,272,271"
+          }
+        },
+        {
+          "digest": "011694c6cce96e8535a4",
+          "msgId": 279,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-06T12:20:22+00:00",
+          "at": "2026-12-06T12:20:22+00:00",
+          "entry": "0.058844",
+          "stopLoss": "0.056804",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 止盈：0.04718-0.04535-0.04224 止損：0.0504 #STRK 輕倉市價多 進場：0.058844 止盈：0.060805–0.062923–0.066768 止損：0.056804 翻倍浮盈中 重倉的手動tp1",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "long",
+            "entry": "0.058844",
+            "stopLoss": "0.056804",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-06T12:20:22Z",
+            "body": "tp1減仓止盈\n止盈：0.04718-0.04535-0.04224\n止損：0.0504\n#STRK 輕倉市價多 進場：0.058844\n止盈：0.060805–0.062923–0.066768\n止損：0.056804",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:279,278,273,272,271"
+          }
+        },
+        {
+          "digest": "f46009e170a2f2afea76",
+          "msgId": 283,
+          "phase": "initial",
+          "symbol": "待补充",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-06T16:26:04+00:00",
+          "at": "2026-12-06T16:26:04+00:00",
+          "entry": null,
+          "stopLoss": "0.056804",
+          "targets": [
+            "2"
+          ],
+          "preview": "6倍tp2止盈",
+          "cardPayload": {
+            "symbol": "待补充",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.056804",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-06T16:26:04Z",
+            "body": "6倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:283,279,278,273"
+          }
+        },
+        {
+          "digest": "99efd363e162d18d81ef",
+          "msgId": 284,
+          "phase": "full",
+          "symbol": "SKHYNIX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T01:55:59+00:00",
+          "at": "2026-12-07T01:55:59+00:00",
+          "entry": "价 947-951",
+          "stopLoss": "972.58",
+          "targets": [
+            "925.57",
+            "905.18"
+          ],
+          "preview": "#SKHYNIX 限价空 进场价 947-951 止盈：925.57-905.18 止损：972.58",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "short",
+            "entry": "价 947-951",
+            "stopLoss": "972.58",
+            "targets": [
+              "925.57",
+              "905.18"
+            ],
+            "signalAt": "2026-12-07T01:55:59Z",
+            "body": "#SKHYNIX 限价空 进场价 947-951\n止盈：925.57-905.18\n止损：972.58",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:284"
+          }
+        },
+        {
+          "digest": "b069079fd1453a9d9de6",
+          "msgId": 284,
+          "phase": "update",
+          "symbol": "SKHYNIX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T01:55:59+00:00",
+          "at": "2026-12-07T01:55:59+00:00",
+          "entry": "价 947-951",
+          "stopLoss": "972.58",
+          "targets": [
+            "925.57",
+            "905.18"
+          ],
+          "preview": "#SKHYNIX 限价空 进场价 947-951 止盈：925.57-905.18 止损：972.58 翻倍浮盈中 重倉的手動tp1 tp1減倉止盈 6倍tp2止盈",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "short",
+            "entry": "价 947-951",
+            "stopLoss": "972.58",
+            "targets": [
+              "925.57",
+              "905.18"
+            ],
+            "signalAt": "2026-12-07T01:55:59Z",
+            "body": "#SKHYNIX 限价空 进场价 947-951\n止盈：925.57-905.18\n止损：972.58\ntp1減倉止盈\n6倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:284,283,279,278"
+          }
+        },
+        {
+          "digest": "2057deef3d283612e944",
+          "msgId": 285,
+          "phase": "full",
+          "symbol": "SKHYNIX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T02:16:19+00:00",
+          "at": "2026-12-07T02:16:19+00:00",
+          "entry": "价 947-951",
+          "stopLoss": "移動983.15",
+          "targets": [
+            "925.57",
+            "905.18"
+          ],
+          "preview": "967.65设個补仓位，止损移動983.15 #SKHYNIX 限價空 進場價 947-951 止盈：925.57-905.18 止損：972.58",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "short",
+            "entry": "价 947-951",
+            "stopLoss": "移動983.15",
+            "targets": [
+              "925.57",
+              "905.18"
+            ],
+            "signalAt": "2026-12-07T02:16:19Z",
+            "body": "967.65设個补仓位，止损移動983.15\n#SKHYNIX 限價空 進場價 947-951\n止盈：925.57-905.18\n止損：972.58",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:285,284"
+          }
+        },
+        {
+          "digest": "013885638de9a4bea0ef",
+          "msgId": 286,
+          "phase": "full",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T02:19:20+00:00",
+          "at": "2026-12-07T02:19:20+00:00",
+          "entry": "市价",
+          "stopLoss": "60",
+          "targets": [
+            "63",
+            "64.9"
+          ],
+          "preview": "#SOL 61.3-61.5轻仓市价多 止盈：63-64.9 止损：60 翻倍浮盈中 重倉的手動tp1 tp1減倉止盈 6倍tp2止盈 967.65設個補倉位，止損移動983.15",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "60",
+            "targets": [
+              "63",
+              "64.9"
+            ],
+            "signalAt": "2026-12-07T02:19:20Z",
+            "body": "#SOL\n61.3-61.5轻仓市价多\n止盈：63-64.9\n止损：60\ntp1減倉止盈\n6倍tp2止盈\n967.65設個補倉位，止損移動983.15",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:286,285,283,279,278"
+          }
+        },
+        {
+          "digest": "3e07ee8bb45d80a2bc42",
+          "msgId": 288,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T03:11:53+00:00",
+          "at": "2026-12-07T03:11:53+00:00",
+          "entry": "0.2786",
+          "stopLoss": "移動983.15",
+          "targets": [
+            "0.3065"
+          ],
+          "preview": "#ICNT 轻仓市价多 进场：0.2786 967.65設個補倉位，止損移動983.15",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "long",
+            "entry": "0.2786",
+            "stopLoss": "移動983.15",
+            "targets": [
+              "0.3065"
+            ],
+            "signalAt": "2026-12-07T03:11:53Z",
+            "body": "#ICNT 轻仓市价多 进场：0.2786\n967.65設個補倉位，止損移動983.15",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:288,285"
+          }
+        },
+        {
+          "digest": "11519f599e9a7f88354e",
+          "msgId": 290,
+          "phase": "full",
+          "symbol": "PEPE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T03:32:23+00:00",
+          "at": "2026-12-07T03:32:23+00:00",
+          "entry": "市价",
+          "stopLoss": "0,000003674",
+          "targets": [
+            "0.000003443",
+            "0.000003301"
+          ],
+          "preview": "#PEPE 0.0000035421 轻仓市价空 止盈：0.000003443-0.000003301 止损：0,000003674 6倍tp2止盈 967.65設個補倉位，止損移動983.15 補倉：0.2646 止盈：0.2925—0.3075—0.3348 止損：0.2518",
+          "cardPayload": {
+            "symbol": "PEPE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0,000003674",
+            "targets": [
+              "0.000003443",
+              "0.000003301"
+            ],
+            "signalAt": "2026-12-07T03:32:23Z",
+            "body": "#PEPE\n0.0000035421 轻仓市价空\n止盈：0.000003443-0.000003301\n止损：0,000003674\n6倍tp2止盈\n967.65設個補倉位，止損移動983.15\n止盈：0.2925—0.3075—0.3348\n止損：0.2518",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:290,289,285,283"
+          }
+        },
+        {
+          "digest": "6f6ada86177575a2eb3c",
+          "msgId": 293,
+          "phase": "full",
+          "symbol": "SKHYNIX",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T06:00:21+00:00",
+          "at": "2026-12-07T06:00:21+00:00",
+          "entry": "价 947-951",
+          "stopLoss": "0.2518",
+          "targets": [
+            "1"
+          ],
+          "preview": "6倍tp2止盈 #SKHYNIX 限價空 進場價 947-951 止盈：925.57-905.18 止損：972.58 967.65設個補倉位，止損移動983.15 補倉：0.2646 止盈：0.2925—0.3075—0.3348 止損：0.2518 #SKHYNIX 有個小支撐，可手動TP1",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "short",
+            "entry": "价 947-951",
+            "stopLoss": "0.2518",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-07T06:00:21Z",
+            "body": "6倍tp2止盈\n#SKHYNIX 限價空 進場價 947-951\n止盈：925.57-905.18\n止損：972.58\n967.65設個補倉位，止損移動983.15\n止盈：0.2925—0.3075—0.3348\n止損：0.2518\n#SKHYNIX 有個小支撐，可手動TP1",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:293,289,285,284,283"
+          }
+        },
+        {
+          "digest": "a8a08945a403c8dcfac2",
+          "msgId": 294,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T06:04:09+00:00",
+          "at": "2026-12-07T06:04:09+00:00",
+          "entry": "市价",
+          "stopLoss": "46800",
+          "targets": [
+            "48500",
+            "49500",
+            "51200"
+          ],
+          "preview": "#BTC 47500-47800轻仓市价多 止盈：48500-49500-51200 止损：46800 967.65設個補倉位，止損移動983.15 補倉：0.2646 止盈：0.2925—0.3075—0.3348 止損：0.2518",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "46800",
+            "targets": [
+              "48500",
+              "49500",
+              "51200"
+            ],
+            "signalAt": "2026-12-07T06:04:09Z",
+            "body": "#BTC\n47500-47800轻仓市价多\n止盈：48500-49500-51200\n止损：46800\n967.65設個補倉位，止損移動983.15\n止盈：0.2925—0.3075—0.3348\n止損：0.2518",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:294,289,285"
+          }
+        },
+        {
+          "digest": "ae749a540359b834de54",
+          "msgId": 297,
+          "phase": "full",
+          "symbol": "JUP",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-07T07:09:01+00:00",
+          "at": "2026-12-07T07:09:01+00:00",
+          "entry": "市价",
+          "stopLoss": "0.2203",
+          "targets": [
+            "0.2064",
+            "0.1980"
+          ],
+          "preview": "#JUP 0.2124 轻仓市价空 止盈：0.2064-0.1980 止损：0.2203 補倉：0.2646 止盈：0.2925—0.3075—0.3348 止損：0.2518",
+          "cardPayload": {
+            "symbol": "JUP",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.2203",
+            "targets": [
+              "0.2064",
+              "0.1980"
+            ],
+            "signalAt": "2026-12-07T07:09:01Z",
+            "body": "#JUP\n0.2124  轻仓市价空\n止盈：0.2064-0.1980\n止损：0.2203\n止盈：0.2925—0.3075—0.3348\n止損：0.2518",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:297,289"
+          }
+        },
+        {
+          "digest": "78b7999beb3256b04679",
+          "msgId": 299,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T08:01:41+00:00",
+          "at": "2026-12-07T08:01:41+00:00",
+          "entry": "99.66",
+          "stopLoss": "0.2518",
+          "targets": [
+            "0.2925",
+            "0.3075",
+            "0.3348"
+          ],
+          "preview": "#SNDK 市价多 99.66 補倉：0.2646 止盈：0.2925—0.3075—0.3348 止損：0.2518",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "99.66",
+            "stopLoss": "0.2518",
+            "targets": [
+              "0.2925",
+              "0.3075",
+              "0.3348"
+            ],
+            "signalAt": "2026-12-07T08:01:41Z",
+            "body": "#SNDK 市价多 99.66\n止盈：0.2925—0.3075—0.3348\n止損：0.2518",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:299,289"
+          }
+        },
+        {
+          "digest": "b6053ebf31fe7f8fc69f",
+          "msgId": 301,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T08:32:20+00:00",
+          "at": "2026-12-07T08:32:20+00:00",
+          "entry": "99.66",
+          "stopLoss": "97.32",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 兩倍拿下 #SNDK 市價多 99.66 止盈：102.08-104.99-109.9 止損：97.32",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "99.66",
+            "stopLoss": "97.32",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-07T08:32:20Z",
+            "body": "tp1減仓止盈  兩倍拿下\n#SNDK 市價多 99.66\n止盈：102.08-104.99-109.9\n止損：97.32",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:301,300,299"
+          }
+        },
+        {
+          "digest": "7ea89ed946b565ee3d55",
+          "msgId": 304,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-07T13:18:57+00:00",
+          "at": "2026-12-07T13:18:57+00:00",
+          "entry": "99.66",
+          "stopLoss": "97.32",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "#SNDK 市價多 99.66 止盈：102.08-104.99-109.9 止損：97.32 tp1減倉止盈 兩倍拿下 tp1減倉止盈 兩倍 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "99.66",
+            "stopLoss": "97.32",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-07T13:18:57Z",
+            "body": "#SNDK 市價多 99.66\n止盈：102.08-104.99-109.9\n止損：97.32\ntp1減倉止盈  兩倍拿下\ntp1減倉止盈 兩倍\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:304,302,301,300,299"
+          }
+        },
+        {
+          "digest": "32078f1c073598eb1a83",
+          "msgId": 305,
+          "phase": "initial",
+          "symbol": "SKHYNIX",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T01:21:20+00:00",
+          "at": "2026-12-08T01:21:20+00:00",
+          "entry": null,
+          "stopLoss": "97.32",
+          "targets": [
+            "2觸发",
+            "依舊賺"
+          ],
+          "preview": "#SKHYNIX TP2觸發，依舊賺",
+          "cardPayload": {
+            "symbol": "SKHYNIX",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "97.32",
+            "targets": [
+              "2觸发",
+              "依舊賺"
+            ],
+            "signalAt": "2026-12-08T01:21:20Z",
+            "body": "#SKHYNIX TP2觸發，依舊賺",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:305,304,302,301,300"
+          }
+        },
+        {
+          "digest": "1fc7d14a04f92dcd3bb8",
+          "msgId": 307,
+          "phase": "full",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:10:36+00:00",
+          "at": "2026-12-08T02:10:36+00:00",
+          "entry": "市价",
+          "stopLoss": "58",
+          "targets": [
+            "60.8",
+            "62.8"
+          ],
+          "preview": "#SOL 59.2-59.4轻仓市价多 止盈：60.8-62.8 止损：58 止盈：102.08-104.99-109.9 止損：97.32",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58",
+            "targets": [
+              "60.8",
+              "62.8"
+            ],
+            "signalAt": "2026-12-08T02:10:36Z",
+            "body": "#SOL\n59.2-59.4轻仓市价多\n止盈：60.8-62.8\n止损：58\n止盈：102.08-104.99-109.9\n止損：97.32",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:307,300"
+          }
+        },
+        {
+          "digest": "c56f8f8b75fa67705417",
+          "msgId": 307,
+          "phase": "update",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:10:36+00:00",
+          "at": "2026-12-08T02:10:36+00:00",
+          "entry": "市价",
+          "stopLoss": "58",
+          "targets": [
+            "60.8",
+            "62.8"
+          ],
+          "preview": "#SOL 59.2-59.4轻仓市价多 止盈：60.8-62.8 止损：58 止盈：102.08-104.99-109.9 止損：97.32 tp1減倉止盈 兩倍拿下 tp1減倉止盈 兩倍 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "58",
+            "targets": [
+              "60.8",
+              "62.8"
+            ],
+            "signalAt": "2026-12-08T02:10:36Z",
+            "body": "#SOL\n59.2-59.4轻仓市价多\n止盈：60.8-62.8\n止损：58\n止盈：102.08-104.99-109.9\n止損：97.32\ntp1減倉止盈  兩倍拿下\ntp1減倉止盈 兩倍\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:307,304,302,301,300"
+          }
+        },
+        {
+          "digest": "486d6cb5ca49507e7e45",
+          "msgId": 308,
+          "phase": "full",
+          "symbol": "BLESS",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:16:50+00:00",
+          "at": "2026-12-08T02:16:50+00:00",
+          "entry": "0.018811",
+          "stopLoss": "97.32",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "#BLESS 市价多 0.018811 止盈：102.08-104.99-109.9 止損：97.32 tp1減倉止盈 兩倍拿下 tp1減倉止盈 兩倍 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "long",
+            "entry": "0.018811",
+            "stopLoss": "97.32",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-08T02:16:50Z",
+            "body": "#BLESS 市价多 0.018811\n止盈：102.08-104.99-109.9\n止損：97.32\ntp1減倉止盈  兩倍拿下\ntp1減倉止盈 兩倍\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:308,304,302,301,300"
+          }
+        },
+        {
+          "digest": "725fb5e5230720eb2d17",
+          "msgId": 310,
+          "phase": "full",
+          "symbol": "FET",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:22:29+00:00",
+          "at": "2026-12-08T02:22:29+00:00",
+          "entry": "0.0899",
+          "stopLoss": "0.01754",
+          "targets": [
+            "0.02",
+            "0.02095",
+            "0.022405"
+          ],
+          "preview": "#FET 市价多 0.0899 止盈：102.08-104.99-109.9 止損：97.32 止盈：0.02-0.02095-0.022405 止損：0.01754",
+          "cardPayload": {
+            "symbol": "FET",
+            "direction": "long",
+            "entry": "0.0899",
+            "stopLoss": "0.01754",
+            "targets": [
+              "0.02",
+              "0.02095",
+              "0.022405"
+            ],
+            "signalAt": "2026-12-08T02:22:29Z",
+            "body": "#FET 市价多 0.0899\n止盈：102.08-104.99-109.9\n止損：97.32\n止盈：0.02-0.02095-0.022405\n止損：0.01754",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:310,309,300"
+          }
+        },
+        {
+          "digest": "3fb885f5fdbde45c302f",
+          "msgId": 312,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:31:10+00:00",
+          "at": "2026-12-08T02:31:10+00:00",
+          "entry": "92.09、",
+          "stopLoss": "0.0863",
+          "targets": [
+            "0.0935",
+            "0.0972",
+            "0.1023"
+          ],
+          "preview": "#SNDK 市价多 进场：92.09、 止盈：0.02-0.02095-0.022405 止損：0.01754 止盈：0.0935-0.0972-0.1023 止損：0.0863",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "92.09、",
+            "stopLoss": "0.0863",
+            "targets": [
+              "0.0935",
+              "0.0972",
+              "0.1023"
+            ],
+            "signalAt": "2026-12-08T02:31:10Z",
+            "body": "#SNDK 市价多 进场：92.09、\n止盈：0.02-0.02095-0.022405\n止損：0.01754\n止盈：0.0935-0.0972-0.1023\n止損：0.0863",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:312,311,309"
+          }
+        },
+        {
+          "digest": "3942632aed5f6a6e76cb",
+          "msgId": 314,
+          "phase": "full",
+          "symbol": "MMT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:33:27+00:00",
+          "at": "2026-12-08T02:33:27+00:00",
+          "entry": "0.1015",
+          "stopLoss": "89.78",
+          "targets": [
+            "94.39",
+            "96.87",
+            "101.39"
+          ],
+          "preview": "#MMT 市价多 0.1015 止盈：0.02-0.02095-0.022405 止損：0.01754 止盈：0.0935-0.0972-0.1023 止損：0.0863 止盈：94.39—96.87—101.39 止損：89.78",
+          "cardPayload": {
+            "symbol": "MMT",
+            "direction": "long",
+            "entry": "0.1015",
+            "stopLoss": "89.78",
+            "targets": [
+              "94.39",
+              "96.87",
+              "101.39"
+            ],
+            "signalAt": "2026-12-08T02:33:27Z",
+            "body": "#MMT 市价多 0.1015\n止盈：0.02-0.02095-0.022405\n止損：0.01754\n止盈：0.0935-0.0972-0.1023\n止損：0.0863\n止盈：94.39—96.87—101.39\n止損：89.78",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:314,313,311,309"
+          }
+        },
+        {
+          "digest": "34d0a1a5848d76576e69",
+          "msgId": 318,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-08T02:35:38+00:00",
+          "at": "2026-12-08T02:35:38+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0554",
+          "targets": [
+            "0.06",
+            "0.0615",
+            "0.0675"
+          ],
+          "preview": "#STRK 0.0571-0.0569轻仓市价多 止盈：0.06-0.0615-0.0675 止损：0.0554 止盈：0.02-0.02095-0.022405 止損：0.01754 止盈：0.0935-0.0972-0.1023 止損：0.0863 止盈：94.39—96.87—101.39 止損：89.78 止…",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0554",
+            "targets": [
+              "0.06",
+              "0.0615",
+              "0.0675"
+            ],
+            "signalAt": "2026-12-08T02:35:38Z",
+            "body": "#STRK\n0.0571-0.0569轻仓市价多\n止盈：0.06-0.0615-0.0675\n止损：0.0554\n止盈：0.02-0.02095-0.022405\n止損：0.01754\n止盈：0.0935-0.0972-0.1023\n止損：0.0863\n止盈：94.39—96.87—101.39\n止損：89.78\n止盈：0.1051-0.1118-0.1224\n止損：0.0975",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:318,316,313,311,309"
+          }
+        },
+        {
+          "digest": "a023024c6f8f9acad472",
+          "msgId": 321,
+          "phase": "initial",
+          "symbol": "BLESS",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T02:53:47+00:00",
+          "at": "2026-12-08T02:53:47+00:00",
+          "entry": null,
+          "stopLoss": "0.0975",
+          "targets": [
+            "1拿下"
+          ],
+          "preview": "#BLESS TP1拿下",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.0975",
+            "targets": [
+              "1拿下"
+            ],
+            "signalAt": "2026-12-08T02:53:47Z",
+            "body": "#BLESS TP1拿下",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:321,316,313,311"
+          }
+        },
+        {
+          "digest": "1243030974fc98c16e0e",
+          "msgId": 322,
+          "phase": "update",
+          "symbol": "BLESS",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T02:55:08+00:00",
+          "at": "2026-12-08T02:55:08+00:00",
+          "entry": null,
+          "stopLoss": "0.0975",
+          "targets": [
+            "1拿下"
+          ],
+          "preview": "止盈：0.0935-0.0972-0.1023 止損：0.0863 止盈：94.39—96.87—101.39 止損：89.78 止盈：0.1051-0.1118-0.1224 止損：0.0975 #BLESS TP1拿下 兩倍 手動tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "BLESS",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.0975",
+            "targets": [
+              "1拿下"
+            ],
+            "signalAt": "2026-12-08T02:55:08Z",
+            "body": "止盈：0.0935-0.0972-0.1023\n止損：0.0863\n止盈：94.39—96.87—101.39\n止損：89.78\n止盈：0.1051-0.1118-0.1224\n止損：0.0975\n#BLESS TP1拿下\n兩倍  手動tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:321,316,313,311,322"
+          }
+        },
+        {
+          "digest": "945d8a86ad309713365c",
+          "msgId": 326,
+          "phase": "full",
+          "symbol": "PEPE",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-08T03:06:26+00:00",
+          "at": "2026-12-08T03:06:26+00:00",
+          "entry": "市价",
+          "stopLoss": "0,000003740",
+          "targets": [
+            "0.000003505",
+            "0.000003361"
+          ],
+          "preview": "#PEPE 0.0000036062 轻仓市价空 止盈：0.000003505-0.000003361 止损：0,000003740 止盈：0.1051-0.1118-0.1224 止損：0.0975",
+          "cardPayload": {
+            "symbol": "PEPE",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0,000003740",
+            "targets": [
+              "0.000003505",
+              "0.000003361"
+            ],
+            "signalAt": "2026-12-08T03:06:26Z",
+            "body": "#PEPE\n0.0000036062 轻仓市价空\n止盈：0.000003505-0.000003361\n止损：0,000003740\n止盈：0.1051-0.1118-0.1224\n止損：0.0975",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:326,316"
+          }
+        },
+        {
+          "digest": "4d1c2351631681a3167a",
+          "msgId": 330,
+          "phase": "initial",
+          "symbol": "SNDK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T06:30:03+00:00",
+          "at": "2026-12-08T06:30:03+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1",
+            "拿住利潤"
+          ],
+          "preview": "#SNDK 兩倍獲利 手動TP1 拿住利潤",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1",
+              "拿住利潤"
+            ],
+            "signalAt": "2026-12-08T06:30:03Z",
+            "body": "#SNDK  兩倍獲利 手動TP1 拿住利潤",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:330,327,324,322"
+          }
+        },
+        {
+          "digest": "1f90e55e4b8789480695",
+          "msgId": 332,
+          "phase": "update",
+          "symbol": "SNDK",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-08T12:20:12+00:00",
+          "at": "2026-12-08T12:20:12+00:00",
+          "entry": null,
+          "stopLoss": null,
+          "targets": [
+            "1",
+            "拿住利潤"
+          ],
+          "preview": "#SNDK 兩倍获利 手動TP1 拿住利潤 兩倍 手動tp1減倉止盈 六倍tp2減倉止盈 手動止盈tp2 兩倍浮盈 夜間波動大手動tp1",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "",
+            "entry": null,
+            "stopLoss": null,
+            "targets": [
+              "1",
+              "拿住利潤"
+            ],
+            "signalAt": "2026-12-08T12:20:12Z",
+            "body": "#SNDK  兩倍获利 手動TP1 拿住利潤\n兩倍  手動tp1減倉止盈\n六倍tp2減倉止盈\n手動止盈tp2",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:330,327,324,322,332"
+          }
+        },
+        {
+          "digest": "21fb14b67c06b8abec2a",
+          "msgId": 335,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T01:48:07+00:00",
+          "at": "2026-12-09T01:48:07+00:00",
+          "entry": "市价",
+          "stopLoss": "46600",
+          "targets": [
+            "48100",
+            "49100"
+          ],
+          "preview": "#BTC 47300-47500轻仓市价多 止盈：48100-49100 止损：46600 手動止盈tp2 兩倍浮盈 夜間波動大手動tp1",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "46600",
+            "targets": [
+              "48100",
+              "49100"
+            ],
+            "signalAt": "2026-12-09T01:48:07Z",
+            "body": "#BTC\n47300-47500轻仓市价多\n止盈：48100-49100\n止损：46600\n手動止盈tp2",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:335,332,327"
+          }
+        },
+        {
+          "digest": "1b4fc9fe1ec0df27957a",
+          "msgId": 336,
+          "phase": "initial",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T01:50:38+00:00",
+          "at": "2026-12-09T01:50:38+00:00",
+          "entry": "0.624",
+          "stopLoss": "0.655",
+          "targets": [
+            "0.562"
+          ],
+          "preview": "#RIVER 市價空 0.624",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "0.624",
+            "stopLoss": "0.655",
+            "targets": [
+              "0.562"
+            ],
+            "signalAt": "2026-12-09T01:50:38Z",
+            "body": "#RIVER 市價空 0.624",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:336"
+          }
+        },
+        {
+          "digest": "fd3b32a28d049bb3a212",
+          "msgId": 336,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T01:50:38+00:00",
+          "at": "2026-12-09T01:50:38+00:00",
+          "entry": "0.624",
+          "stopLoss": "0.655",
+          "targets": [
+            "1"
+          ],
+          "preview": "#RIVER 市价空 0.624 手動止盈tp2 兩倍浮盈 夜間波動大手動tp1",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "0.624",
+            "stopLoss": "0.655",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-09T01:50:38Z",
+            "body": "#RIVER 市价空 0.624\n手動止盈tp2",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:336,332,327"
+          }
+        },
+        {
+          "digest": "6cb42e4c0afa0fe165c3",
+          "msgId": 337,
+          "phase": "update",
+          "symbol": "RIVER",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T01:53:12+00:00",
+          "at": "2026-12-09T01:53:12+00:00",
+          "entry": "0.624",
+          "stopLoss": "0.66",
+          "targets": [
+            "0.476",
+            "0.558",
+            "0.591"
+          ],
+          "preview": "止盈：0.591-0.558-0.476 止损：0.66 #RIVER 市價空 0.624",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "short",
+            "entry": "0.624",
+            "stopLoss": "0.66",
+            "targets": [
+              "0.476",
+              "0.558",
+              "0.591"
+            ],
+            "signalAt": "2026-12-09T01:53:12Z",
+            "body": "止盈：0.591-0.558-0.476\n止损：0.66\n#RIVER 市價空 0.624",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:337,336"
+          }
+        },
+        {
+          "digest": "7abad283f2371481139b",
+          "msgId": 338,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T01:59:48+00:00",
+          "at": "2026-12-09T01:59:48+00:00",
+          "entry": "88.54",
+          "stopLoss": "0.66",
+          "targets": [
+            "0.591",
+            "0.558",
+            "0.476"
+          ],
+          "preview": "#SNDK 市价多 88.54 #SNDK 兩倍獲利 手動TP1 拿住利潤 兩倍浮盈 夜間波動大手動tp1 止盈：0.591-0.558-0.476 止損：0.66",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "88.54",
+            "stopLoss": "0.66",
+            "targets": [
+              "0.591",
+              "0.558",
+              "0.476"
+            ],
+            "signalAt": "2026-12-09T01:59:48Z",
+            "body": "#SNDK 市价多 88.54\n#SNDK  兩倍獲利 手動TP1 拿住利潤\n止盈：0.591-0.558-0.476\n止損：0.66",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:338,337,332,330"
+          }
+        },
+        {
+          "digest": "10836e735e73f56f6ac1",
+          "msgId": 339,
+          "phase": "full",
+          "symbol": "XPL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T02:01:00+00:00",
+          "at": "2026-12-09T02:01:00+00:00",
+          "entry": "市价",
+          "stopLoss": "0.02331",
+          "targets": [
+            "0.02490",
+            "0.02587"
+          ],
+          "preview": "#XPL 0.02422 轻仓市价多 止盈：0.02490-0.02587 止损：0.02331 兩倍浮盈 夜間波動大手動tp1 止盈：0.591-0.558-0.476 止損：0.66",
+          "cardPayload": {
+            "symbol": "XPL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.02331",
+            "targets": [
+              "0.02490",
+              "0.02587"
+            ],
+            "signalAt": "2026-12-09T02:01:00Z",
+            "body": "#XPL\n0.02422 轻仓市价多\n止盈：0.02490-0.02587\n止损：0.02331\n止盈：0.591-0.558-0.476\n止損：0.66",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:339,337,332"
+          }
+        },
+        {
+          "digest": "2a6c62cab022a6176a4b",
+          "msgId": 341,
+          "phase": "full",
+          "symbol": "ENA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T02:11:48+00:00",
+          "at": "2026-12-09T02:11:48+00:00",
+          "entry": "0.10693",
+          "stopLoss": "86.5",
+          "targets": [
+            "90.65",
+            "93.96",
+            "97.8"
+          ],
+          "preview": "#ENA 市价空 进场：0.10693 兩倍浮盈 夜間波動大手動tp1 止盈：0.591-0.558-0.476 止損：0.66 止盈：90.65-93.96-97.8 止損：86.5",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "short",
+            "entry": "0.10693",
+            "stopLoss": "86.5",
+            "targets": [
+              "90.65",
+              "93.96",
+              "97.8"
+            ],
+            "signalAt": "2026-12-09T02:11:48Z",
+            "body": "#ENA 市价空 进场：0.10693\n止盈：0.591-0.558-0.476\n止損：0.66\n止盈：90.65-93.96-97.8\n止損：86.5",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:341,340,337,332"
+          }
+        },
+        {
+          "digest": "4c3589b257b3770a0eb6",
+          "msgId": 343,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-09T02:18:28+00:00",
+          "at": "2026-12-09T02:18:28+00:00",
+          "entry": "0.28",
+          "stopLoss": "0.11063",
+          "targets": [
+            "0.09253",
+            "0.09951",
+            "0.10336"
+          ],
+          "preview": "#ICNT 市价空 0.28 止盈：0.591-0.558-0.476 止損：0.66 止盈：90.65-93.96-97.8 止損：86.5 止盈：0.10336—0.09951—0.09253 止損：0.11063",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "0.28",
+            "stopLoss": "0.11063",
+            "targets": [
+              "0.09253",
+              "0.09951",
+              "0.10336"
+            ],
+            "signalAt": "2026-12-09T02:18:28Z",
+            "body": "#ICNT 市价空 0.28\n止盈：0.591-0.558-0.476\n止損：0.66\n止盈：90.65-93.96-97.8\n止損：86.5\n止盈：0.10336—0.09951—0.09253\n止損：0.11063",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:343,342,340,337"
+          }
+        },
+        {
+          "digest": "c5b557992cd424103026",
+          "msgId": 348,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T06:22:36+00:00",
+          "at": "2026-12-09T06:22:36+00:00",
+          "entry": "0.05602",
+          "stopLoss": "0.291",
+          "targets": [
+            "0.2219",
+            "0.2512",
+            "0.2682"
+          ],
+          "preview": "#ZETA 轻仓市价多 0.05602 止盈：90.65-93.96-97.8 止損：86.5 止盈：0.10336—0.09951—0.09253 止損：0.11063 止盈：0.2682-0.2512-0.2219 止損：0.291",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "0.05602",
+            "stopLoss": "0.291",
+            "targets": [
+              "0.2219",
+              "0.2512",
+              "0.2682"
+            ],
+            "signalAt": "2026-12-09T06:22:36Z",
+            "body": "#ZETA 轻仓市价多 0.05602\n止盈：90.65-93.96-97.8\n止損：86.5\n止盈：0.10336—0.09951—0.09253\n止損：0.11063\n止盈：0.2682-0.2512-0.2219\n止損：0.291",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:348,344,342,340"
+          }
+        },
+        {
+          "digest": "245136ed483abc899cee",
+          "msgId": 350,
+          "phase": "full",
+          "symbol": "ZETA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-09T07:02:35+00:00",
+          "at": "2026-12-09T07:02:35+00:00",
+          "entry": "0.05602",
+          "stopLoss": "0.05296",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "翻倍浮盈中 注意利潤 重仓可tp1減仓止盈 止盈：0.10336—0.09951—0.09253 止損：0.11063 止盈：0.2682-0.2512-0.2219 止損：0.291 #ZETA 輕倉市價多 0.05602 止盈：0.0591-0.0629-0.0677 止損：0.05296",
+          "cardPayload": {
+            "symbol": "ZETA",
+            "direction": "long",
+            "entry": "0.05602",
+            "stopLoss": "0.05296",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-09T07:02:35Z",
+            "body": "翻倍浮盈中   注意利潤  重仓可tp1減仓止盈\n止盈：0.10336—0.09951—0.09253\n止損：0.11063\n止盈：0.2682-0.2512-0.2219\n止損：0.291\n#ZETA 輕倉市價多 0.05602\n止盈：0.0591-0.0629-0.0677\n止損：0.05296",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:350,349,348,344,342"
+          }
+        },
+        {
+          "digest": "dd833e785ee5b3b098c4",
+          "msgId": 352,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T07:51:23+00:00",
+          "at": "2026-12-09T07:51:23+00:00",
+          "entry": null,
+          "stopLoss": "0.05296",
+          "targets": [
+            "1"
+          ],
+          "preview": "#ENA 兩倍獲利 手動TP1",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.05296",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-09T07:51:23Z",
+            "body": "#ENA  兩倍獲利 手動TP1",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:352,351,350,349,344"
+          }
+        },
+        {
+          "digest": "761beae80c6f377bc171",
+          "msgId": 353,
+          "phase": "update",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T10:31:56+00:00",
+          "at": "2026-12-09T10:31:56+00:00",
+          "entry": null,
+          "stopLoss": "0.05296",
+          "targets": [
+            "1"
+          ],
+          "preview": "#ENA 兩倍获利 手動TP1 止盈：0.2682-0.2512-0.2219 止損：0.291 止盈：0.0591-0.0629-0.0677 止損：0.05296 翻倍浮盈中 注意利潤 重倉可tp1減倉止盈 tp1減倉止盈 三倍 tp2止盈 6倍盈利",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.05296",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-09T10:31:56Z",
+            "body": "#ENA  兩倍获利 手動TP1\n止盈：0.2682-0.2512-0.2219\n止損：0.291\n止盈：0.0591-0.0629-0.0677\n止損：0.05296\n翻倍浮盈中   注意利潤  重倉可tp1減倉止盈\ntp1減倉止盈  三倍\ntp2止盈   6倍盈利",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:352,351,350,349,344"
+          }
+        },
+        {
+          "digest": "fce6d9a95f4da9455edd",
+          "msgId": 355,
+          "phase": "initial",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-09T13:12:26+00:00",
+          "at": "2026-12-09T13:12:26+00:00",
+          "entry": null,
+          "stopLoss": "0.05296",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "Tp1完成✅",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.05296",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-09T13:12:26Z",
+            "body": "Tp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:355,353,352,351,350"
+          }
+        },
+        {
+          "digest": "d2ee447716d7ecdee31b",
+          "msgId": 357,
+          "phase": "update",
+          "symbol": "ENA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-10T01:20:22+00:00",
+          "at": "2026-12-10T01:20:22+00:00",
+          "entry": null,
+          "stopLoss": "0.05296",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "止盈：0.0591-0.0629-0.0677 止損：0.05296 翻倍浮盈中 注意利潤 重倉可tp1減倉止盈 tp1減倉止盈 三倍 #ENA 兩倍獲利 手動TP1 tp2止盈 6倍盈利 Tp1完成✅ #ENA TP2 五倍拿下",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.05296",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-10T01:20:22Z",
+            "body": "止盈：0.0591-0.0629-0.0677\n止損：0.05296\n翻倍浮盈中   注意利潤  重倉可tp1減倉止盈\ntp1減倉止盈  三倍\n#ENA  兩倍獲利 手動TP1\ntp2止盈   6倍盈利\nTp1完成✅\n#ENA  TP2 五倍拿下",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:355,353,352,351,350"
+          }
+        },
+        {
+          "digest": "9055cdd32c65f27150d7",
+          "msgId": 358,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T01:57:56+00:00",
+          "at": "2026-12-10T01:57:56+00:00",
+          "entry": "市价",
+          "stopLoss": "87.7",
+          "targets": [
+            "92.3",
+            "95.3"
+          ],
+          "preview": "#SNDK 89.8-90.4轻仓市价多 止盈：92.3-95.3 止损：87.7 止盈：0.0591-0.0629-0.0677 止損：0.05296 翻倍浮盈中 注意利潤 重倉可tp1減倉止盈 tp1減倉止盈 三倍 tp2止盈 6倍盈利 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "87.7",
+            "targets": [
+              "92.3",
+              "95.3"
+            ],
+            "signalAt": "2026-12-10T01:57:56Z",
+            "body": "#SNDK\n89.8-90.4轻仓市价多\n止盈：92.3-95.3\n止损：87.7\n止盈：0.0591-0.0629-0.0677\n止損：0.05296\n翻倍浮盈中   注意利潤  重倉可tp1減倉止盈\ntp1減倉止盈  三倍\ntp2止盈   6倍盈利\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:358,355,353,351,350"
+          }
+        },
+        {
+          "digest": "11505e23874d1a484e5f",
+          "msgId": 359,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:01:56+00:00",
+          "at": "2026-12-10T02:01:56+00:00",
+          "entry": "区间 ：48425-48950",
+          "stopLoss": "47250",
+          "targets": [
+            "49528",
+            "50450"
+          ],
+          "preview": "#BTC 市价多 进场区间 ：48425-48950 止盈：49528-50450 止损：47250 翻倍浮盈中 注意利潤 重倉可tp1減倉止盈 tp1減倉止盈 三倍 tp2止盈 6倍盈利 Tp1完成✅ 補倉：47868",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "区间 ：48425-48950",
+            "stopLoss": "47250",
+            "targets": [
+              "49528",
+              "50450"
+            ],
+            "signalAt": "2026-12-10T02:01:56Z",
+            "body": "#BTC 市价多 进场区间 ：48425-48950\n止盈：49528-50450\n止损：47250\n翻倍浮盈中   注意利潤  重倉可tp1減倉止盈\ntp1減倉止盈  三倍\ntp2止盈   6倍盈利\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:359,355,353,351,350"
+          }
+        },
+        {
+          "digest": "474335d87f24200844f4",
+          "msgId": 360,
+          "phase": "full",
+          "symbol": "PEPE",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:15:22+00:00",
+          "at": "2026-12-10T02:15:22+00:00",
+          "entry": "市价",
+          "stopLoss": "0,000003416",
+          "targets": [
+            "0.000003648",
+            "0.000003790"
+          ],
+          "preview": "#PEPE 0.0000035493 轻仓市价多 止盈：0.000003648-0.000003790 止损：0,000003416 tp1減倉止盈 三倍 tp2止盈 6倍盈利 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "PEPE",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0,000003416",
+            "targets": [
+              "0.000003648",
+              "0.000003790"
+            ],
+            "signalAt": "2026-12-10T02:15:22Z",
+            "body": "#PEPE\n0.0000035493 轻仓市价多\n止盈：0.000003648-0.000003790\n止损：0,000003416\ntp1減倉止盈  三倍\ntp2止盈   6倍盈利\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:360,355,353,351"
+          }
+        },
+        {
+          "digest": "aaa076b04162cee4a5a0",
+          "msgId": 361,
+          "phase": "full",
+          "symbol": "FIGHT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:17:26+00:00",
+          "at": "2026-12-10T02:17:26+00:00",
+          "entry": "0.028413",
+          "stopLoss": "0.026992",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "#FIGHT 市价多 0.028413 tp2止盈 6倍盈利 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "long",
+            "entry": "0.028413",
+            "stopLoss": "0.026992",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-10T02:17:26Z",
+            "body": "#FIGHT 市价多 0.028413\ntp2止盈   6倍盈利\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:361,355,353"
+          }
+        },
+        {
+          "digest": "ea212e00c53694424762",
+          "msgId": 361,
+          "phase": "initial",
+          "symbol": "FIGHT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:17:26+00:00",
+          "at": "2026-12-10T02:17:26+00:00",
+          "entry": "0.028413",
+          "stopLoss": "0.026992",
+          "targets": [
+            "0.031254"
+          ],
+          "preview": "#FIGHT 市價多 0.028413",
+          "cardPayload": {
+            "symbol": "FIGHT",
+            "direction": "long",
+            "entry": "0.028413",
+            "stopLoss": "0.026992",
+            "targets": [
+              "0.031254"
+            ],
+            "signalAt": "2026-12-10T02:17:26Z",
+            "body": "#FIGHT 市價多 0.028413",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:361"
+          }
+        },
+        {
+          "digest": "cc5a2d662755f84b88b5",
+          "msgId": 362,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:18:32+00:00",
+          "at": "2026-12-10T02:18:32+00:00",
+          "entry": "市价",
+          "stopLoss": "750",
+          "targets": [
+            "837",
+            "881"
+          ],
+          "preview": "#ZEC 773-777轻仓市价多 止盈：881-837 止损：750",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "750",
+            "targets": [
+              "837",
+              "881"
+            ],
+            "signalAt": "2026-12-10T02:18:32Z",
+            "body": "#ZEC\n773-777轻仓市价多\n止盈：881-837\n止损：750",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:362"
+          }
+        },
+        {
+          "digest": "77e4c2c624a3f940d386",
+          "msgId": 363,
+          "phase": "initial",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:18:43+00:00",
+          "at": "2026-12-10T02:18:43+00:00",
+          "entry": "0.002448",
+          "stopLoss": "0.002326",
+          "targets": [
+            "0.002693"
+          ],
+          "preview": "#PUMP 輕倉市價多 進場：0.002448",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "0.002448",
+            "stopLoss": "0.002326",
+            "targets": [
+              "0.002693"
+            ],
+            "signalAt": "2026-12-10T02:18:43Z",
+            "body": "#PUMP 輕倉市價多 進場：0.002448",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:363"
+          }
+        },
+        {
+          "digest": "d5c2d609115a6fe5980f",
+          "msgId": 363,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:18:43+00:00",
+          "at": "2026-12-10T02:18:43+00:00",
+          "entry": "0.002448",
+          "stopLoss": "0.002326",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "#PUMP 轻仓市价多 进场：0.002448 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "0.002448",
+            "stopLoss": "0.002326",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-10T02:18:43Z",
+            "body": "#PUMP 轻仓市价多 进场：0.002448\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:363,355"
+          }
+        },
+        {
+          "digest": "a378a0d6d20f2001bc42",
+          "msgId": 364,
+          "phase": "update",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T02:20:10+00:00",
+          "at": "2026-12-10T02:20:10+00:00",
+          "entry": "0.002448",
+          "stopLoss": "0.027048",
+          "targets": [
+            "0.02985",
+            "0.03142",
+            "0.0343"
+          ],
+          "preview": "止盈：0.02985-0.03142-0.0343 止损：0.027048 #PUMP 輕倉市價多 進場：0.002448",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "0.002448",
+            "stopLoss": "0.027048",
+            "targets": [
+              "0.02985",
+              "0.03142",
+              "0.0343"
+            ],
+            "signalAt": "2026-12-10T02:20:10Z",
+            "body": "止盈：0.02985-0.03142-0.0343\n止损：0.027048\n#PUMP 輕倉市價多 進場：0.002448",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:364,363"
+          }
+        },
+        {
+          "digest": "badf2820dd0a01c749c4",
+          "msgId": 369,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T03:26:59+00:00",
+          "at": "2026-12-10T03:26:59+00:00",
+          "entry": "0.002448",
+          "stopLoss": "0.002363",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "三倍浮盈 tp1減仓止盈 #PUMP 輕倉市價多 進場：0.002448 止盈：0.02985-0.03142-0.0343 止損：0.027048 止盈：0.002532—0.002617—0.002777 止損：0.002363",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "0.002448",
+            "stopLoss": "0.002363",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-10T03:26:59Z",
+            "body": "三倍浮盈  tp1減仓止盈\n#PUMP 輕倉市價多 進場：0.002448\n止盈：0.02985-0.03142-0.0343\n止損：0.027048\n止盈：0.002532—0.002617—0.002777\n止損：0.002363",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:369,365,364,363"
+          }
+        },
+        {
+          "digest": "336e9a94c1dc5835ba42",
+          "msgId": 371,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T06:16:27+00:00",
+          "at": "2026-12-10T06:16:27+00:00",
+          "entry": "0.002448",
+          "stopLoss": "0.002363",
+          "targets": [
+            "1",
+            "拿住利潤"
+          ],
+          "preview": "#PUMP 两倍获利 手動TP1 拿住利潤 #PUMP 輕倉市價多 進場：0.002448 止盈：0.02985-0.03142-0.0343 止損：0.027048 止盈：0.002532—0.002617—0.002777 止損：0.002363 三倍浮盈 tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "0.002448",
+            "stopLoss": "0.002363",
+            "targets": [
+              "1",
+              "拿住利潤"
+            ],
+            "signalAt": "2026-12-10T06:16:27Z",
+            "body": "#PUMP  两倍获利 手動TP1 拿住利潤\n#PUMP 輕倉市價多 進場：0.002448\n止盈：0.02985-0.03142-0.0343\n止損：0.027048\n止盈：0.002532—0.002617—0.002777\n止損：0.002363\n三倍浮盈  tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:371,369,365,364,363"
+          }
+        },
+        {
+          "digest": "3f06634d0a7b301d3128",
+          "msgId": 372,
+          "phase": "full",
+          "symbol": "GRASS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-10T06:41:58+00:00",
+          "at": "2026-12-10T06:41:58+00:00",
+          "entry": "市价",
+          "stopLoss": "0.2923",
+          "targets": [
+            "0.2738",
+            "0.2626"
+          ],
+          "preview": "#GRASS 0.28174 轻仓市价空 止盈：0.2738-0.2626 止损：0.2923 止盈：0.02985-0.03142-0.0343 止損：0.027048 止盈：0.002532—0.002617—0.002777 止損：0.002363 三倍浮盈 tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "GRASS",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.2923",
+            "targets": [
+              "0.2738",
+              "0.2626"
+            ],
+            "signalAt": "2026-12-10T06:41:58Z",
+            "body": "#GRASS\n0.28174 轻仓市价空\n止盈：0.2738-0.2626\n止损：0.2923\n止盈：0.02985-0.03142-0.0343\n止損：0.027048\n止盈：0.002532—0.002617—0.002777\n止損：0.002363\n三倍浮盈  tp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:372,369,365,364"
+          }
+        },
+        {
+          "digest": "ad31bc678e3a9781944d",
+          "msgId": 373,
+          "phase": "full",
+          "symbol": "ANT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T06:55:27+00:00",
+          "at": "2026-12-10T06:55:27+00:00",
+          "entry": "市价",
+          "stopLoss": "115.9",
+          "targets": [
+            "122.2",
+            "125.8"
+          ],
+          "preview": "#ANT 118.8-119.5轻仓市价多 止盈：122.2-125.8 止损：115.9 止盈：0.02985-0.03142-0.0343 止損：0.027048 止盈：0.002532—0.002617—0.002777 止損：0.002363",
+          "cardPayload": {
+            "symbol": "ANT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "115.9",
+            "targets": [
+              "122.2",
+              "125.8"
+            ],
+            "signalAt": "2026-12-10T06:55:27Z",
+            "body": "#ANT\n118.8-119.5轻仓市价多\n止盈：122.2-125.8\n止损：115.9\n止盈：0.02985-0.03142-0.0343\n止損：0.027048\n止盈：0.002532—0.002617—0.002777\n止損：0.002363",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:373,365,364"
+          }
+        },
+        {
+          "digest": "5cd869079ffb825f8e22",
+          "msgId": 378,
+          "phase": "full",
+          "symbol": "ANT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T13:28:48+00:00",
+          "at": "2026-12-10T13:28:48+00:00",
+          "entry": "市价",
+          "stopLoss": "115.9",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 三倍浮盈 tp1減倉止盈 #ANT 118.8-119.5輕倉市價多 止盈：122.2-125.8 止損：115.9",
+          "cardPayload": {
+            "symbol": "ANT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "115.9",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-10T13:28:48Z",
+            "body": "tp1減仓止盈\n三倍浮盈  tp1減倉止盈\n#ANT\n118.8-119.5輕倉市價多\n止盈：122.2-125.8\n止損：115.9",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:378,373,369"
+          }
+        },
+        {
+          "digest": "0814380bf54c434a07a5",
+          "msgId": 379,
+          "phase": "full",
+          "symbol": "ANT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-10T15:01:55+00:00",
+          "at": "2026-12-10T15:01:55+00:00",
+          "entry": "市价",
+          "stopLoss": "115.9",
+          "targets": [
+            "2"
+          ],
+          "preview": "#ANT 118.8-119.5輕倉市價多 止盈：122.2-125.8 止損：115.9 tp1減倉止盈 五倍tp2止盈",
+          "cardPayload": {
+            "symbol": "ANT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "115.9",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-10T15:01:55Z",
+            "body": "#ANT\n118.8-119.5輕倉市價多\n止盈：122.2-125.8\n止損：115.9\ntp1減倉止盈\n五倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:379,378,373"
+          }
+        },
+        {
+          "digest": "d755d5b825dee82c8127",
+          "msgId": 382,
+          "phase": "full",
+          "symbol": "ANT",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T01:34:04+00:00",
+          "at": "2026-12-11T01:34:04+00:00",
+          "entry": "市价",
+          "stopLoss": "115.9",
+          "targets": [
+            "1"
+          ],
+          "preview": "#ANT 118.8-119.5輕倉市價多 止盈：122.2-125.8 止損：115.9 tp1減倉止盈 五倍tp2止盈 三倍直達tp1",
+          "cardPayload": {
+            "symbol": "ANT",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "115.9",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-11T01:34:04Z",
+            "body": "#ANT\n118.8-119.5輕倉市價多\n止盈：122.2-125.8\n止損：115.9\ntp1減倉止盈\n五倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:382,379,378,373"
+          }
+        },
+        {
+          "digest": "4472b0db9fee571d8b6d",
+          "msgId": 383,
+          "phase": "full",
+          "symbol": "UMA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T02:07:09+00:00",
+          "at": "2026-12-11T02:07:09+00:00",
+          "entry": "0.2360",
+          "stopLoss": "0.248",
+          "targets": [
+            "1"
+          ],
+          "preview": "#UMA 市价空 进场：0.2360 tp1減倉止盈 五倍tp2止盈 三倍直達tp1",
+          "cardPayload": {
+            "symbol": "UMA",
+            "direction": "short",
+            "entry": "0.2360",
+            "stopLoss": "0.248",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-11T02:07:09Z",
+            "body": "#UMA  市价空 进场：0.2360\ntp1減倉止盈\n五倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:383,382,379,378"
+          }
+        },
+        {
+          "digest": "88b35aaebe258198b41d",
+          "msgId": 383,
+          "phase": "initial",
+          "symbol": "UMA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T02:07:09+00:00",
+          "at": "2026-12-11T02:07:09+00:00",
+          "entry": "0.2360",
+          "stopLoss": "0.248",
+          "targets": [
+            "0.212"
+          ],
+          "preview": "#UMA 市價空 進場：0.2360",
+          "cardPayload": {
+            "symbol": "UMA",
+            "direction": "short",
+            "entry": "0.2360",
+            "stopLoss": "0.248",
+            "targets": [
+              "0.212"
+            ],
+            "signalAt": "2026-12-11T02:07:09Z",
+            "body": "#UMA  市價空 進場：0.2360",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:383"
+          }
+        },
+        {
+          "digest": "44058413a1e3c7597233",
+          "msgId": 384,
+          "phase": "update",
+          "symbol": "UMA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T02:08:36+00:00",
+          "at": "2026-12-11T02:08:36+00:00",
+          "entry": "0.2360",
+          "stopLoss": "0.2478",
+          "targets": [
+            "0.1883",
+            "0.2114",
+            "0.2242"
+          ],
+          "preview": "止盈：0.2242—0.2114—0.1883 止损：0.2478 #UMA 市價空 進場：0.2360",
+          "cardPayload": {
+            "symbol": "UMA",
+            "direction": "short",
+            "entry": "0.2360",
+            "stopLoss": "0.2478",
+            "targets": [
+              "0.1883",
+              "0.2114",
+              "0.2242"
+            ],
+            "signalAt": "2026-12-11T02:08:36Z",
+            "body": "止盈：0.2242—0.2114—0.1883\n止损：0.2478\n#UMA  市價空 進場：0.2360",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:384,383"
+          }
+        },
+        {
+          "digest": "8cfe66ea39b4dd7fc0d8",
+          "msgId": 385,
+          "phase": "full",
+          "symbol": "SHELL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T02:09:01+00:00",
+          "at": "2026-12-11T02:09:01+00:00",
+          "entry": "0.03712",
+          "stopLoss": "0.2478",
+          "targets": [
+            "0.1883",
+            "0.2114",
+            "0.2242"
+          ],
+          "preview": "#SHELL 市价多 0.03712 止盈：0.2242—0.2114—0.1883 止損：0.2478",
+          "cardPayload": {
+            "symbol": "SHELL",
+            "direction": "long",
+            "entry": "0.03712",
+            "stopLoss": "0.2478",
+            "targets": [
+              "0.1883",
+              "0.2114",
+              "0.2242"
+            ],
+            "signalAt": "2026-12-11T02:09:01Z",
+            "body": "#SHELL 市价多 0.03712\n止盈：0.2242—0.2114—0.1883\n止損：0.2478",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:385,384"
+          }
+        },
+        {
+          "digest": "6c660180b055f7f85574",
+          "msgId": 387,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T02:12:40+00:00",
+          "at": "2026-12-11T02:12:40+00:00",
+          "entry": "市价",
+          "stopLoss": "46300",
+          "targets": [
+            "47790",
+            "48800"
+          ],
+          "preview": "#BTC 46900-46800轻仓市价多 止盈：47790-48800 止损：46300 止盈：0.2242—0.2114—0.1883 止損：0.2478 止盈：0.03938-0.04106-0.04387 止損：0.03465",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "46300",
+            "targets": [
+              "47790",
+              "48800"
+            ],
+            "signalAt": "2026-12-11T02:12:40Z",
+            "body": "#BTC\n46900-46800轻仓市价多\n止盈：47790-48800\n止损：46300\n止盈：0.2242—0.2114—0.1883\n止損：0.2478\n止盈：0.03938-0.04106-0.04387\n止損：0.03465",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:387,386,384"
+          }
+        },
+        {
+          "digest": "4e0ffe670dca3d6808aa",
+          "msgId": 388,
+          "phase": "full",
+          "symbol": "BTC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T03:04:30+00:00",
+          "at": "2026-12-11T03:04:30+00:00",
+          "entry": "市价",
+          "stopLoss": "放到46000",
+          "targets": [
+            "47790",
+            "48800"
+          ],
+          "preview": "止损放到46000 五倍tp2止盈 三倍直達tp1 止盈：0.2242—0.2114—0.1883 止損：0.2478 止盈：0.03938-0.04106-0.04387 止損：0.03465 #BTC 46900-46800輕倉市價多 止盈：47790-48800 止損：46300",
+          "cardPayload": {
+            "symbol": "BTC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "放到46000",
+            "targets": [
+              "47790",
+              "48800"
+            ],
+            "signalAt": "2026-12-11T03:04:30Z",
+            "body": "止损放到46000\n五倍tp2止盈\n止盈：0.2242—0.2114—0.1883\n止損：0.2478\n止盈：0.03938-0.04106-0.04387\n止損：0.03465\n#BTC\n46900-46800輕倉市價多\n止盈：47790-48800\n止損：46300",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:388,387,386,384,382"
+          }
+        },
+        {
+          "digest": "787e1209a5872baa430d",
+          "msgId": 390,
+          "phase": "full",
+          "symbol": "JUP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T03:27:45+00:00",
+          "at": "2026-12-11T03:27:45+00:00",
+          "entry": "市价",
+          "stopLoss": "0.1839",
+          "targets": [
+            "0.1963",
+            "0.2039"
+          ],
+          "preview": "#JUP 0.1910 轻仓市价多 止盈：0.1963-0.2039 止损：0.1839 止盈：0.2242—0.2114—0.1883 止損：0.2478 止盈：0.03938-0.04106-0.04387 止損：0.03465 止損放到46000 盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315",
+          "cardPayload": {
+            "symbol": "JUP",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.1839",
+            "targets": [
+              "0.1963",
+              "0.2039"
+            ],
+            "signalAt": "2026-12-11T03:27:45Z",
+            "body": "#JUP\n0.1910 轻仓市价多\n止盈：0.1963-0.2039\n止损：0.1839\n止盈：0.2242—0.2114—0.1883\n止損：0.2478\n止盈：0.03938-0.04106-0.04387\n止損：0.03465\n止損放到46000\n盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:390,389,388,386,384"
+          }
+        },
+        {
+          "digest": "92cfdbff62d17a534f07",
+          "msgId": 391,
+          "phase": "full",
+          "symbol": "ALGO",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T03:53:12+00:00",
+          "at": "2026-12-11T03:53:12+00:00",
+          "entry": "0.09809",
+          "stopLoss": "0.09319",
+          "targets": [
+            "0.03938",
+            "0.04106",
+            "0.04387"
+          ],
+          "preview": "#ALGO 市价多 0.09809 止盈：0.2242—0.2114—0.1883 止損：0.2478 止盈：0.03938-0.04106-0.04387 止損：0.03465 止損放到46000 盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315",
+          "cardPayload": {
+            "symbol": "ALGO",
+            "direction": "long",
+            "entry": "0.09809",
+            "stopLoss": "0.09319",
+            "targets": [
+              "0.03938",
+              "0.04106",
+              "0.04387"
+            ],
+            "signalAt": "2026-12-11T03:53:12Z",
+            "body": "#ALGO 市价多 0.09809\n止盈：0.2242—0.2114—0.1883\n止損：0.2478\n止盈：0.03938-0.04106-0.04387\n止損：0.03465\n止損放到46000\n盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:391,389,388,386,384"
+          }
+        },
+        {
+          "digest": "17ba10aa0f1c62400ed3",
+          "msgId": 397,
+          "phase": "initial",
+          "symbol": "SHELL",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T05:15:13+00:00",
+          "at": "2026-12-11T05:15:13+00:00",
+          "entry": null,
+          "stopLoss": "0.09466",
+          "targets": [
+            "1"
+          ],
+          "preview": "#SHELL 接近止盈，手動TP1",
+          "cardPayload": {
+            "symbol": "SHELL",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.09466",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-11T05:15:13Z",
+            "body": "#SHELL 接近止盈，手動TP1",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:397,392,389,388"
+          }
+        },
+        {
+          "digest": "aa885afec74234dd5655",
+          "msgId": 398,
+          "phase": "update",
+          "symbol": "SHELL",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-11T06:20:20+00:00",
+          "at": "2026-12-11T06:20:20+00:00",
+          "entry": null,
+          "stopLoss": "0.09466",
+          "targets": [
+            "1"
+          ],
+          "preview": "盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315 止盈：0.10177-0.106-0.1116 止損：0.09466 #SHELL 接近止盈，手動TP1 #UMA 兩倍獲利 手動TP1 拿住利潤",
+          "cardPayload": {
+            "symbol": "SHELL",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.09466",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-11T06:20:20Z",
+            "body": "盤面被控了，可能要精準掃損，止損位挂個補倉，止損移動0.03315\n止盈：0.10177-0.106-0.1116\n止損：0.09466\n#SHELL 接近止盈，手動TP1\n#UMA  兩倍獲利 手動TP1 拿住利潤",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:397,392,389,388,398"
+          }
+        },
+        {
+          "digest": "303c4cecce0b66275baf",
+          "msgId": 401,
+          "phase": "full",
+          "symbol": "ALGO",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T07:27:34+00:00",
+          "at": "2026-12-11T07:27:34+00:00",
+          "entry": "0.09809",
+          "stopLoss": "0.09466",
+          "targets": [
+            "1",
+            "手動"
+          ],
+          "preview": "#ALGO 市價多 0.09809 止盈：0.10177-0.106-0.1116 止損：0.09466 #ALGO 接近TP1 手動止盈",
+          "cardPayload": {
+            "symbol": "ALGO",
+            "direction": "long",
+            "entry": "0.09809",
+            "stopLoss": "0.09466",
+            "targets": [
+              "1",
+              "手動"
+            ],
+            "signalAt": "2026-12-11T07:27:34Z",
+            "body": "#ALGO 市價多 0.09809\n止盈：0.10177-0.106-0.1116\n止損：0.09466\n#ALGO 接近TP1 手動止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:401,392,391"
+          }
+        },
+        {
+          "digest": "4267c670d42eca132406",
+          "msgId": 402,
+          "phase": "full",
+          "symbol": "BABY",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T07:28:21+00:00",
+          "at": "2026-12-11T07:28:21+00:00",
+          "entry": "市价",
+          "stopLoss": "0.09466",
+          "targets": [
+            "0.10177",
+            "0.106",
+            "0.1116"
+          ],
+          "preview": "#BABY 轻仓市价多 止盈：0.10177-0.106-0.1116 止損：0.09466",
+          "cardPayload": {
+            "symbol": "BABY",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.09466",
+            "targets": [
+              "0.10177",
+              "0.106",
+              "0.1116"
+            ],
+            "signalAt": "2026-12-11T07:28:21Z",
+            "body": "#BABY 轻仓市价多\n止盈：0.10177-0.106-0.1116\n止損：0.09466",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:402,392"
+          }
+        },
+        {
+          "digest": "9f222df582a504a1895d",
+          "msgId": 405,
+          "phase": "full",
+          "symbol": "MU",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-11T08:32:33+00:00",
+          "at": "2026-12-11T08:32:33+00:00",
+          "entry": "市价",
+          "stopLoss": "683",
+          "targets": [
+            "717",
+            "741"
+          ],
+          "preview": "#MU 697-700轻仓市价多 止盈：717-741 止损：683 止盈：0.00693-0.00705-0.00746 止損：0.00641",
+          "cardPayload": {
+            "symbol": "MU",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "683",
+            "targets": [
+              "717",
+              "741"
+            ],
+            "signalAt": "2026-12-11T08:32:33Z",
+            "body": "#MU\n697-700轻仓市价多\n止盈：717-741\n止损：683\n止盈：0.00693-0.00705-0.00746\n止損：0.00641",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:405,403"
+          }
+        },
+        {
+          "digest": "73f6a59766ab5c5d8d3f",
+          "msgId": 409,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T09:28:11+00:00",
+          "at": "2026-12-11T09:28:11+00:00",
+          "entry": "市价",
+          "stopLoss": "0.00641",
+          "targets": [
+            "0.00693",
+            "0.00705",
+            "0.00746"
+          ],
+          "preview": "#AT 轻仓市价空（0.136） 止盈：0.00693-0.00705-0.00746 止損：0.00641",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.00641",
+            "targets": [
+              "0.00693",
+              "0.00705",
+              "0.00746"
+            ],
+            "signalAt": "2026-12-11T09:28:11Z",
+            "body": "#AT 轻仓市价空（0.136）\n止盈：0.00693-0.00705-0.00746\n止損：0.00641",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:409,403"
+          }
+        },
+        {
+          "digest": "8070fac6e4bb524f2ac9",
+          "msgId": 413,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T09:57:03+00:00",
+          "at": "2026-12-11T09:57:03+00:00",
+          "entry": "市价",
+          "stopLoss": "0.1507",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "tp1減仓止盈 止盈：0.00693-0.00705-0.00746 止損：0.00641 #AT 輕倉市價空（0.136） 市價補倉 止盈：0.1382-0.1325-0.1202 止損：0.1507",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.1507",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-11T09:57:03Z",
+            "body": "tp1減仓止盈\n止盈：0.00693-0.00705-0.00746\n止損：0.00641\n#AT 輕倉市價空（0.136）\n止盈：0.1382-0.1325-0.1202\n止損：0.1507",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:413,411,409,403"
+          }
+        },
+        {
+          "digest": "1160088cd9e40a454349",
+          "msgId": 415,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-11T15:08:03+00:00",
+          "at": "2026-12-11T15:08:03+00:00",
+          "entry": "市价",
+          "stopLoss": "0.1507",
+          "targets": [
+            "2"
+          ],
+          "preview": "止盈：0.00693-0.00705-0.00746 止損：0.00641 #AT 輕倉市價空（0.136） 市價補倉 止盈：0.1382-0.1325-0.1202 止損：0.1507 tp1減倉止盈 6倍tp2止盈",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.1507",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-11T15:08:03Z",
+            "body": "止盈：0.00693-0.00705-0.00746\n止損：0.00641\n#AT 輕倉市價空（0.136）\n止盈：0.1382-0.1325-0.1202\n止損：0.1507\ntp1減倉止盈\n6倍tp2止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:415,413,411,409,403"
+          }
+        },
+        {
+          "digest": "d5bf8c82ddd70e366c40",
+          "msgId": 416,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-12T00:28:03+00:00",
+          "at": "2026-12-12T00:28:03+00:00",
+          "entry": "市价",
+          "stopLoss": "0.1507",
+          "targets": [
+            "1完成✅"
+          ],
+          "preview": "#AT 輕倉市價空（0.136） 市價補倉 止盈：0.1382-0.1325-0.1202 止損：0.1507 tp1減倉止盈 6倍tp2止盈 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "0.1507",
+            "targets": [
+              "1完成✅"
+            ],
+            "signalAt": "2026-12-12T00:28:03Z",
+            "body": "#AT 輕倉市價空（0.136）\n止盈：0.1382-0.1325-0.1202\n止損：0.1507\ntp1減倉止盈\n6倍tp2止盈\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:416,415,413,411,409"
+          }
+        },
+        {
+          "digest": "0f50a6b44976e4522950",
+          "msgId": 418,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T03:20:57+00:00",
+          "at": "2026-12-12T03:20:57+00:00",
+          "entry": "市价",
+          "stopLoss": "84.1",
+          "targets": [
+            "88.3",
+            "91"
+          ],
+          "preview": "#SNDK 86.1-85.8轻仓市价多 止盈：88.3-91 止损：84.1 市價補倉 止盈：0.1382-0.1325-0.1202 止損：0.1507 tp1減倉止盈 6倍tp2止盈 Tp1完成✅",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "84.1",
+            "targets": [
+              "88.3",
+              "91"
+            ],
+            "signalAt": "2026-12-12T03:20:57Z",
+            "body": "#SNDK\n86.1-85.8轻仓市价多\n止盈：88.3-91\n止损：84.1\n止盈：0.1382-0.1325-0.1202\n止損：0.1507\ntp1減倉止盈\n6倍tp2止盈\nTp1完成✅",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:418,416,415,413,411"
+          }
+        },
+        {
+          "digest": "b237b27ac88de12578ee",
+          "msgId": 419,
+          "phase": "full",
+          "symbol": "RIVER",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-12T04:09:53+00:00",
+          "at": "2026-12-12T04:09:53+00:00",
+          "entry": "0.956",
+          "stopLoss": "0.1507",
+          "targets": [
+            "0.1202",
+            "0.1325",
+            "0.1382"
+          ],
+          "preview": "#RIVER 市价多 进场：0.956 市價補倉 止盈：0.1382-0.1325-0.1202 止損：0.1507",
+          "cardPayload": {
+            "symbol": "RIVER",
+            "direction": "long",
+            "entry": "0.956",
+            "stopLoss": "0.1507",
+            "targets": [
+              "0.1202",
+              "0.1325",
+              "0.1382"
+            ],
+            "signalAt": "2026-12-12T04:09:53Z",
+            "body": "#RIVER 市价多 进场：0.956\n止盈：0.1382-0.1325-0.1202\n止損：0.1507",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:419,411"
+          }
+        },
+        {
+          "digest": "016781a326d2c34351fd",
+          "msgId": 422,
+          "phase": "full",
+          "symbol": "NVDA",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-12T04:50:15+00:00",
+          "at": "2026-12-12T04:50:15+00:00",
+          "entry": "市价",
+          "stopLoss": "131.88",
+          "targets": [
+            "126.55",
+            "124.55"
+          ],
+          "preview": "#NVDA 限价空 止盈：126.55-124.55 止损：131.88 tp1減倉止盈 6倍tp2止盈 Tp1完成✅ 止盈：1.015–1.075–1.204 止損：0.893 進場位 ：129-129.5",
+          "cardPayload": {
+            "symbol": "NVDA",
+            "direction": "short",
+            "entry": "市价",
+            "stopLoss": "131.88",
+            "targets": [
+              "126.55",
+              "124.55"
+            ],
+            "signalAt": "2026-12-12T04:50:15Z",
+            "body": "#NVDA 限价空\n止盈：126.55-124.55\n止损：131.88\ntp1減倉止盈\n6倍tp2止盈\nTp1完成✅\n止盈：1.015–1.075–1.204\n止損：0.893",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:422,420,416,415,413"
+          }
+        },
+        {
+          "digest": "395b9acf16da646efd63",
+          "msgId": 424,
+          "phase": "full",
+          "symbol": "PONS",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-12T07:20:27+00:00",
+          "at": "2026-12-12T07:20:27+00:00",
+          "entry": "0.13013",
+          "stopLoss": "0.893",
+          "targets": [
+            "1.015",
+            "1.075",
+            "1.204"
+          ],
+          "preview": "#PONS 市价空 0.13013 止盈：1.015–1.075–1.204 止損：0.893",
+          "cardPayload": {
+            "symbol": "PONS",
+            "direction": "short",
+            "entry": "0.13013",
+            "stopLoss": "0.893",
+            "targets": [
+              "1.015",
+              "1.075",
+              "1.204"
+            ],
+            "signalAt": "2026-12-12T07:20:27Z",
+            "body": "#PONS 市价空 0.13013\n止盈：1.015–1.075–1.204\n止損：0.893",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:424,420"
+          }
+        },
+        {
+          "digest": "3a80e7962bf608ed528b",
+          "msgId": 426,
+          "phase": "full",
+          "symbol": "TNSR",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-13T04:10:48+00:00",
+          "at": "2026-12-13T04:10:48+00:00",
+          "entry": "0.01730",
+          "stopLoss": "0.14",
+          "targets": [
+            "0.1035",
+            "0.12035"
+          ],
+          "preview": "#TNSR 轻仓市价空 进场：0.01730 止盈：1.015–1.075–1.204 止損：0.893 止盈：0.12035-0.1035 止損：0.14",
+          "cardPayload": {
+            "symbol": "TNSR",
+            "direction": "short",
+            "entry": "0.01730",
+            "stopLoss": "0.14",
+            "targets": [
+              "0.1035",
+              "0.12035"
+            ],
+            "signalAt": "2026-12-13T04:10:48Z",
+            "body": "#TNSR 轻仓市价空 进场：0.01730\n止盈：1.015–1.075–1.204\n止損：0.893\n止盈：0.12035-0.1035\n止損：0.14",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:426,425,420"
+          }
+        },
+        {
+          "digest": "febc7d8676c3ba484674",
+          "msgId": 429,
+          "phase": "full",
+          "symbol": "MU",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-13T04:27:25+00:00",
+          "at": "2026-12-13T04:27:25+00:00",
+          "entry": "市价",
+          "stopLoss": "748",
+          "targets": [
+            "787",
+            "813"
+          ],
+          "preview": "#MU 764-767轻仓市价多 止盈：787-813 止损：748 止盈：1.015–1.075–1.204 止損：0.893 止盈：0.12035-0.1035 止損：0.14 止盈：0.0164–0.01577–0.0137 止損：0.01823",
+          "cardPayload": {
+            "symbol": "MU",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "748",
+            "targets": [
+              "787",
+              "813"
+            ],
+            "signalAt": "2026-12-13T04:27:25Z",
+            "body": "#MU\n764-767轻仓市价多\n止盈：787-813\n止损：748\n止盈：1.015–1.075–1.204\n止損：0.893\n止盈：0.12035-0.1035\n止損：0.14\n止盈：0.0164–0.01577–0.0137\n止損：0.01823",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:429,427,425,420"
+          }
+        },
+        {
+          "digest": "4379c22a343f5219266e",
+          "msgId": 435,
+          "phase": "initial",
+          "symbol": "NVDA",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-14T01:58:43+00:00",
+          "at": "2026-12-14T01:58:43+00:00",
+          "entry": null,
+          "stopLoss": "0.01823",
+          "targets": [
+            "1"
+          ],
+          "preview": "#NVDA 手動TP1",
+          "cardPayload": {
+            "symbol": "NVDA",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.01823",
+            "targets": [
+              "1"
+            ],
+            "signalAt": "2026-12-14T01:58:43Z",
+            "body": "#NVDA 手動TP1",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:435,427"
+          }
+        },
+        {
+          "digest": "392915404479982ea46c",
+          "msgId": 436,
+          "phase": "update",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T02:12:12+00:00",
+          "at": "2026-12-14T02:12:12+00:00",
+          "entry": "市价",
+          "stopLoss": "55.6",
+          "targets": [
+            "58.4",
+            "60.2"
+          ],
+          "preview": "#SOL 56.8-57.1轻仓市价多 止盈：58.4-60.2 止损：55.6 止盈：0.0164–0.01577–0.0137 止損：0.01823",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "55.6",
+            "targets": [
+              "58.4",
+              "60.2"
+            ],
+            "signalAt": "2026-12-14T02:12:12Z",
+            "body": "#SOL\n56.8-57.1轻仓市价多\n止盈：58.4-60.2\n止损：55.6\n止盈：0.0164–0.01577–0.0137\n止損：0.01823",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:436,427"
+          }
+        },
+        {
+          "digest": "42ef138ee82dd33426d1",
+          "msgId": 436,
+          "phase": "full",
+          "symbol": "SOL",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T02:12:12+00:00",
+          "at": "2026-12-14T02:12:12+00:00",
+          "entry": "市价",
+          "stopLoss": "55.6",
+          "targets": [
+            "58.4",
+            "60.2"
+          ],
+          "preview": "#SOL 56.8-57.1轻仓市价多 止盈：58.4-60.2 止损：55.6 止盈：0.0164–0.01577–0.0137 止損：0.01823",
+          "cardPayload": {
+            "symbol": "SOL",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "55.6",
+            "targets": [
+              "58.4",
+              "60.2"
+            ],
+            "signalAt": "2026-12-14T02:12:12Z",
+            "body": "#SOL\n56.8-57.1轻仓市价多\n止盈：58.4-60.2\n止损：55.6\n止盈：0.0164–0.01577–0.0137\n止損：0.01823",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:436,427"
+          }
+        },
+        {
+          "digest": "560e4021a2bb385ac58f",
+          "msgId": 438,
+          "phase": "full",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-14T02:16:44+00:00",
+          "at": "2026-12-14T02:16:44+00:00",
+          "entry": "0.0614",
+          "stopLoss": "0.0645",
+          "targets": [
+            "2"
+          ],
+          "preview": "#AT 市价空 0.0614 Tp2止盈已觸發 可留底倉繼續持有",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "0.0614",
+            "stopLoss": "0.0645",
+            "targets": [
+              "2"
+            ],
+            "signalAt": "2026-12-14T02:16:44Z",
+            "body": "#AT 市价空  0.0614\nTp2止盈已觸發 可留底倉繼續持有",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:438,437"
+          }
+        },
+        {
+          "digest": "8e11976b62937a188de2",
+          "msgId": 438,
+          "phase": "initial",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-14T02:16:44+00:00",
+          "at": "2026-12-14T02:16:44+00:00",
+          "entry": "0.0614",
+          "stopLoss": "0.0645",
+          "targets": [
+            "0.0553"
+          ],
+          "preview": "#AT 市價空 0.0614",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "0.0614",
+            "stopLoss": "0.0645",
+            "targets": [
+              "0.0553"
+            ],
+            "signalAt": "2026-12-14T02:16:44Z",
+            "body": "#AT 市價空  0.0614",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:438"
+          }
+        },
+        {
+          "digest": "93e6baaca299790a6f10",
+          "msgId": 439,
+          "phase": "update",
+          "symbol": "AT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-14T02:19:28+00:00",
+          "at": "2026-12-14T02:19:28+00:00",
+          "entry": "0.0614",
+          "stopLoss": "0.0642",
+          "targets": [
+            "0.0488",
+            "0.0548",
+            "0.0589"
+          ],
+          "preview": "止盈：0.0589-0.0548-0.0488 止损：0.0642 #AT 市價空 0.0614",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "short",
+            "entry": "0.0614",
+            "stopLoss": "0.0642",
+            "targets": [
+              "0.0488",
+              "0.0548",
+              "0.0589"
+            ],
+            "signalAt": "2026-12-14T02:19:28Z",
+            "body": "止盈：0.0589-0.0548-0.0488\n止损：0.0642\n#AT 市價空  0.0614",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:439,438"
+          }
+        },
+        {
+          "digest": "88af12f71c513681a9c2",
+          "msgId": 441,
+          "phase": "full",
+          "symbol": "ZEC",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T02:34:30+00:00",
+          "at": "2026-12-14T02:34:30+00:00",
+          "entry": "市价",
+          "stopLoss": "692.343",
+          "targets": [
+            "739.33",
+            "768.10"
+          ],
+          "preview": "#ZEC 719.20 轻仓市价多 止盈：739.33-768.10 止损：692.343 Tp2止盈已觸發 可留底倉繼續持有 止盈：0.0589-0.0548-0.0488 止損：0.0642",
+          "cardPayload": {
+            "symbol": "ZEC",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "692.343",
+            "targets": [
+              "739.33",
+              "768.10"
+            ],
+            "signalAt": "2026-12-14T02:34:30Z",
+            "body": "#ZEC\n719.20 轻仓市价多\n止盈：739.33-768.10\n止损：692.343\nTp2止盈已觸發 可留底倉繼續持有\n止盈：0.0589-0.0548-0.0488\n止損：0.0642",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:441,439,437"
+          }
+        },
+        {
+          "digest": "727d8af07ba7bd56bd38",
+          "msgId": 443,
+          "phase": "full",
+          "symbol": "KAIA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T02:35:54+00:00",
+          "at": "2026-12-14T02:35:54+00:00",
+          "entry": "0.02682",
+          "stopLoss": "0.0642",
+          "targets": [
+            "0.0589",
+            "0.0548",
+            "0.0488"
+          ],
+          "preview": "#KAIA 轻仓市价多 进场：0.02682 Tp2止盈已觸發 可留底倉繼續持有 止盈：0.0589-0.0548-0.0488 止損：0.0642",
+          "cardPayload": {
+            "symbol": "KAIA",
+            "direction": "long",
+            "entry": "0.02682",
+            "stopLoss": "0.0642",
+            "targets": [
+              "0.0589",
+              "0.0548",
+              "0.0488"
+            ],
+            "signalAt": "2026-12-14T02:35:54Z",
+            "body": "#KAIA 轻仓市价多 进场：0.02682\nTp2止盈已觸發 可留底倉繼續持有\n止盈：0.0589-0.0548-0.0488\n止損：0.0642",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:443,439,437"
+          }
+        },
+        {
+          "digest": "35c26dc1b4cf1edca0eb",
+          "msgId": 446,
+          "phase": "full",
+          "symbol": "SAPIEN",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T03:22:58+00:00",
+          "at": "2026-12-14T03:22:58+00:00",
+          "entry": "0.04126",
+          "stopLoss": "0.0392",
+          "targets": [
+            "0.02774",
+            "0.02867",
+            "0.03043"
+          ],
+          "preview": "#SAPIEN 轻仓市价多 0.04126 Tp2止盈已觸發 可留底倉繼續持有 止盈：0.0589-0.0548-0.0488 止損：0.0642 止盈：0.02774—0.02867—0.03043 止損：0.02589 0.0642止損位置挂個補倉，止損移動0.0662",
+          "cardPayload": {
+            "symbol": "SAPIEN",
+            "direction": "long",
+            "entry": "0.04126",
+            "stopLoss": "0.0392",
+            "targets": [
+              "0.02774",
+              "0.02867",
+              "0.03043"
+            ],
+            "signalAt": "2026-12-14T03:22:58Z",
+            "body": "#SAPIEN 轻仓市价多 0.04126\nTp2止盈已觸發 可留底倉繼續持有\n止盈：0.0589-0.0548-0.0488\n止損：0.0642\n止盈：0.02774—0.02867—0.03043\n止損：0.02589\n0.0642止損位置挂個補倉，止損移動0.0662",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:446,445,444,439,437"
+          }
+        },
+        {
+          "digest": "a5f904f854ac07f12dbd",
+          "msgId": 451,
+          "phase": "full",
+          "symbol": "SAPIEN",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T03:51:41+00:00",
+          "at": "2026-12-14T03:51:41+00:00",
+          "entry": "0.04126",
+          "stopLoss": "0.03794",
+          "targets": [
+            "1",
+            "手動"
+          ],
+          "preview": "止盈：0.02774—0.02867—0.03043 止損：0.02589 0.0642止損位置挂個補倉，止損移動0.0662 #SAPIEN 輕倉市價多 0.04126 補倉：0.0396 止盈：0.0431-0.0449-0.0479 止損：0.03794 #SAPIEN 接近TP1 手動止盈 拿住利潤",
+          "cardPayload": {
+            "symbol": "SAPIEN",
+            "direction": "long",
+            "entry": "0.04126",
+            "stopLoss": "0.03794",
+            "targets": [
+              "1",
+              "手動"
+            ],
+            "signalAt": "2026-12-14T03:51:41Z",
+            "body": "止盈：0.02774—0.02867—0.03043\n止損：0.02589\n0.0642止損位置挂個補倉，止損移動0.0662\n#SAPIEN 輕倉市價多 0.04126\n止盈：0.0431-0.0449-0.0479\n止損：0.03794\n#SAPIEN 接近TP1 手動止盈 拿住利潤",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:451,448,446,445,444"
+          }
+        },
+        {
+          "digest": "676db968f49ca7c64640",
+          "msgId": 453,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T06:04:44+00:00",
+          "at": "2026-12-14T06:04:44+00:00",
+          "entry": "市价",
+          "stopLoss": "83.5",
+          "targets": [
+            "87.6",
+            "90.6"
+          ],
+          "preview": "#SNDK 85.3-85.6轻仓市价多 止盈：87.6-90.6 止损：83.5 止盈：0.02774—0.02867—0.03043 止損：0.02589 0.0642止損位置挂個補倉，止損移動0.0662 補倉：0.0396 止盈：0.0431-0.0449-0.0479 止損：0.03794",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "83.5",
+            "targets": [
+              "87.6",
+              "90.6"
+            ],
+            "signalAt": "2026-12-14T06:04:44Z",
+            "body": "#SNDK\n85.3-85.6轻仓市价多\n止盈：87.6-90.6\n止损：83.5\n止盈：0.02774—0.02867—0.03043\n止損：0.02589\n0.0642止損位置挂個補倉，止損移動0.0662\n止盈：0.0431-0.0449-0.0479\n止損：0.03794",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:453,448,445,444"
+          }
+        },
+        {
+          "digest": "dda9375cadcca0068897",
+          "msgId": 457,
+          "phase": "initial",
+          "symbol": "AT",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-14T07:25:56+00:00",
+          "at": "2026-12-14T07:25:56+00:00",
+          "entry": null,
+          "stopLoss": "0.03794",
+          "targets": [
+            "1拿下"
+          ],
+          "preview": "#AT TP1拿下",
+          "cardPayload": {
+            "symbol": "AT",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "0.03794",
+            "targets": [
+              "1拿下"
+            ],
+            "signalAt": "2026-12-14T07:25:56Z",
+            "body": "#AT TP1拿下",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:457,454,448"
+          }
+        },
+        {
+          "digest": "aac2e8da5d03d2e2a56a",
+          "msgId": 458,
+          "phase": "initial",
+          "symbol": "IOTX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T08:04:42+00:00",
+          "at": "2026-12-14T08:04:42+00:00",
+          "entry": "0.003273",
+          "stopLoss": "0.003109",
+          "targets": [
+            "0.0036"
+          ],
+          "preview": "#IOTX 市價多 0.003273",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "long",
+            "entry": "0.003273",
+            "stopLoss": "0.003109",
+            "targets": [
+              "0.0036"
+            ],
+            "signalAt": "2026-12-14T08:04:42Z",
+            "body": "#IOTX 市價多 0.003273",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:458"
+          }
+        },
+        {
+          "digest": "dfe7c72ae9baa3dd5350",
+          "msgId": 458,
+          "phase": "update",
+          "symbol": "IOTX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T08:04:42+00:00",
+          "at": "2026-12-14T08:04:42+00:00",
+          "entry": "0.003273",
+          "stopLoss": "0.003109",
+          "targets": [
+            "1減仓"
+          ],
+          "preview": "#IOTX 市价多 0.003273 tp1減倉止盈",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "long",
+            "entry": "0.003273",
+            "stopLoss": "0.003109",
+            "targets": [
+              "1減仓"
+            ],
+            "signalAt": "2026-12-14T08:04:42Z",
+            "body": "#IOTX 市价多 0.003273\ntp1減倉止盈",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:458,454"
+          }
+        },
+        {
+          "digest": "ba1359b64915183fd22e",
+          "msgId": 459,
+          "phase": "full",
+          "symbol": "IOTX",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-14T08:07:03+00:00",
+          "at": "2026-12-14T08:07:03+00:00",
+          "entry": "0.003273",
+          "stopLoss": "0.003135",
+          "targets": [
+            "0.00342",
+            "0.00361",
+            "0.003953"
+          ],
+          "preview": "止盈：0.00342-0.00361-0.003953 止损：0.003135 tp1減倉止盈 #IOTX 市價多 0.003273",
+          "cardPayload": {
+            "symbol": "IOTX",
+            "direction": "long",
+            "entry": "0.003273",
+            "stopLoss": "0.003135",
+            "targets": [
+              "0.00342",
+              "0.00361",
+              "0.003953"
+            ],
+            "signalAt": "2026-12-14T08:07:03Z",
+            "body": "止盈：0.00342-0.00361-0.003953\n止损：0.003135\ntp1減倉止盈\n#IOTX 市價多 0.003273",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:459,458,454"
+          }
+        },
+        {
+          "digest": "cda82857b0744a8996f6",
+          "msgId": 466,
+          "phase": "full",
+          "symbol": "ENA",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-15T01:56:59+00:00",
+          "at": "2026-12-15T01:56:59+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0952",
+          "targets": [
+            "0.1016",
+            "0.1056"
+          ],
+          "preview": "#ENA 0.09886 轻仓市价多 止盈：0.1016-0.1056 止损：0.0952",
+          "cardPayload": {
+            "symbol": "ENA",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0952",
+            "targets": [
+              "0.1016",
+              "0.1056"
+            ],
+            "signalAt": "2026-12-15T01:56:59Z",
+            "body": "#ENA\n0.09886 轻仓市价多\n止盈：0.1016-0.1056\n止损：0.0952",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:466"
+          }
+        },
+        {
+          "digest": "4742a9bfd0b8af8a4a74",
+          "msgId": 467,
+          "phase": "full",
+          "symbol": "STRK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-15T02:06:02+00:00",
+          "at": "2026-12-15T02:06:02+00:00",
+          "entry": "市价",
+          "stopLoss": "0.0384",
+          "targets": [
+            "0.041",
+            "0.0428"
+          ],
+          "preview": "#STRK 0.0396-0.0395轻仓市价多 止盈：0.041-0.0428 止损：0.0384",
+          "cardPayload": {
+            "symbol": "STRK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.0384",
+            "targets": [
+              "0.041",
+              "0.0428"
+            ],
+            "signalAt": "2026-12-15T02:06:02Z",
+            "body": "#STRK\n0.0396-0.0395轻仓市价多\n止盈：0.041-0.0428\n止损：0.0384",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:467"
+          }
+        },
+        {
+          "digest": "847f09db19592bf0ce03",
+          "msgId": 475,
+          "phase": "full",
+          "symbol": "MU",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-15T05:02:11+00:00",
+          "at": "2026-12-15T05:02:11+00:00",
+          "entry": "市价",
+          "stopLoss": "729.5",
+          "targets": [
+            "765",
+            "792"
+          ],
+          "preview": "#MU 747.8-744.8轻仓市价多 止盈：765-792 止损：729.5 #NEAR 市價多 進場：2.2633 止盈：2.3417—2.4202—2.568 止損：2.1848",
+          "cardPayload": {
+            "symbol": "MU",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "729.5",
+            "targets": [
+              "765",
+              "792"
+            ],
+            "signalAt": "2026-12-15T05:02:11Z",
+            "body": "#MU\n747.8-744.8轻仓市价多\n止盈：765-792\n止损：729.5\n#NEAR 市價多 進場：2.2633\n止盈：2.3417—2.4202—2.568\n止損：2.1848",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:475,469,468"
+          }
+        },
+        {
+          "digest": "0a082b20bdb2795a87be",
+          "msgId": 478,
+          "phase": "full",
+          "symbol": "SNDK",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-15T06:34:59+00:00",
+          "at": "2026-12-15T06:34:59+00:00",
+          "entry": "市价",
+          "stopLoss": "85.6",
+          "targets": [
+            "90",
+            "93"
+          ],
+          "preview": "#SNDK 87.9-87.6轻仓市价多 止盈：90-93 止损：85.6 止盈：2.3417—2.4202—2.568 止損：2.1848",
+          "cardPayload": {
+            "symbol": "SNDK",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "85.6",
+            "targets": [
+              "90",
+              "93"
+            ],
+            "signalAt": "2026-12-15T06:34:59Z",
+            "body": "#SNDK\n87.9-87.6轻仓市价多\n止盈：90-93\n止损：85.6\n止盈：2.3417—2.4202—2.568\n止損：2.1848",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:478,469"
+          }
+        },
+        {
+          "digest": "7786c1cecb39ac62cf85",
+          "msgId": 479,
+          "phase": "full",
+          "symbol": "PUMP",
+          "direction": "多",
+          "directionNorm": "long",
+          "signalAt": "2026-12-15T06:41:59+00:00",
+          "at": "2026-12-15T06:41:59+00:00",
+          "entry": "市价",
+          "stopLoss": "0.002137",
+          "targets": [
+            "0.002282",
+            "0.002370"
+          ],
+          "preview": "#PUMP 0.00222 轻仓市价多 止盈：0.002282-0.002370 止损：0.002137",
+          "cardPayload": {
+            "symbol": "PUMP",
+            "direction": "long",
+            "entry": "市价",
+            "stopLoss": "0.002137",
+            "targets": [
+              "0.002282",
+              "0.002370"
+            ],
+            "signalAt": "2026-12-15T06:41:59Z",
+            "body": "#PUMP\n0.00222 轻仓市价多\n止盈：0.002282-0.002370\n止损：0.002137",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:479"
+          }
+        },
+        {
+          "digest": "05774fe46773741f6b11",
+          "msgId": 480,
+          "phase": "full",
+          "symbol": "ICNT",
+          "direction": "空",
+          "directionNorm": "short",
+          "signalAt": "2026-12-15T07:10:06+00:00",
+          "at": "2026-12-15T07:10:06+00:00",
+          "entry": "0.4431",
+          "stopLoss": "0.4618",
+          "targets": [
+            "0.4258",
+            "0.3995",
+            "0.3424"
+          ],
+          "preview": "#ICNT 限价单 方向空 入场价格：0.4431 止盈：0.4258-0.3995-0.3424 止损：0.4618",
+          "cardPayload": {
+            "symbol": "ICNT",
+            "direction": "short",
+            "entry": "0.4431",
+            "stopLoss": "0.4618",
+            "targets": [
+              "0.4258",
+              "0.3995",
+              "0.3424"
+            ],
+            "signalAt": "2026-12-15T07:10:06Z",
+            "body": "#ICNT 限价单 方向空\n入场价格：0.4431\n止盈：0.4258-0.3995-0.3424\n止损：0.4618",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:480"
+          }
+        },
+        {
+          "digest": "b4a840aaab7399c614c9",
+          "msgId": 484,
+          "phase": "initial",
+          "symbol": "WEEX",
+          "direction": null,
+          "directionNorm": null,
+          "signalAt": "2026-12-15T08:12:14+00:00",
+          "at": "2026-12-15T08:12:14+00:00",
+          "entry": null,
+          "stopLoss": "已經6倍 可惜了",
+          "targets": [],
+          "preview": "weex沒到止損 已經6倍 可惜了",
+          "cardPayload": {
+            "symbol": "WEEX",
+            "direction": "",
+            "entry": null,
+            "stopLoss": "已經6倍 可惜了",
+            "targets": [],
+            "signalAt": "2026-12-15T08:12:14Z",
+            "body": "weex沒到止損   已經6倍     可惜了",
+            "channelId": "-1006046756625",
+            "sourceRef": "tg:-1006046756625:484"
+          }
+        }
+      ],
+      "incremental": {
+        "fetchGaps": 1,
+        "messagesFetchedNew": 24,
+        "messagesSkippedExisting": 0,
+        "messagesReplayed": 24,
+        "messagesInWindow": 337
+      },
+      "dedupDropped": 142,
+      "error": null
+    }
+  ],
+  "ranking": [
+    {
+      "chatId": "-1006046756625",
+      "name": "核動力鈔級玩家",
+      "cardEmitCount": 182,
+      "parsedSignalCount": 182,
+      "tradeLikeCount": 224,
+      "messageCount": 337
+    }
+  ]
+}

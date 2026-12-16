@@ -23,6 +23,8 @@ import {
   sanitizeBitgetTriggerPrice,
 } from "./bitget-tpsl-guard.js";
 import { resolveKolvipMarginUsdt } from "./kolvip-bitget-autotrade.js";
+import { computeFixedLadderPrices, resolveAutoTradeLeverage } from "./fixed-ladder-exit.js";
+import { attachFixedLadderAfterOpen, isFixedLadderOrder } from "./fixed-ladder-exchange.js";
 
 /** @param {number} ms */
 function sleep(ms) {
@@ -239,8 +241,8 @@ export async function executeStagedMarketOpen(client, input) {
 
   const productType = String(channelTrade.productType ?? "USDT-FUTURES");
   const marginCoin = "USDT";
-  const leverage =
-    Number(channelTrade.leverage) > 0 ? Number(channelTrade.leverage) : resolveOrderLeverage(symbol);
+  // 杠杆按币种约定：山寨 10x、BTC/ETH 100x、黄金与美股代币 50x（覆盖频道配置里的杠杆）
+  const leverage = resolveAutoTradeLeverage(symbol);
   const initialSlPct = Number(channelTrade.initialSlPct ?? STAGED_INITIAL_SL_PCT);
 
   const refPrice = input.dryRun
@@ -285,16 +287,21 @@ export async function executeStagedMarketOpen(client, input) {
     }
   }
   const fillPrice = refPrice;
-  const tpslResolved = resolveOpenTpslPrices({
-    parsed,
-    executionJson: input.executionJson,
-    fillPrice,
-    direction,
-    initialSlPct,
-    contractMeta: priceMeta,
-    preserveSignalStop: true,
-    allowMissingTakeProfit: true,
-  });
+  // 固定规则：初始止损 = 成本价 ∓10%，忽略信号自带止损；止盈不在开仓预设里挂（避免整仓止盈），
+  // 开仓后由 attachFixedLadderAfterOpen 挂 +10% 减半与 +20% 剩余全平。
+  const ladderPrices = computeFixedLadderPrices(fillPrice, direction || holdSide);
+  if (!ladderPrices) return { ok: false, reason: "invalid_symbol_or_direction" };
+  const ladderSlStr =
+    sanitizeBitgetTriggerPrice(ladderPrices.stopLoss, priceMeta, 0, {
+      mode: bitgetPriceRoundMode(holdSide, "sl"),
+    }) || ladderPrices.stopLoss;
+  const tpslResolved = {
+    stopLossPrice: Number(ladderSlStr),
+    stopLossStr: ladderSlStr,
+    takeProfitPrice: 0,
+    takeProfitStr: "",
+    takeProfits: [],
+  };
   const initialSl = tpslResolved.stopLossPrice;
   if (!initialSl || !tpslResolved.stopLossStr || !isValidStopLoss(fillPrice, initialSl, holdSide)) {
     return {
@@ -339,7 +346,11 @@ export async function executeStagedMarketOpen(client, input) {
 
   if (input.dryRun) {
     record.slPlan = { planType: "loss_plan", triggerPrice: initialSl, size };
-    if (initialTp) record.tpPlan = { planType: "profit_plan", triggerPrice: initialTp, size };
+    await attachFixedLadderAfterOpen("bitget", client, record, {
+      cardId: input.cardId,
+      dryRun: true,
+      contractMeta,
+    });
     return { ok: true, record, dryRun: true };
   }
 
@@ -528,6 +539,13 @@ export async function executeStagedMarketOpen(client, input) {
     }
   }
 
+  await attachFixedLadderAfterOpen("bitget", client, record, {
+    cardId: input.cardId,
+    dryRun: false,
+    contractMeta,
+    log: input.log,
+  });
+
   return { ok: true, record };
 }
 
@@ -543,6 +561,10 @@ export async function executeStagedMarketOpen(client, input) {
  */
 export async function executeStagedTpslUpdate(client, input) {
   const prev = input.prevOrder;
+  // 固定阶梯单：后续补发的 TP/SL 不改动 -10% / +10% / +20% 计划
+  if (isFixedLadderOrder(prev)) {
+    return { ok: true, skipped: true, reason: "fixed_ladder_keep", record: prev };
+  }
   const parsed = input.parsed;
   const ex = normalizeExecution(null, parsed);
   let stopLossRaw = String(ex.planned.stopLossPrice ?? parsed.stopLoss ?? "").replace(/[^\d.]/g, "");

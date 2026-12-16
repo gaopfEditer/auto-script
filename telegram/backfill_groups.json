@@ -78,7 +78,12 @@
     },
     {
       "chatId": "-1004431244373",
-      "name": "-1004431244373",
+      "name": "Seven-加密貨幣社區-VIP",
+      "enabled": true
+    },
+    {
+      "chatId": "-1006046756625",
+      "name": "核動力鈔級玩家",
       "enabled": true
     }
   ]

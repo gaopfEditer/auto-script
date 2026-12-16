@@ -48,6 +48,7 @@ import {
   settleEvalPendingCard,
 } from "./card-eval-pending-settle.js";
 import { config } from "./config.js";
+import { isFixedLadderOrder } from "./fixed-ladder-exit.js";
 
 /**
  * @param {ReturnType<typeof import("./store.js").openStore>} store
@@ -59,6 +60,15 @@ import { config } from "./config.js";
  *   weexOrder?: ReturnType<typeof import("./weex-order-service.js").createWeexOrderService> | null;
  * }} [deps]
  */
+/** 固定阶梯单是否还需要轮询（未完成成本价止损、且未结束）。 */
+function needsFixedLadderStep(order) {
+  if (!isFixedLadderOrder(order)) return false;
+  const status = String(order.status ?? "");
+  if (["failed", "closed", "reversed", "skipped"].includes(status)) return false;
+  const fl = order.fixedLadder && typeof order.fixedLadder === "object" ? order.fixedLadder : {};
+  return fl.breakevenDone !== true;
+}
+
 export function createCardPriceMonitor(store, log, systemTelegram, broadcast, deps = {}) {
   let timer = null;
   let beTimer = null;
@@ -354,9 +364,16 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
       if (weex && needsTp1Breakeven(weex) && weexOrder?.onTp1Breakeven) {
         targets.push({ exchange: "weex", order: weex });
       }
-      if (!targets.length) continue;
+      // 固定阶梯单：前一半 +10% 止盈成交后把剩余仓位止损移到成本价（每轮都检查，含补挂失败的止盈单）
+      /** @type {Array<"bitget"|"weex">} */
+      const ladderTargets = [];
+      if (needsFixedLadderStep(bitget) && bitgetOrder?.onFixedLadderStep) ladderTargets.push("bitget");
+      if (needsFixedLadderStep(weex) && weexOrder?.onFixedLadderStep) ladderTargets.push("weex");
+      if (!targets.length && !ladderTargets.length) continue;
 
-      const sym = String(card.symbol || targets[0].order.symbol || "").toUpperCase();
+      const sym = String(
+        card.symbol || targets[0]?.order.symbol || bitget?.symbol || weex?.symbol || ""
+      ).toUpperCase();
       if (!sym) continue;
 
       let price = priceCache.get(sym);
@@ -373,7 +390,17 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
 
       beInFlight.add(cardId);
       try {
+        for (const ex of ladderTargets) {
+          const svc = ex === "bitget" ? bitgetOrder : weexOrder;
+          const result = await svc.onFixedLadderStep({ cardId, parsed, price });
+          if (result?.ok && !result.skipped) {
+            log.info(
+              `固定阶梯 #${cardId} ${sym} ${ex} ${result.action ?? ""} price=${price} SL→${result.record?.stopLossPrice ?? ""}`
+            );
+          }
+        }
         for (const t of targets) {
+          if (isFixedLadderOrder(t.order)) continue;
           const tp1 = resolveStagedTp1Price(t.order, parsed);
           if (!tp1) continue;
           const holdSide = String(t.order.holdSide ?? (t.order.side === "buy" ? "long" : "short"));

@@ -10,7 +10,7 @@ import dotenv from "dotenv";
 import { config } from "./config.js";
 import { isTelegramGroupChatId } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel, TELEGRAM_TRADE_INITIAL_SL_PCT, TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
-import { getTradeOrderSizeUsdt } from "./trade-platform-toggles.js";
+import { FIXED_LADDER_MARGIN_USDT } from "./fixed-ladder-exit.js";
 import { resolveKolvipBitgetPolicy } from "./kolvip-bitget-autotrade.js";
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 
@@ -82,15 +82,15 @@ function normalizeTradeConfig(raw) {
   /** @type {Required<BitgetTradeDefaults>} */
   const defaults = {
     marginMode: defRaw.marginMode === "isolated" ? "isolated" : "crossed",
-    leverage: numOr(defRaw.leverage, config.bitgetDefaultLeverage),
-    orderSizeUsdt: numOr(defRaw.orderSizeUsdt, config.bitgetOrderSizeUsdt),
+    leverage: numOr(defRaw.leverage, 10),
+    orderSizeUsdt: numOr(defRaw.orderSizeUsdt, 3),
     orderType: defRaw.orderType === "market" ? "market" : "limit",
     productType: String(defRaw.productType ?? "USDT-FUTURES").trim() || "USDT-FUTURES",
     stagedTrade: defRaw.stagedTrade === true,
-    initialSlPct: numOr(defRaw.initialSlPct, config.bitgetInitialSlPct),
+    initialSlPct: numOr(defRaw.initialSlPct, 10),
     tpPartialRatios: Array.isArray(defRaw.tpPartialRatios)
       ? defRaw.tpPartialRatios.map(Number).filter((n) => Number.isFinite(n) && n > 0)
-      : [0.3, 0.3, 1],
+      : [0.5, 1],
     tpSkipFirstLevel: defRaw.tpSkipFirstLevel === true,
     executionTemplate: defRaw.executionTemplate != null ? String(defRaw.executionTemplate) : "",
   };
@@ -173,12 +173,12 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
       channel: {
         marginMode: cfg.default.marginMode,
         leverage: TELEGRAM_TRADE_LEVERAGE,
-        orderSizeUsdt: getTradeOrderSizeUsdt(),
+        orderSizeUsdt: FIXED_LADDER_MARGIN_USDT,
         orderType: "market",
         productType: cfg.default.productType,
         stagedTrade: true,
         initialSlPct: TELEGRAM_TRADE_INITIAL_SL_PCT,
-        tpPartialRatios: [0.3, 0.3, 1],
+        tpPartialRatios: [0.5, 1],
         tpSkipFirstLevel: false,
         executionTemplate: "",
         name: channelName ? String(channelName) : "copy_trading",
@@ -194,12 +194,12 @@ export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelN
       channel: {
         marginMode: cfg.default.marginMode,
         leverage: TELEGRAM_TRADE_LEVERAGE,
-        orderSizeUsdt: getTradeOrderSizeUsdt(),
+        orderSizeUsdt: FIXED_LADDER_MARGIN_USDT,
         orderType: "market",
         productType: cfg.default.productType,
         stagedTrade: true,
         initialSlPct: TELEGRAM_TRADE_INITIAL_SL_PCT,
-        tpPartialRatios: [0.3, 0.3, 1],
+        tpPartialRatios: [0.5, 1],
         tpSkipFirstLevel: false,
         executionTemplate: "",
         name: "telegram",

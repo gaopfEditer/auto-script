@@ -1,6 +1,7 @@
 <script setup>
 import { computed, inject, ref, watch } from "vue";
 import { useHideKolName } from "../composables/useHideKolName.js";
+import { useDeployLoginGate } from "../composables/useDeployLoginGate.js";
 
 defineOptions({ name: "KolvipSigBloggerDetailPane" });
 
@@ -13,6 +14,7 @@ const sig = inject("kolvipSig");
 if (!sig) throw new Error("kolvipSig provide missing");
 
 const { maskKolChannelLabel } = useHideKolName();
+const { detailLocked: deployDetailLocked, openLoginDialog: openDeployLogin } = useDeployLoginGate();
 
 const displayBloggerName = computed(() => {
   const name = sig.stat?.name || sig.selectedName || "";
@@ -112,7 +114,16 @@ function fmtCapture(v) {
 </script>
 
 <template>
-  <aside class="kolvip-sig-detail-panel" aria-label="博主胜率明细">
+  <aside v-if="deployDetailLocked" class="deploy-detail-login" data-deploy-detail-login>
+    <div class="deploy-detail-login-card">
+      <p class="deploy-detail-login-title">频道详情需要登录后查看</p>
+      <p class="deploy-detail-login-sub">左侧频道列表和榜单可直接浏览；点击频道或榜单查看详情前请先登录。</p>
+      <button type="button" class="deploy-detail-login-btn" @click="openDeployLogin('查看频道详情需要先登录')">
+        登录后查看详情
+      </button>
+    </div>
+  </aside>
+  <aside v-else class="kolvip-sig-detail-panel" aria-label="博主胜率明细">
     <header class="kolvip-sig-detail-head">
       <div class="kolvip-sig-detail-head-left">
         <span class="kolvip-sig-detail-title">博主明细</span>
@@ -131,13 +142,20 @@ function fmtCapture(v) {
         <button
           type="button"
           class="kv-btn-realtime"
-          :disabled="!sig.canRealtimeSettle || sig.realtimeSettling"
-          :title="sig.canRealtimeSettle ? '按当前市价锁定未平收益（仅本页展示）' : '无未平仓位'"
+          :disabled="sig.isCopyLead || !sig.canRealtimeSettle || sig.realtimeSettling"
+          :title="
+            sig.isCopyLead
+              ? '币安带单收益以 Operate ROE 为准，勿用市价重算（会错价错收益）'
+              : sig.canRealtimeSettle
+                ? '按当前市价锁定未平收益（仅本页展示）'
+                : '无未平仓位'
+          "
           @click="sig.onRealtimeSettle()"
         >
           {{ sig.realtimeSettling ? "结算中…" : "实时结算" }}
         </button>
         <span
+          v-if="!sig.isCopyLead"
           class="kv-realtime-at"
           :title="sig.realtimeSettledAt || ''"
         >上次：{{ sig.fmtRealtimeSettledAt() }}</span>
@@ -262,8 +280,8 @@ function fmtCapture(v) {
         <section class="kv-open-col" aria-label="浮动盈亏与未平仓位">
           <div class="kv-snap-block">
             <h3 class="kv-section-head">
-              浮动盈亏 · 未平
-              <span v-if="openFloatingSummary.count" class="kv-live">● {{ openFloatingSummary.count }}</span>
+              <span class="kv-section-head-main">浮动盈亏 · 未平</span>
+              <span v-if="openFloatingSummary.count" class="kv-live">● {{ openFloatingSummary.count }} 笔</span>
               <small
                 v-if="openFloatingSummary.snapshotAt"
                 class="kv-time"
@@ -785,5 +803,42 @@ h3 small {
   content: " ⚠";
   color: #f23f43;
   font-size: 0.65rem;
+}
+</style>
+
+<style scoped>
+.deploy-detail-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 1.5rem;
+  background: #1e1f22;
+  border-left: 1px solid #111214;
+}
+.deploy-detail-login-card {
+  max-width: 22rem;
+  text-align: center;
+  color: #dbdee1;
+}
+.deploy-detail-login-title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.deploy-detail-login-sub {
+  margin: 0 0 1rem;
+  color: #949ba4;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.deploy-detail-login-btn {
+  border: 1px solid #5865f2;
+  background: #5865f2;
+  color: #fff;
+  padding: 0.45rem 1rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
 </style>

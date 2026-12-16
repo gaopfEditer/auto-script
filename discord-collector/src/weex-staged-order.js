@@ -20,6 +20,8 @@ import { normalizeExecution } from "./discord-signal-execution.js";
 import { resolveOpenTpslPrices, isValidTakeProfit } from "./bitget-tpsl-guard.js";
 import { resolveKolvipMarginUsdt } from "./kolvip-bitget-autotrade.js";
 import { hasWeexSymbolExposure } from "./trade-position-guard.js";
+import { computeFixedLadderPrices, resolveAutoTradeLeverage } from "./fixed-ladder-exit.js";
+import { attachFixedLadderAfterOpen, isFixedLadderOrder } from "./fixed-ladder-exchange.js";
 
 /** @param {number} marketPrice @param {number} sl @param {"long"|"short"} holdSide */
 function isValidStopLoss(marketPrice, sl, holdSide) {
@@ -87,8 +89,8 @@ export async function executeWeexStagedMarketOpen(client, input) {
   if (!refPrice || refPrice <= 0) return { ok: false, reason: "no_market_price" };
 
   const contractMeta = input.dryRun ? parseWeexContractMeta(null) : await fetchContractMeta(client, symbol);
-  let leverage =
-    Number(channelTrade.leverage) > 0 ? Number(channelTrade.leverage) : resolveOrderLeverage(symbol);
+  // 杠杆按币种约定：山寨 10x、BTC/ETH 100x、黄金与美股代币 50x（覆盖频道配置里的杠杆）
+  let leverage = resolveAutoTradeLeverage(symbol);
   if (contractMeta.maxLeverage > 0 && leverage > contractMeta.maxLeverage) {
     leverage = contractMeta.maxLeverage;
   }
@@ -116,19 +118,17 @@ export async function executeWeexStagedMarketOpen(client, input) {
     }
   }
   const fillPrice = refPrice;
-  const tpslResolved = resolveOpenTpslPrices({
-    parsed,
-    fillPrice,
-    direction,
-    initialSlPct,
-  });
-  const initialSl = tpslResolved.stopLossPrice;
-  const initialTp = tpslResolved.takeProfitPrice;
-  if (!initialSl || !initialTp) {
-    return { ok: false, reason: "missing_initial_tpsl", error: "无法计算初始止盈止损价" };
+  // 固定规则：初始止损 = 成本价 ∓10%，忽略信号自带止损/止盈；
+  // 开仓后由 attachFixedLadderAfterOpen 挂 +10% 减半与 +20% 剩余全平。
+  const ladderPrices = computeFixedLadderPrices(fillPrice, direction || holdSide);
+  if (!ladderPrices) return { ok: false, reason: "invalid_symbol_or_direction" };
+  const ladderSlStr = formatWeexPrice(Number(ladderPrices.stopLoss), contractMeta) || ladderPrices.stopLoss;
+  const initialSl = Number(ladderSlStr);
+  if (!initialSl) {
+    return { ok: false, reason: "missing_initial_tpsl", error: "无法计算初始止损价" };
   }
-  if (!isValidStopLoss(fillPrice, initialSl, holdSide) || !isValidTakeProfit(fillPrice, initialTp, holdSide)) {
-    return { ok: false, reason: "invalid_initial_tpsl", error: `TP/SL 相对市价 ${fillPrice} 无效` };
+  if (!isValidStopLoss(fillPrice, initialSl, holdSide)) {
+    return { ok: false, reason: "invalid_initial_tpsl", error: `SL 相对市价 ${fillPrice} 无效` };
   }
 
   /** @type {Record<string, unknown>} */
@@ -146,9 +146,8 @@ export async function executeWeexStagedMarketOpen(client, input) {
     orderSizeUsdt: marginUsdt,
     initialSlPct,
     initialSlPrice: initialSl,
-    initialTpPrice: initialTp,
-    takeProfits: tpslResolved.takeProfits,
-    presetStopSurplusPrice: tpslResolved.takeProfitStr,
+    initialTpPrice: 0,
+    takeProfits: [],
     marginMode: channelTrade.marginMode ?? "crossed",
     volumePlace: contractMeta.volumePlace,
     sizeMultiplier: contractMeta.sizeMultiplier,
@@ -157,7 +156,10 @@ export async function executeWeexStagedMarketOpen(client, input) {
     at: new Date().toISOString(),
   };
 
-  if (input.dryRun) return { ok: true, record, dryRun: true };
+  if (input.dryRun) {
+    await attachFixedLadderAfterOpen("weex", client, record, { cardId: input.cardId, dryRun: true, contractMeta });
+    return { ok: true, record, dryRun: true };
+  }
 
   try {
     const levResult = await client.ensureLeverage({
@@ -189,42 +191,25 @@ export async function executeWeexStagedMarketOpen(client, input) {
       record.presetStopLossPrice = slPrice;
       record.initialSlPrice = Number(slPrice);
     }
-    const tpPrice = formatWeexPrice(initialTp, contractMeta);
-    if (tpPrice) {
-      try {
-        const tpResp = await client.placeTpSlOrder({
-          symbol,
-          holdSide,
-          planType: "TAKE_PROFIT",
-          triggerPrice: tpPrice,
-          quantity: size,
-          clientOid: `wx-tp-init-${input.cardId}-${Date.now()}`,
-        });
-        record.presetStopSurplusPrice = tpPrice;
-        record.tpOrderId = tpResp?.orderId ?? tpResp?.clientAlgoId ?? "tp_plan";
-        record.tpResponse = tpResp;
-      } catch (e) {
-        return {
-          ok: false,
-          reason: "take_profit_not_attached",
-          error: String(/** @type {Error} */ (e).message ?? e),
-          record,
-        };
-      }
-    }
   } catch (e) {
     return { ok: false, reason: "open_failed", error: String(/** @type {Error} */ (e).message ?? e) };
   }
 
-  if ((!record.presetStopLossPrice || !record.presetStopSurplusPrice) && !input.dryRun) {
+  if (!record.presetStopLossPrice && !input.dryRun) {
     return {
       ok: false,
       reason: "tpsl_not_attached",
-      error: "市价开仓未附带完整止盈止损",
+      error: "市价开仓未附带止损",
       record,
     };
   }
 
+  await attachFixedLadderAfterOpen("weex", client, record, {
+    cardId: input.cardId,
+    dryRun: false,
+    contractMeta,
+    log: input.log,
+  });
   return { ok: true, record };
 }
 
@@ -234,6 +219,10 @@ export async function executeWeexStagedMarketOpen(client, input) {
  */
 export async function executeWeexStagedTpslUpdate(client, input) {
   const prev = input.prevOrder;
+  // 固定阶梯单：后续补发的 TP/SL 不改动 -10% / +10% / +20% 计划
+  if (isFixedLadderOrder(prev)) {
+    return { ok: true, skipped: true, reason: "fixed_ladder_keep", record: prev };
+  }
   const parsed = input.parsed;
   const ex = normalizeExecution(null, parsed);
   const stopLossRaw = String(ex.planned.stopLossPrice ?? parsed.stopLoss ?? "").replace(/[^\d.]/g, "");

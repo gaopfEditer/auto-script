@@ -6,7 +6,7 @@
   "telegramPush": {
     "chatId": "-1004364826383",
     "env": "KOLVIP_TOP10_TELEGRAM_CHAT_ID",
-    "policy": "本文件 autoTradeChannelIds / channels[].channelIds 产生的信号卡：按模板 Bitget+WEEX 自动下单（orderSizeUsdt，当前 2U）；简报必须镜像到上列专群，不进 TELEGRAM_PUSH 主通知群。"
+    "policy": "本文件 autoTradeChannelIds / channels[].channelIds 产生的信号卡：按模板 Bitget+WEEX 自动下单（orderSizeUsdt，当前 3U）；简报必须镜像到上列专群，不进 TELEGRAM_PUSH 主通知群。"
   },
   "executionPolicyVersion": "2026-11-21",
   "executionPolicy": {
@@ -16,8 +16,8 @@
     "kacang_tp1": "100%@TP1全平，不推连锁止损",
     "aoying_mirror": "熬鹰带单镜像：2U 市价开仓；无止盈档时仅挂止损（强平/保底）"
   },
-  "marginDefaultUsdt": { "queen": 2, "others": 2 },
-  "leverage": { "gold": 50, "crypto": 20 },
+  "marginDefaultUsdt": { "queen": 3, "others": 3 },
+  "leverage": { "gold": 50, "crypto": 10 },
   "autoTradeChannelIds": [
     "kolvip-scan-39",
     "1444967575858581545",
@@ -38,9 +38,9 @@
       "channelIds": ["kolvip-scan-39", "1444967575858581545"],
       "executionTemplate": "track2",
       "templateLabel": "B 轨2",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "路径30d 2U 口径约+3.1U（原5U +7.87U）"
     },
     {
@@ -51,9 +51,9 @@
       "channelIds": ["kolvip-scan-13", "1559133861617602630"],
       "executionTemplate": "track2",
       "templateLabel": "B 轨2",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "路径30d约+27U"
     },
     {
@@ -64,9 +64,9 @@
       "channelIds": ["kolvip-scan-33"],
       "executionTemplate": "tp1_all",
       "templateLabel": "A TP1",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "路径30d约+84U，最大连亏6笔"
     },
     {
@@ -77,9 +77,9 @@
       "channelIds": ["kolvip-scan-31"],
       "executionTemplate": "track2",
       "templateLabel": "B 轨2",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "与女王同为2U；站30d多档止盈，轨2对齐分批"
     },
     {
@@ -90,9 +90,9 @@
       "channelIds": ["kolvip-scan-37", "1444967547169669160"],
       "executionTemplate": "track2",
       "templateLabel": "B 轨2",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "路径30d高波动，样本仅10笔"
     },
     {
@@ -103,9 +103,9 @@
       "channelIds": ["kolvip-scan-27"],
       "executionTemplate": "tp1_all",
       "templateLabel": "镜像开仓",
-      "orderSizeUsdt": 2,
+      "orderSizeUsdt": 3,
       "leverageGold": 50,
-      "leverageCrypto": 20,
+      "leverageCrypto": 10,
       "backtestNote": "带单新开仓镜像；无止盈档仅止损"
     }
   ]

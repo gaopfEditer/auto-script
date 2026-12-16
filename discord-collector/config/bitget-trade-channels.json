@@ -3,12 +3,12 @@
   "dryRun": false,
   "default": {
     "marginMode": "isolated",
-    "leverage": 20,
-    "orderSizeUsdt": 2,
+    "leverage": 10,
+    "orderSizeUsdt": 3,
     "orderType": "market",
     "productType": "USDT-FUTURES",
     "stagedTrade": false,
-    "initialSlPct": 5
+    "initialSlPct": 10
   },
   "channels": {}
 }

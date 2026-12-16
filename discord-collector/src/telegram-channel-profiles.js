@@ -147,6 +147,7 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
         avatar: String(m.avatar ?? m.channelAvatar ?? "").trim(),
         main: String(m.main ?? m.mainSenders ?? "").trim(),
         evalSideDefault: String(m.evalSideDefault ?? "").trim() || null,
+        evalMessageTpslOnly: m.evalMessageTpslOnly === true,
       });
     }
 
@@ -221,6 +222,61 @@ export function isPlaceAnOrderChannel(chatId, profilesFile) {
  * @param {unknown} chatId
  * @param {string} [profilesFile]
  */
+/**
+ * 评估/清算只用消息内止盈止损，不补默认 ±5% / 5·8·12%。
+ * @param {unknown} chatId
+ * @param {string} [profilesFile]
+ */
+export const TELEGRAM_STAGED_TPSL_EXIT_PLAN = {
+  takeProfitSizePcts: [0.3, 0.3, 0.4],
+  slTrailAfterTp: ["entry", "entry", "entry"],
+  defaultApplied: true,
+};
+
+/**
+ * 按消息 TP/SL 清算时的默认分批：TP1/2/3 = 30%/30%/余仓，触 TP1 后止损移成本。
+ * @param {unknown} chatId
+ * @param {string} [profilesFile]
+ */
+export function telegramChannelEvalExitPlan(chatId, profilesFile) {
+  const id = normalizeTelegramChatIdKey(chatId);
+  if (!id) return null;
+  const { channels, file } = readTelegramChannelProfiles(profilesFile);
+  const ch = channels.find((c) => telegramChatIdsMatch(c.chatId, id));
+  const fromList = ch?.evalExitPlan;
+  if (fromList && typeof fromList === "object" && !Array.isArray(fromList)) {
+    return /** @type {Record<string, unknown>} */ (fromList);
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(profilesFile || file, "utf8"));
+    const ent = raw[id];
+    if (ent?.evalExitPlan && typeof ent.evalExitPlan === "object") {
+      return ent.evalExitPlan;
+    }
+  } catch {
+    /* ignore */
+  }
+  if (telegramChannelEvalMessageTpslOnly(chatId, profilesFile)) {
+    return { ...TELEGRAM_STAGED_TPSL_EXIT_PLAN };
+  }
+  return null;
+}
+
+export function telegramChannelEvalMessageTpslOnly(chatId, profilesFile) {
+  const id = normalizeTelegramChatIdKey(chatId);
+  if (!id) return false;
+  const { channels, file } = readTelegramChannelProfiles(profilesFile);
+  const ch = channels.find((c) => telegramChatIdsMatch(c.chatId, id));
+  if (ch?.evalMessageTpslOnly === true) return true;
+  try {
+    const raw = JSON.parse(fs.readFileSync(profilesFile || file, "utf8"));
+    const ent = raw[id];
+    return ent?.evalMessageTpslOnly === true;
+  } catch {
+    return false;
+  }
+}
+
 export function telegramChannelEvalSideDefault(chatId, profilesFile) {
   const id = normalizeTelegramChatIdKey(chatId);
   if (!id) return null;

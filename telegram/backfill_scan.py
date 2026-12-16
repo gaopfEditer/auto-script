@@ -48,7 +48,7 @@ def _normalize_period(period: str) -> str:
     }
     if p in aliases:
         return aliases[p]
-    if p in ("week", "month1", "month2", "month3", "month4"):
+    if p in ("week", "month1", "month2", "month3", "month4", "month6"):
         return p
     return "week"
 
@@ -61,6 +61,7 @@ def _period_days(period: str) -> int:
         "month2": 60,
         "month3": 90,
         "month4": 120,
+        "month6": 180,
     }.get(key, 7)
 
 
@@ -514,7 +515,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Telegram 群组信号回溯统计（TradeCardPusher 重放）")
     ap.add_argument(
         "--period",
-        choices=["week", "month1", "month2", "month3", "month4", "month"],
+        choices=["week", "month1", "month2", "month3", "month4", "month6", "month"],
         default="week",
     )
     ap.add_argument("--out", default="", help="输出 JSON 路径")

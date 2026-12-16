@@ -17,9 +17,13 @@ import {
   isPlausibleMarkPriceForEntry,
   levelNearAnchor,
 } from "./today-pnl-price-sanity.js";
+import {
+  adjustHistoricalStockPrice,
+  entryNeedsSplitAdjust,
+} from "./stock-split-adjust.js";
 
 const MS_MIN = 60_000;
-const CONTRACT_SCALE_FACTORS = [1, 10, 100, 1000, 10000, 0.1, 0.01, 0.001];
+const CONTRACT_SCALE_FACTORS = [1, 8, 10, 100, 1000, 10000, 0.1, 0.01, 0.001];
 const LITE_KLINE_TIMEOUT_MS = 6_000;
 const LITE_KLINE_MAX_SYMBOLS = 10;
 
@@ -50,12 +54,28 @@ async function fetchLiteHoldKlines(symbol, startMs, endMs) {
  * @param {number} entry
  * @param {number} mark
  */
-export function reconcileEntryWithMarkPrice(symbolBare, entry, mark, klineOpen = null) {
+export function reconcileEntryWithMarkPrice(
+  symbolBare,
+  entry,
+  mark,
+  klineOpen = null,
+  entryMs = null,
+) {
   const sym = String(symbolBare ?? "").trim() || "UNK";
-  const ent = Number(entry);
+  let ent = Number(entry);
   const mk = Number(mark);
   if (!Number.isFinite(ent) || ent <= 0 || !Number.isFinite(mk) || mk <= 0) {
     return ent > 0 ? ent : null;
+  }
+  const splitPx = adjustHistoricalStockPrice(sym, ent, entryMs);
+  if (
+    splitPx != null &&
+    Number.isFinite(splitPx) &&
+    splitPx > 0 &&
+    entryNeedsSplitAdjust(sym, ent, mk, entryMs)
+  ) {
+    ent = splitPx;
+    if (isPlausibleMarkPriceForEntry(`${sym}USDT`, ent, mk)) return ent;
   }
   if (isPlausibleMarkPriceForEntry(`${sym}USDT`, ent, mk)) return ent;
   const ko = Number(klineOpen);
@@ -283,8 +303,9 @@ export function applyTimePricesToRow(row, patch) {
   const sym = rowSymbolKey(next);
   const hadFill = positive(next.entry_px ?? next.entry_price);
 
+  const openMs = rowOpenTimeMs(next);
   if (closePx != null && hadFill != null && sym) {
-    const aligned = reconcileEntryWithMarkPrice(sym, hadFill, closePx, openPx);
+    const aligned = reconcileEntryWithMarkPrice(sym, hadFill, closePx, openPx, openMs);
     if (
       aligned != null &&
       Number.isFinite(aligned) &&

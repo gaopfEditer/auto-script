@@ -9,7 +9,9 @@ import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
 import {
   normalizeTelegramChatIdKey,
   telegramChannelEvalSideDefault,
+  telegramChannelEvalMessageTpslOnly,
 } from "./telegram-channel-profiles.js";
+import { sumPartialExitPriceMovePct } from "./card-liquidation-engine.js";
 import {
   mergeBloggerRowsBySymbolOpenWindow,
   priceMovePnlPct,
@@ -37,9 +39,28 @@ function signalMs(item) {
 /**
  * @param {Record<string, unknown>} item
  */
-export function isDecidedBackfillBacktestItem(item) {
+function backfillItemLiquidationCard(item) {
+  const flat = item?.flat && typeof item.flat === "object" ? item.flat : null;
+  const profiles =
+    flat?.profiles && typeof flat.profiles === "object"
+      ? /** @type {Record<string, unknown>} */ (flat.profiles).card
+      : null;
+  return profiles && typeof profiles === "object" ? profiles : null;
+}
+
+export function isDecidedBackfillBacktestItem(item, chatId = "") {
   if (!item?.entered || item.backtestInvalid) return false;
-  const move = backfillItemPriceMovePct(item);
+  const card = backfillItemLiquidationCard(item);
+  const tpHits = Array.isArray(card?.tpHits) ? card.tpHits : [];
+  const pathClosed =
+    Boolean(card?.slHitAt) ||
+    String(card?.status ?? "") === "closed_sl" ||
+    String(card?.status ?? "") === "closed_tp" ||
+    (tpHits.length > 0 && String(card?.status ?? "") === "partial_tp");
+  if (telegramChannelEvalMessageTpslOnly(chatId)) {
+    return pathClosed;
+  }
+  const move = backfillItemPriceMovePct(item, chatId);
   if (move != null && (move > 0.01 || move < -0.01)) return true;
   if (item.pnlPct == null || Number.isNaN(Number(item.pnlPct))) return false;
   const pnl = Number(item.pnlPct);
@@ -66,14 +87,13 @@ export function backfillItemInEvalWindow(item, fromMs, toMs) {
  * @param {Record<string, unknown>} item
  */
 export function backfillItemSideLabel(card, item, chatId = "") {
-  const channelDefault = chatId ? telegramChannelEvalSideDefault(chatId) : null;
-  if (channelDefault) return channelDefault;
   const d = String(item.direction ?? "").trim();
   if (/空|short/i.test(d)) return "空";
   if (/多|long/i.test(d)) return "多";
   if (card?.isShort === true) return "空";
   if (card?.isShort === false) return "多";
-  return null;
+  const channelDefault = chatId ? telegramChannelEvalSideDefault(chatId) : null;
+  return channelDefault;
 }
 
 /**
@@ -88,15 +108,27 @@ export function backfillItemPriceMovePct(item, chatId = "") {
       : null;
   const c = card && typeof card === "object" ? card : null;
   const entry = Number(item.entryPriceUsed ?? c?.entryPriceUsed);
-  const exit = Number(c?.settlementPrice);
-  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(exit) || exit <= 0) {
-    return null;
-  }
   const side = backfillItemSideLabel(c, item, chatId);
+  const isShort = side === "空";
+  const isLong = side === "多";
+  if (!Number.isFinite(entry) || entry <= 0 || (!isShort && !isLong)) return null;
+  const tpHits = Array.isArray(c?.tpHits) ? c.tpHits : [];
+  const sl = c?.slPrice ?? c?.stopLoss ?? null;
+  const slHitAt = c?.slHitAt ?? null;
+  if (tpHits.length > 0 || slHitAt) {
+    return sumPartialExitPriceMovePct(
+      /** @type {Array<{ sizePct: number, price: number }>} */ (tpHits),
+      sl != null ? Number(sl) : null,
+      slHitAt ? String(slHitAt) : null,
+      entry,
+      isShort,
+    );
+  }
+  const exit = Number(c?.settlementPrice);
+  if (!Number.isFinite(exit) || exit <= 0) return null;
   let pct;
-  if (side === "空") pct = ((entry - exit) / entry) * 100;
-  else if (side === "多") pct = ((exit - entry) / entry) * 100;
-  else return null;
+  if (isShort) pct = ((entry - exit) / entry) * 100;
+  else pct = ((exit - entry) / entry) * 100;
   return Math.round(pct * 100) / 100;
 }
 
@@ -104,11 +136,11 @@ export function backfillItemPriceMovePct(item, chatId = "") {
  * 同一仓位多段 TP/加仓消息只计一笔（按 symbol+入场+结算价+时间）。
  * @param {Record<string, unknown>[]} items
  */
-export function dedupeBackfillBacktestItems(items) {
+export function dedupeBackfillBacktestItems(items, chatId = "") {
   /** @type {Map<string, Record<string, unknown>>} */
   const byKey = new Map();
   for (const it of items) {
-    if (!isDecidedBackfillBacktestItem(it)) continue;
+    if (!isDecidedBackfillBacktestItem(it, chatId)) continue;
     const flat = it.flat && typeof it.flat === "object" ? it.flat : null;
     const card =
       flat?.profiles && typeof flat.profiles === "object"
@@ -143,12 +175,19 @@ export function backfillItemToSigHistoryRow(item, chatId = "") {
       ? /** @type {Record<string, unknown>} */ (flat.profiles).card
       : null;
   const card = profiles && typeof profiles === "object" ? profiles : null;
+  const tpHits = Array.isArray(card?.tpHits) ? card.tpHits : [];
   let exitPx = null;
   if (card?.settlementPrice != null && Number.isFinite(Number(card.settlementPrice))) {
     exitPx = Number(card.settlementPrice);
   }
   let closeAt =
     String(card?.settlementAt ?? card?.slHitAt ?? flat?.closedAt ?? "").trim() || "";
+  if (card?.slHitAt && !closeAt) closeAt = String(card.slHitAt);
+  if (tpHits.length && !closeAt) {
+    const last = tpHits[tpHits.length - 1];
+    if (last?.hitAt) closeAt = String(last.hitAt);
+    if (last?.price != null && exitPx == null) exitPx = Number(last.price);
+  }
   const openRaw = item.signalAt ?? item.at ?? "";
   if (closeAt && openRaw) {
     const o = Date.parse(String(openRaw));
@@ -176,18 +215,14 @@ export function backfillItemToSigHistoryRow(item, chatId = "") {
     exit_px: exitPx,
     settled: true,
     source: "backfill-cache/month3",
-    yield_basis: priceMove != null ? "price_move_1x" : "leveraged_backfill",
+    yield_basis: priceMove != null ? "price_move_1x_tpsl_path" : "leveraged_backfill",
   };
   let row = reconcileBloggerRowYield(base);
-  const channelSide = chatId ? telegramChannelEvalSideDefault(chatId) : null;
-  if (channelSide) {
-    row = { ...row, side: channelSide, channel_eval_side: channelSide };
-    const fromPx = priceMovePnlPct(row);
-    if (fromPx != null) {
-      row.pnl_pct = fromPx;
-      row.r = fromPx;
-      row.yield_basis = "price_move_1x";
-    }
+  const fromPx = priceMovePnlPct(row);
+  if (fromPx != null) {
+    row.pnl_pct = fromPx;
+    row.r = fromPx;
+    row.yield_basis = "price_move_1x_tpsl_path";
   }
   return row;
 }
@@ -222,7 +257,7 @@ function statFromDisplayHistory(history) {
 }
 
 function aggregateBackfillItems(items, chatId = "") {
-  const decided = dedupeBackfillBacktestItems(items);
+  const decided = dedupeBackfillBacktestItems(items, chatId);
   /** @type {Record<string, unknown>[]} */
   const history = decided.map((it) => backfillItemToSigHistoryRow(it, chatId));
   const agg = statFromDisplayHistory(history);
@@ -256,6 +291,7 @@ function loadCacheIndex() {
     }
   };
   for (const prefer of [
+    "month6.latest.json",
     "month4.latest.json",
     "month3.latest.json",
     "month2.latest.json",

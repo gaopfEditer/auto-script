@@ -183,13 +183,15 @@ describe("placeBitgetOpenWithPresets", () => {
     for (const body of placeCalls) {
       assert.equal(body.orderType, "market");
       assert.equal(body.price, undefined);
-      assert.equal(body.presetStopLossPrice, "90");
-      assert.equal(body.presetStopSurplusPrice, "110");
-      assert.equal(body.presetStopLossExecutePrice, "90");
+      // 固定规则：止损 = 当次标记价 ∓10%，忽略信号止损 90；不预设整仓止盈
+      const wantSl = String(Number(((placeCalls.indexOf(body) === 0 ? 100 : 102) * 0.9).toFixed(8)));
+      assert.equal(body.presetStopLossPrice, wantSl);
+      assert.equal(body.presetStopSurplusPrice, undefined);
+      assert.equal(body.presetStopLossExecutePrice, wantSl);
     }
   });
 
-  it("信号没有止盈时仍下市价单，且只带 5% 止损", async () => {
+  it("信号没有止盈时仍下市价单，且只带固定 10% 止损", async () => {
     /** @type {Record<string, unknown> | null} */
     let body = null;
     const client = {
@@ -213,12 +215,12 @@ describe("placeBitgetOpenWithPresets", () => {
     });
     assert.equal(result.ok, true);
     assert.equal(body?.orderType, "market");
-    assert.equal(body?.presetStopLossPrice, "95");
+    assert.equal(body?.presetStopLossPrice, "90");
     assert.equal(body?.presetStopSurplusPrice, undefined);
-    assert.equal(body?.presetStopLossExecutePrice, "95");
+    assert.equal(body?.presetStopLossExecutePrice, "90");
   });
 
-  it("止损相对标记价无效时不发送市价单", async () => {
+  it("信号止损相对标记价无效时改用固定 10% 止损发送市价单", async () => {
     let calls = 0;
     const client = {
       placeOrder: async () => {
@@ -239,10 +241,8 @@ describe("placeBitgetOpenWithPresets", () => {
       fetchMark: async () => 100,
       maxPresetAttempts: 1,
     });
-    assert.equal(result.ok, false);
-    assert.equal(result.reason, "stop_loss_unavailable");
-    assert.equal(result.orderSent, false);
-    assert.equal(calls, 0);
+    assert.equal(result.ok, true);
+    assert.equal(calls, 1);
   });
 
   it("没有标记价时不发送市价单", async () => {
@@ -643,7 +643,7 @@ describe("live regression float tails (VVV/HOT/PYTH)", () => {
 });
 
 describe("placeBitgetOpenWithPresets tick", () => {
-  it("没有信号止损时 5% 止损按 tick 取整，且不附带发明的止盈", async () => {
+  it("没有信号止损时固定 10% 止损按 tick 取整，且不附带发明的止盈", async () => {
     /** @type {string[]} */
     const bodies = [];
     const client = {
@@ -669,13 +669,13 @@ describe("placeBitgetOpenWithPresets tick", () => {
     assert.equal(bodies.length, 1);
     const body = JSON.parse(bodies[0]);
     assert.equal(body.orderType, "market");
-    assert.equal(body.presetStopLossPrice, "0.399");
+    assert.equal(body.presetStopLossPrice, "0.378");
     assert.equal(body.presetStopSurplusPrice, undefined);
-    assert.equal(body.presetStopLossExecutePrice, "0.399");
+    assert.equal(body.presetStopLossExecutePrice, "0.378");
     assert.ok(Number(body.presetStopLossExecutePrice) > 0);
   });
 
-  it("信号止损和止盈按 tick 取整后跟市价单一起送出", async () => {
+  it("固定 10% 止损按 tick 取整后跟市价单一起送出，不带信号止盈", async () => {
     /** @type {Record<string, unknown>[]} */
     const bodies = [];
     const client = {
@@ -707,10 +707,9 @@ describe("placeBitgetOpenWithPresets tick", () => {
     const body = bodies[0];
     assert.equal(body.orderType, "market");
     assert.equal(body.price, undefined);
-    assert.equal(body.presetStopLossPrice, "0.4001");
-    assert.equal(body.presetStopSurplusPrice, "0.4513");
-    assert.equal(body.presetStopLossExecutePrice, "0.4001");
-    assert.equal(body.presetStopSurplusExecutePrice, "0.4513");
+    assert.equal(body.presetStopLossPrice, "0.378");
+    assert.equal(body.presetStopSurplusPrice, undefined);
+    assert.equal(body.presetStopLossExecutePrice, "0.378");
   });
 });
 

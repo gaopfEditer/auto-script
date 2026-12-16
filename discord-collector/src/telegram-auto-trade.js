@@ -13,8 +13,8 @@ import { priceStr } from "./bitget-tpsl-guard.js";
 import { isPlaceAnOrderChannel } from "./telegram-channel-profiles.js";
 import { isPlaceholderTradeSymbol } from "./symbol-aliases.js";
 
-export const TELEGRAM_TRADE_LEVERAGE = 20;
-export const TELEGRAM_TRADE_INITIAL_SL_PCT = 5;
+export const TELEGRAM_TRADE_LEVERAGE = 10;
+export const TELEGRAM_TRADE_INITIAL_SL_PCT = 10;
 
 /**
  * Telegram 来源卡片能否自动下单。只认 placeAnOrder，不认 send，也不认 BITGET_AUTO_TRADE_CHANNEL_IDS。
@@ -396,6 +396,69 @@ export function extractTelegramTradeFields(raw) {
     "";
 
   return { symbol, direction, entry, takeProfits, stopLoss };
+}
+
+/** @param {string} line */
+function parseTakeProfitTokens(line) {
+  return String(line ?? "")
+    .split(/[,，/|\s—–~～-]+/)
+    .map((s) => s.trim())
+    .filter((s) => /^[\d.]+$/.test(s) && Number(s) > 0);
+}
+
+/** @param {string} line */
+function parseStopLossToken(line) {
+  const s = String(line ?? "").trim();
+  if (!s || /移動|移动/.test(s) && !/^[\d.]/.test(s)) return "";
+  const m = s.match(/^([\d.]+)/);
+  if (m && /^[\d.]+$/.test(m[1])) return m[1];
+  const n = parseTakeProfitTokens(s)[0];
+  return n ?? "";
+}
+
+/**
+ * 多段连发正文：取**最后一组**与方向一致的止盈/止损（核动力等频道常见）。
+ * @param {unknown} raw
+ */
+export function extractTelegramTradeFieldsLatest(raw) {
+  const base = extractTelegramTradeFields(raw);
+  const text = String(raw ?? "").trim();
+  if (!text) return { ...base, addEntry: "" };
+
+  const tpMatches = [...text.matchAll(/(?:获利|獲利|止盈)[目标標]?[：:]\s*([^\n#]+)/gi)];
+  /** @type {string[]} */
+  let takeProfits = [];
+  for (let i = tpMatches.length - 1; i >= 0; i--) {
+    const tps = parseTakeProfitTokens(tpMatches[i][1]);
+    if (tps.length) {
+      takeProfits = tps;
+      break;
+    }
+  }
+
+  const slMatches = [...text.matchAll(/(?:止损|止損)(?!移)[位置]?[：:]\s*([^\n#]+)/gi)];
+  let stopLoss = "";
+  for (let i = slMatches.length - 1; i >= 0; i--) {
+    const sl = parseStopLossToken(slMatches[i][1]);
+    if (sl) {
+      stopLoss = sl;
+      break;
+    }
+  }
+
+  const addM = text.match(/(?:補倉|补仓)[：:]\s*([\d.]+)/i);
+  const addEntry = addM ? String(addM[1]).trim() : "";
+
+  const entryFromPrice = text.match(/(?:市[价價]\s*)?(?:多|空)\s+([\d.]+)/i)?.[1];
+  const entry = base.entry || (entryFromPrice ? entryFromPrice.trim() : "");
+
+  return {
+    ...base,
+    entry,
+    takeProfits: takeProfits.length ? takeProfits : base.takeProfits,
+    stopLoss: stopLoss || base.stopLoss,
+    addEntry,
+  };
 }
 
 /**

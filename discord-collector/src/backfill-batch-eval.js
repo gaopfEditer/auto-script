@@ -19,9 +19,14 @@ import {
 } from "./card-batch-backtest-engine.js";
 import { resolveDiscordMessageCreatedAtMs } from "./discord-gateway.js";
 import { normalizeExecution } from "./discord-signal-execution.js";
+import {
+  telegramChannelEvalExitPlan,
+  telegramChannelEvalMessageTpslOnly,
+} from "./telegram-channel-profiles.js";
+import { extractTelegramTradeFieldsLatest } from "./telegram-auto-trade.js";
 
 /** 回测逻辑或 profile 变更时递增，使磁盘缓存失效 */
-export const BACKFILL_BACKTEST_ENGINE_VERSION = "7";
+export const BACKFILL_BACKTEST_ENGINE_VERSION = "10";
 
 /** @param {string} msg @param {string} [symbol] */
 function softenKlineErrorForUi(msg, symbol) {
@@ -144,8 +149,8 @@ export function buildVirtualArchiveCard(signal, meta = {}) {
   const directionLabel =
     dirNorm === "long" ? "多" : dirNorm === "short" ? "空" : String(signal.direction ?? "");
   const entry = String(signal.entry ?? payload.entry ?? "").trim();
-  const stopLoss = String(signal.stopLoss ?? payload.stopLoss ?? "").trim();
-  const targets = normalizeTargets(signal.targets ?? payload.targets);
+  let stopLoss = String(signal.stopLoss ?? payload.stopLoss ?? "").trim();
+  let targets = normalizeTargets(signal.targets ?? payload.targets);
   let signalAt = String(signal.signalAt ?? signal.at ?? payload.signalAt ?? "").trim();
   if (!signalAt) {
     const ms = resolveDiscordMessageCreatedAtMs({
@@ -154,13 +159,20 @@ export function buildVirtualArchiveCard(signal, meta = {}) {
     });
     if (ms > 0) signalAt = new Date(ms).toISOString();
   }
-  const rawContent = String(signal.preview ?? signal.body ?? payload.body ?? "").trim();
   const channelId = String(meta.channelId ?? payload.channelId ?? signal.channelId ?? "").trim();
+  const rawContent = String(signal.preview ?? signal.body ?? payload.body ?? "").trim();
+  const messageTpslOnly = telegramChannelEvalMessageTpslOnly(channelId);
+  if (messageTpslOnly && rawContent) {
+    const fromText = extractTelegramTradeFieldsLatest(rawContent);
+    if (fromText.takeProfits?.length) targets = fromText.takeProfits;
+    if (fromText.stopLoss) stopLoss = String(fromText.stopLoss).trim();
+  }
   const channelName = String(meta.channelName ?? payload.channelName ?? "").trim();
   const parser = String(signal.parser ?? payload.parser ?? "").trim();
   const slPctHint = signal.slPctHint ?? payload.slPctHint;
   const oralMarketDefaults = signal.oralMarketDefaults ?? payload.oralMarketDefaults;
   const tpPartialRatios = signal.tpPartialRatios ?? payload.tpPartialRatios;
+  const channelExitPlan = messageTpslOnly ? telegramChannelEvalExitPlan(channelId) : null;
 
   const execution = normalizeExecution(
     {
@@ -201,13 +213,16 @@ export function buildVirtualArchiveCard(signal, meta = {}) {
       slPctHint: slPctHint != null ? slPctHint : undefined,
       oralMarketDefaults: oralMarketDefaults ? true : undefined,
       tpPartialRatios: Array.isArray(tpPartialRatios) ? tpPartialRatios : undefined,
+      evalMessageTpslOnly: messageTpslOnly ? true : undefined,
       exitPlan:
-        oralMarketDefaults
+        channelExitPlan ??
+        (oralMarketDefaults
           ? {
               takeProfitSizePcts: Array.isArray(tpPartialRatios) ? tpPartialRatios : [0.3, 0.3, 0.4],
+              slTrailAfterTp: ["entry", "entry", "entry"],
               defaultApplied: true,
             }
-          : undefined,
+          : undefined),
     },
     source_ref: payload.sourceRef ?? signal.sourceRef ?? null,
   };

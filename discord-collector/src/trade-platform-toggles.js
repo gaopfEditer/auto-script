@@ -7,7 +7,6 @@
  * `send` 只控制转发/CDP。主流币种 BTC/ETH 不参与自动交易。
  */
 import { config } from "./config.js";
-import { detectSymbolTier } from "./card-backtest-policy.js";
 import {
   isTelegramGroupChatId,
   readTelegramChannelProfiles,
@@ -26,8 +25,8 @@ import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 /** @type {TradePlatformToggles} */
 let toggles = { bitget: true, weex: true };
 
-/** @type {number} 单笔保证金 USDT（Telegram 自动开单与 Debug 模拟共用，默认 2） */
-let orderSizeUsdt = 2;
+/** @type {number} 单笔保证金 USDT（Telegram 自动开单与 Debug 模拟共用，默认 3，2026-12-15 起） */
+let orderSizeUsdt = 3;
 
 /** @returns {number} */
 export function getTradeOrderSizeUsdt() {
@@ -118,11 +117,11 @@ export function isAutoTradeChannel(channelId, override) {
 }
 
 /**
- * 自动交易排除主流币（BTC/ETH）；山寨才下单。
- * @param {unknown} symbol
+ * 自动交易不再排除主流币。用户 2026-12-15 放开 BTC/ETH 自动下单，按 3u、100 倍。
+ * @param {unknown} _symbol
  */
-export function isAutoTradeExcludedMajorSymbol(symbol) {
-  return detectSymbolTier(symbol) === "major";
+export function isAutoTradeExcludedMajorSymbol(_symbol) {
+  return false;
 }
 
 /** @returns {TradePlatformToggles} */

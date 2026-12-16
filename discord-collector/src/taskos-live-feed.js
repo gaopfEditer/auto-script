@@ -17,6 +17,7 @@ import {
   copyOpenNotionalMultipleForCard,
 } from "./taskos-copy-open-notional-multiple.js";
 import { isShortDirection } from "./card-direction.js";
+import { loadCopyTradingSignalsLeads } from "./binance-copy-signals-config.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1472,5 +1473,11 @@ export function sourcesPayload(opts = {}) {
 /** 从本地 rank + operate 形参合成带单员目录（无网络时仍可回退 rank） */
 export function defaultCopyLeadCatalogFromDisk() {
   const rank = loadBinanceCopySigRankSync("30") || loadBinanceCopySigRankSync("all");
-  return buildCopyLeadSourceEntries({ rankRows: rank?.list || [] });
+  let leads = [];
+  try {
+    leads = loadCopyTradingSignalsLeads();
+  } catch {
+    leads = [];
+  }
+  return buildCopyLeadSourceEntries({ leads, rankRows: rank?.list || [] });
 }

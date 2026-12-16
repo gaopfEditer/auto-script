@@ -212,6 +212,7 @@ export function createCardArchiveListCache(store, log) {
     trimArchiveCards(bucket.cards, Number(filters.limit) || 200);
     bucket.maxId = Math.max(bucket.maxId, id, ...bucket.cards.map((c) => Number(c.id) || 0));
     bucket.builtAt = Date.now();
+    pruneBuckets();
     channelBuckets.clear();
   }
 
@@ -237,7 +238,11 @@ export function createCardArchiveListCache(store, log) {
    */
   function onClientCardChanged(card) {
     if (!card || typeof card !== "object") return;
-    for (const bucket of buckets.values()) {
+    // 必须遍历快照：upsertInBucket 在桶数超过上限时会删掉最旧的桶、再把当前桶
+    // 重新插到 Map 末尾；若直接遍历 buckets.values()，迭代器会不断看到被重新插入的桶，
+    // 形成同步死循环，堵死事件循环（表现为端口在监听但所有请求超时、CPU 100%+）。
+    for (const bucket of [...buckets.values()]) {
+      if (!buckets.has(archiveListFilterKey(bucket.filters))) continue;
       if (archiveCardMatchesListFilters(card, bucket.filters)) {
         upsertInBucket(card, bucket.filters);
       }
@@ -357,6 +362,7 @@ export function createCardArchiveListCache(store, log) {
       maxId,
       builtAt: Date.now(),
     });
+    pruneBuckets();
     channelBuckets.clear();
     log?.info?.(
       `卡片列表缓存重建 key=${key.slice(0, 48)}… count=${cards.length} maxId=${maxId}`

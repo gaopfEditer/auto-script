@@ -26,15 +26,24 @@ import { kolvipSigLocalStatus, syncKolvipSigLocal } from "./kolvip-sig-sync.js";
 import { bloggerCumulativeReturnPct } from "./kolvip-sig-blogger-display.js";
 import { enrichCopyBloggerMissingCoins, syncBinanceCopySigLocal } from "./binance-copy-sig-sync.js";
 import { hydrateCopyBloggerDetailExcursionPrices } from "./binance-copy-blogger-hydrate.js";
-import {
-  enrichBloggerDetailForDisplay,
-} from "./kolvip-sig-blogger-display.js";
+import { enrichBloggerPayloadForClient } from "./kolvip-sig-blogger-display.js";
 import { fetchKolvipRealtimePrices } from "./kolvip-sig-realtime-prices.js";
 import { enrichBloggerDetailTimePrices } from "./kolvip-sig-blogger-time-prices.js";
 import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
 import {
+  applyChannelTpslPageRank,
+  isChannelTpslPageName,
+  loadChannelTpslPageBlogger,
+} from "./telegram-channel-tpsl-page.js";
+import {
+  applyFixedSl10Tp20Blogger,
+  applyFixedSl10Tp20Rank,
+  isFixedSl10Tp20TelegramTarget,
+} from "./telegram-fixed-sl10-tp20-page.js";
+import {
   normalizeTelegramChatIdKey,
   readTelegramChannelProfiles,
+  telegramChannelEvalMessageTpslOnly,
 } from "./telegram-channel-profiles.js";
 import {
   applyBackfillOverlayToTelegramRank,
@@ -204,6 +213,13 @@ async function loadMergedSigRank(range, sources, access = null) {
       /** @type {Record<string, unknown>|null} */ (raw),
       range,
     );
+    // 核動力鈔級玩家：榜单按频道消息止盈止损核算
+    raw = await applyChannelTpslPageRank(/** @type {Record<string, unknown>|null} */ (raw), range);
+    // 其它 Telegram 频道：临时按固定 止损10% / 止盈20% 核算，并带 MFE/MAE
+    raw = await applyFixedSl10Tp20Rank(
+      /** @type {Record<string, unknown>|null} */ (raw),
+      async (name) => (await loadMergedSigBlogger(name, range, sources, "telegram"))?.data ?? null,
+    );
     chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "telegram", "Telegram"));
   }
   const merged = mergeSigRankPayloads(chunks);
@@ -242,8 +258,15 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
       );
       const chatId = normalizeTelegramChatIdKey(ch?.chatId);
       const overlay = chatId ? buildTelegramSigOverlayForChat(chatId, range) : null;
+      const preferBackfillPath = chatId && telegramChannelEvalMessageTpslOnly(chatId);
       let data = await loadTelegramSigBlogger(name, range);
-      if (overlay?.stat?.count) {
+      if (preferBackfillPath && overlay?.stat?.count) {
+        data = {
+          stat: overlay.stat,
+          history: overlay.history,
+          open: overlay.open ?? [],
+        };
+      } else if (overlay?.stat?.count) {
         data = {
           stat: overlay.stat,
           history: overlay.history,
@@ -255,6 +278,12 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
           history: overlay.history,
           open: overlay.open,
         };
+      }
+      if (isChannelTpslPageName(name)) {
+        const tpsl = await loadChannelTpslPageBlogger(range);
+        if (tpsl?.stat?.count) data = tpsl;
+      } else if (data && isFixedSl10Tp20TelegramTarget(name, chatId)) {
+        data = applyFixedSl10Tp20Blogger(/** @type {Record<string, unknown>} */ (data), name);
       }
       if (data) return { data, sigSource: "telegram" };
     }
@@ -492,7 +521,16 @@ export function registerKolvipSigRoutes(app, cardStore) {
         String(req.query.timePrices ?? "").toLowerCase() === "full";
       const sourceSyncedAt = await loadBloggerSourceSyncedAt(hit.sigSource, name, range);
       const openCount = countOpenPositionsFromBloggerData(hit.data);
-      if (light && wantTimePrices && !refresh) {
+      const channelTpslPage =
+        hit.sigSource === "telegram" &&
+        (isChannelTpslPageName(name) ||
+          (isFixedSl10Tp20TelegramTarget(name) &&
+            (hit.data?.stat?.settle_method === "fixed_sl10_tp20" ||
+              (Array.isArray(hit.data?.history) &&
+                hit.data.history.some((r) => r?.settle_method === "fixed_sl10_tp20")) ||
+              (Array.isArray(hit.data?.open) &&
+                hit.data.open.some((r) => r?.settle_method === "fixed_sl10_tp20")))));
+      if (light && wantTimePrices && !refresh && !channelTpslPage) {
         const cachedTp = await loadBloggerDisplayCache({
           name,
           range,
@@ -523,7 +561,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
               });
               return;
             }
-            const cachedDisplay = enrichBloggerDetailForDisplay(
+            const cachedDisplay = enrichBloggerPayloadForClient(
               /** @type {Record<string, unknown>} */ ({ ...cachedTp.payload }),
             );
             const fromCache = applySigBloggerAccess(
@@ -548,7 +586,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
           }
         }
       }
-      if (light && !wantTimePrices && !refresh && hit?.sigSource !== "binance_copy") {
+      if (light && !wantTimePrices && !refresh && !channelTpslPage) {
         const cached = await loadBloggerDisplayCache({
           name,
           range,
@@ -561,7 +599,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
           const cachedHist = Array.isArray(cached.payload?.history)
             ? cached.payload.history.length
             : 0;
-          const cacheTooShort = liveHist > 0 && cachedHist < liveHist;
+          const cacheTooShort = liveHist > 0 && cachedHist !== liveHist;
           const fresh =
             !cacheTooShort && isBloggerDisplayCacheFresh(cached, { sourceSyncedAt, openCount });
           if (cacheTooShort) {
@@ -592,7 +630,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
                 );
                 memberAccessEarly = kolvipBloggerMemberAccess(name, "kolvip", top10);
               }
-              const cachedDisplay = enrichBloggerDetailForDisplay(
+              const cachedDisplay = enrichBloggerPayloadForClient(
                 /** @type {Record<string, unknown>} */ ({ ...cachedTp.payload }),
               );
               const fromCache = applySigBloggerAccess(
@@ -647,7 +685,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
             });
             return;
           }
-          let cachedDisplay = enrichBloggerDetailForDisplay(
+          let cachedDisplay = enrichBloggerPayloadForClient(
             /** @type {Record<string, unknown>} */ ({ ...cached.payload }),
           );
           cachedDisplay = await mergeFreshTimePricesCacheIntoDisplay(
@@ -737,16 +775,22 @@ export function registerKolvipSigRoutes(app, cardStore) {
           );
         }
       }
-      let displayReady = enrichBloggerDetailForDisplay(
+      let displayReady = enrichBloggerPayloadForClient(
         /** @type {Record<string, unknown>} */ (detail),
       );
       const skipTimePrices = !wantTimePrices;
       const isCopyLead = hit.sigSource === "binance_copy";
       const isTelegram = hit.sigSource === "telegram";
+      const profiles = readTelegramChannelProfiles();
+      const tgCh = (profiles.channels || []).find(
+        (c) => String(c.name || "").trim() === String(name).trim(),
+      );
+      const tgChatId = normalizeTelegramChatIdKey(tgCh?.chatId);
+      const tgTpslPathOnly = tgChatId && telegramChannelEvalMessageTpslOnly(tgChatId);
       const fillCopyExitPrices =
         isCopyLead && (!light || refresh || wantTimePrices);
       const recomputeLite = wantTimePrices && light;
-      if (!skipTimePrices || fillCopyExitPrices) {
+      if ((!skipTimePrices || fillCopyExitPrices) && !tgTpslPathOnly && !channelTpslPage) {
         try {
           displayReady = await enrichBloggerDetailTimePrices(
             /** @type {Record<string, unknown>} */ (displayReady),
@@ -767,7 +811,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
               pathExcursion: Boolean(wantTimePrices),
             },
           );
-          displayReady = enrichBloggerDetailForDisplay(
+          displayReady = enrichBloggerPayloadForClient(
             /** @type {Record<string, unknown>} */ (displayReady),
           );
         } catch (e) {
@@ -789,7 +833,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
         } catch (e) {
           log.warn(`display-cache tp save: ${/** @type {Error} */ (e).message}`);
         }
-      } else if (light && !wantTimePrices) {
+      } else if (light && !wantTimePrices && !channelTpslPage) {
         try {
           displayReady = await mergeFreshTimePricesCacheIntoDisplay(
             { name, range, sigSource: hit.sigSource, sourceSyncedAt, openCount },
