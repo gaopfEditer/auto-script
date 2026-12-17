@@ -196,8 +196,8 @@ export function renderSettingsForm(container, settings, onSave) {
   autoInput.name = "autoscript";
   autoInput.type = "url";
   autoInput.inputMode = "url";
-  autoInput.placeholder = "https://op.c.ezcoin.ink";
-  autoInput.value = settings.autoscriptFeedBase || "";
+  autoInput.placeholder = settings.defaultAutoscriptFeed || "https://op.c.ezcoin.ink";
+  autoInput.value = settings.autoscriptFeedBase || settings.defaultAutoscriptFeed || "";
   autoLbl.appendChild(autoInput);
   form.appendChild(autoLbl);
 

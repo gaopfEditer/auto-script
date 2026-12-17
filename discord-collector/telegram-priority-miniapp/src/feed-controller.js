@@ -135,7 +135,7 @@ export function createFeedController({ getSettings, onChange }) {
     const candidates = miniappFeedCandidates(settings.autoscriptFeedBase);
     let lastErr = null;
     if (!candidates.length) {
-      state.error = "无可用实时源（公网小程序请填 https://op.c.ezcoin.ink）";
+      state.error = "无可用实时源（默认应为 https://op.c.ezcoin.ink，请检查网络或密钥）";
       return false;
     }
     for (const base of candidates) {

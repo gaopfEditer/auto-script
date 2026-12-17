@@ -277,13 +277,35 @@ export function telegramFeedSourceId(chatId) {
   return `tg_${id.replace(/^-/, "")}`;
 }
 
+/** channel_profiles 未收录时，气泡/小程序仍展示并映射卡片（与 TELEGRAM_FEED_SOURCES 对齐）。 */
+export const TELEGRAM_FEED_CHANNEL_FALLBACKS = Object.freeze([
+  Object.freeze({ chatId: "-1006046756625", name: "核動力鈔級玩家" }),
+]);
+
+/** @param {string} sourceId e.g. tg_1006046756625 */
+export function telegramChatIdFromFeedSourceId(sourceId) {
+  const s = String(sourceId ?? "").trim();
+  const m = /^tg_(\d{5,22})$/.exec(s);
+  if (!m) return "";
+  return `-${m[1]}`;
+}
+
 export function loadTelegramFeedChannelSources() {
   const { channels } = readTelegramChannelProfiles();
-  return channels.map((c) => ({
-    sourceId: telegramFeedSourceId(c.chatId),
-    name: c.name || c.chatId,
-    chatId: c.chatId,
-  }));
+  /** @type {Map<string, { sourceId: string, name: string, chatId: string }>} */
+  const byChat = new Map();
+  const add = (chatId, name) => {
+    const id = String(chatId ?? "").trim();
+    if (!id || !isTelegramGroupChatId(id)) return;
+    const sourceId = telegramFeedSourceId(id);
+    if (!sourceId) return;
+    const prev = byChat.get(id);
+    const label = String(name ?? "").trim() || prev?.name || id;
+    byChat.set(id, { sourceId, name: label, chatId: id });
+  };
+  for (const c of channels) add(c.chatId, c.name);
+  for (const fb of TELEGRAM_FEED_CHANNEL_FALLBACKS) add(fb.chatId, fb.name);
+  return [...byChat.values()];
 }
 
 /** collect:ui Telegram live 行 → priority_card（与 mapCollectUiMessage 同款 meta） */
