@@ -52,6 +52,8 @@ export var OI_REPORT_POLL_MS = 15000;
 
 export var DISPLAY_TIME_ZONE = 'Asia/Hong_Kong';
 export var DEFAULT_AUTOSCRIPT_FEED_BASE_URL = 'http://127.0.0.1:3852';
+/** 公网 HTTPS 小程序 / task-os（非本机）默认实时源。 */
+export var PUBLIC_AUTOSCRIPT_FEED_BASE_URL = 'https://op.c.ezcoin.ink';
 /** Local first; the existing Mac FRP path is used when this machine has no :3852. */
 export var AUTOSCRIPT_FEED_BASE_CANDIDATES = Object.freeze([
   DEFAULT_AUTOSCRIPT_FEED_BASE_URL,
@@ -108,7 +110,8 @@ export var TELEGRAM_FEED_SOURCES = Object.freeze([
   Object.freeze({ id: 'tg_1002666021235', name: 'Ashley的旺財情報局' }),
   Object.freeze({ id: 'tg_1003962150986', name: '熊貓說交易🐼' }),
   Object.freeze({ id: 'tg_1001908181865', name: 'Aura_幣圈策略' }),
-  Object.freeze({ id: 'tg_1002355647897', name: '[KAI]的幣圈策略分享' })
+  Object.freeze({ id: 'tg_1002355647897', name: '[KAI]的幣圈策略分享' }),
+  Object.freeze({ id: 'tg_1006046756625', name: '核動力鈔級玩家' })
 ]);
 
 export var QUEUE_LIMIT = 200;
@@ -607,6 +610,7 @@ export function buildAutoscriptFeedBaseCandidates(savedBase, options) {
     list.push(n);
   }
   push(savedBase || '');
+  if (preferRemote) push(PUBLIC_AUTOSCRIPT_FEED_BASE_URL);
   var defaults = AUTOSCRIPT_FEED_BASE_CANDIDATES.slice();
   if (preferRemote) defaults.reverse();
   defaults.forEach(push);
@@ -2442,10 +2446,44 @@ function sortFeedItemsNewestFirst(items) {
  * then merge nearby copy legs (same lead + symbol + side + open/close, 1h).
  * 消息 / 新卡 must count this list, not raw queue legs.
  */
+/** Telegram 页签：隐藏直播 chatter / 战报营销，保留信号卡片（含核动力等频道）。 */
+export function isTelegramFeedDisplayItem(item) {
+  if (!item || prioritySourceTab(item.source) !== 'telegram') return true;
+  if (isTelegramFeedNoiseItem(item)) return false;
+  return isTradeCard(item) || isSignalCard(item);
+}
+
+export function isTelegramFeedNoiseItem(item) {
+  if (!item || prioritySourceTab(item.source) !== 'telegram') return false;
+  var card = cardOf(item);
+  var meta = metaOf(item);
+  var text = String(
+    fullCardText(card) || card.title || meta.preview || ''
+  ).trim();
+  if (!text) {
+    var kind = String(meta.kind || '').trim();
+    if (kind === 'message' || meta.via === 'message') return true;
+    return !isTradeCard(item) && !isSignalCard(item);
+  }
+  if (/^待[補补]充$/i.test(text)) return true;
+  if (/^active\s+\d+$/i.test(text)) return true;
+  if (/^卡片\s*#\d+/.test(text) && /勝率|胜率为|哈哈|沒有一單|没有一单/i.test(text)) return true;
+  if (/Ashley帶你賺U|頻道戰績重磅公布|開\d+單[，,]\s*賺\d+單/i.test(text)) return true;
+  if (/NOT開始幸好|旺旺情報局.*(套保|沖動|冲动)/i.test(text)) return true;
+  if (/🏆\s*勝率\s*100|胜率\s*100\s*哈哈/i.test(text)) return true;
+  var kindMsg = String(meta.kind || '').trim();
+  if ((kindMsg === 'message' || meta.via === 'message') && !isSignalCard(item)) {
+    if (!firstEntry(card, SYMBOL_KEYS) && !firstEntry(card, DIRECTION_KEYS)) return true;
+    if (/頻道戰績|重磅公布|累計盈利|帶你賺/i.test(text)) return true;
+  }
+  return false;
+}
+
 export function displayFeedItems(items, sourceId) {
   var filtered = (items || []).filter(function (item) {
     if (!item) return false;
     if (isCdpFeedFragment(item)) return false;
+    if (!isTelegramFeedDisplayItem(item)) return false;
     return !sourceId || itemBelongsToFeedSource(item, sourceId);
   });
   var sorted = sortFeedItemsNewestFirst(dedupeCopyTradingItems(filtered));
@@ -3032,6 +3070,9 @@ var api = {
   sourceCounts: sourceCounts,
   buildSourceCountIndex: buildSourceCountIndex,
   displayFeedItems: displayFeedItems,
+  isTelegramFeedDisplayItem: isTelegramFeedDisplayItem,
+  isTelegramFeedNoiseItem: isTelegramFeedNoiseItem,
+  PUBLIC_AUTOSCRIPT_FEED_BASE_URL: PUBLIC_AUTOSCRIPT_FEED_BASE_URL,
   sourceCountsFromIndex: sourceCountsFromIndex,
   footerTabUnseenCounts: footerTabUnseenCounts,
   footerRows: footerRows,

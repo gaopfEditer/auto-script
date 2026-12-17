@@ -1,5 +1,5 @@
 import {
-  DEFAULT_AUTOSCRIPT_FEED_BASE_URL,
+  PUBLIC_AUTOSCRIPT_FEED_BASE_URL,
   DEFAULT_BASE_URL,
   DEFAULT_FOOTER_TAB,
   DEFAULT_ITEM_RANGE,
@@ -55,7 +55,7 @@ export function loadSettings() {
   const secret = read(MINIAPP_KEYS.secret) || "";
   const autoscriptFeedBase =
     normalizeBaseUrl(read(MINIAPP_KEYS.autoscriptFeedBase) || "") ||
-    DEFAULT_AUTOSCRIPT_FEED_BASE_URL;
+    PUBLIC_AUTOSCRIPT_FEED_BASE_URL;
   const notify = parseNotifyFlag(read(MINIAPP_KEYS.notify));
   const range =
     activeRangeKey ||
@@ -71,6 +71,7 @@ export function loadSettings() {
     footerTab,
     relayConfig: resolvePriorityConfig(baseUrl, secret),
     defaultRelay: DEFAULT_BASE_URL,
+    defaultAutoscriptFeed: PUBLIC_AUTOSCRIPT_FEED_BASE_URL,
   };
 }
 
