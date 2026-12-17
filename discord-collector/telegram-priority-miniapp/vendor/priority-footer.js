@@ -2467,7 +2467,10 @@ export function isTelegramFeedNoiseItem(item) {
   }
   if (/^待[補补]充$/i.test(text)) return true;
   if (/^active\s+\d+$/i.test(text)) return true;
-  if (/^卡片\s*#\d+/.test(text) && /勝率|胜率为|哈哈|沒有一單|没有一单/i.test(text)) return true;
+  if (/^卡片\s*#\d+/.test(text) && /勝率|胜率为|哈哈|沒有一單|没有一单|1️⃣0️⃣0️⃣|待[補补]充/i.test(text)) {
+    return true;
+  }
+  if (/^卡片\s*#\d+/.test(text) && /[\d０-９][️⃣\ufe0f\u20e3]/.test(text) && /勝率|胜率/.test(text)) return true;
   if (/Ashley帶你賺U|頻道戰績重磅公布|開\d+單[，,]\s*賺\d+單/i.test(text)) return true;
   if (/NOT開始幸好|旺旺情報局.*(套保|沖動|冲动)/i.test(text)) return true;
   if (/🏆\s*勝率\s*100|胜率\s*100\s*哈哈/i.test(text)) return true;

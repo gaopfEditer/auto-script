@@ -18,14 +18,20 @@ import {
   mergeRelayQueueWithLocalItems,
   parseQueueItems,
   parseSources,
+  replaceSourceItems,
 } from "../telegram-priority-miniapp/vendor/priority-footer.js";
 
 export { mergeAutoscriptFeedSnapshot };
 
-/** Mini App bulk 上限：手机 WebView 解析过大 JSON 会卡死 Telegram；并缩短首屏等待 */
+/** 跟单等来源：bulk 每来源 cap（与线上一致，避免 copy 队列过大拖死 WebView） */
 export const MINIAPP_QUEUE_CAP = 20;
+/** Telegram 频道：按来源加深拉取（单频道约数 KB），避免最近 20 条闲聊挤掉信号卡 */
+export const MINIAPP_TELEGRAM_SOURCE_LIMIT = 200;
+/** session 缓存条目上限（大于 bulk cap，容纳多频道加深后的合并结果） */
+export const MINIAPP_CACHE_ITEM_CAP = 500;
 export const MINIAPP_FETCH_TIMEOUT_MS = 10000;
 export const MINIAPP_BULK_TIMEOUT_MS = 25000;
+export const MINIAPP_TELEGRAM_FETCH_TIMEOUT_MS = 15000;
 export const MINIAPP_CACHE_KEY = "taskos.tgmini.priority.lastSnapshot.v1";
 
 /** 拉取进行中且新快照为空时，继续展示上一份列表（避免闪烁空白）。 */
@@ -83,9 +89,40 @@ export async function fetchPriorityJson(url, secret, { timeoutMs = MINIAPP_FETCH
   }
 }
 
-function miniappQueueLimit(rangeKey) {
+function miniappBulkLimit(rangeKey) {
   const n = queueLimitForRange(rangeKey);
   return Math.min(n > 0 ? n : QUEUE_LIMIT, MINIAPP_QUEUE_CAP);
+}
+
+export function miniappTelegramQueueLimit(rangeKey) {
+  const n = queueLimitForRange(rangeKey);
+  return Math.min(n > 0 ? n : QUEUE_LIMIT, MINIAPP_TELEGRAM_SOURCE_LIMIT);
+}
+
+/** @param {Array<{id?: string}>} catalog */
+export function telegramFeedSourceIdsFromCatalog(catalog) {
+  const seen = new Set();
+  const out = [];
+  for (const row of catalog || []) {
+    const id = row && row.id ? String(row.id) : "";
+    if (!id.startsWith("tg_") || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * bulk 保留跟单等来源的浅窗口；Telegram 来源用加深队列覆盖（与 task-os 气泡逐来源拉取一致）。
+ */
+export function mergeMiniappBulkWithTelegramDepth(bulkItems, telegramGroups) {
+  let merged = Array.isArray(bulkItems) ? bulkItems.slice() : [];
+  for (const g of telegramGroups || []) {
+    if (!g?.ok || !g.sourceId) continue;
+    const rows = Array.isArray(g.items) ? g.items : [];
+    merged = replaceSourceItems(merged, g.sourceId, rows);
+  }
+  return merged;
 }
 
 export function readCachedSnapshot() {
@@ -109,7 +146,7 @@ export function writeCachedSnapshot(sources, items) {
       MINIAPP_CACHE_KEY,
       JSON.stringify({
         sources: Array.isArray(sources) ? sources.slice(0, 80) : [],
-        items: Array.isArray(items) ? items.slice(0, MINIAPP_QUEUE_CAP) : [],
+        items: Array.isArray(items) ? items.slice(0, MINIAPP_CACHE_ITEM_CAP) : [],
         cachedAt: Date.now(),
       }),
     );
@@ -119,8 +156,8 @@ export function writeCachedSnapshot(sources, items) {
 }
 
 /**
- * 并行拉取 sources + 一次 bulk（禁止按来源扇出）。
- * onSources：sources 先到时可渐进渲染频道列表，缩短「半天没数据」体感。
+ * sources + bulk（跟单等 limit=20/来源）+ 并行加深 tg_*（limit 至 200/来源，体积小）。
+ * onSources：catalog 先到时可渐进渲染频道列表。
  */
 export async function pullAutoscriptFeedSnapshot(
   base,
@@ -128,43 +165,68 @@ export async function pullAutoscriptFeedSnapshot(
   rangeKey = "today",
   { onSources } = {},
 ) {
-  const limit = miniappQueueLimit(rangeKey);
+  const bulkLimit = miniappBulkLimit(rangeKey);
+  const tgLimit = miniappTelegramQueueLimit(rangeKey);
   const sourcesUrl = autoscriptFeedSourcesUrl(base);
-  const bulkUrl = autoscriptFeedQueueUrl(base, "", limit);
+  const bulkUrl = autoscriptFeedQueueUrl(base, "", bulkLimit);
   if (!sourcesUrl || !bulkUrl) throw new Error("autoscript feed url empty");
 
-  const sourcesPromise = fetchPriorityJson(sourcesUrl, secret, {
+  const catalog = await fetchPriorityJson(sourcesUrl, secret, {
     timeoutMs: MINIAPP_FETCH_TIMEOUT_MS,
   }).then((body) => {
-    const catalog = buildAutoscriptCatalogSources(body);
+    const built = buildAutoscriptCatalogSources(body);
     try {
-      onSources?.(catalog);
+      onSources?.(built);
     } catch {
       /* UI hook must not break fetch */
     }
-    return catalog;
+    return built;
   });
+
+  const tgSourceIds = telegramFeedSourceIdsFromCatalog(catalog);
   const bulkPromise = fetchPriorityJson(bulkUrl, secret, {
     timeoutMs: MINIAPP_BULK_TIMEOUT_MS,
   })
     .then((payload) => ({ ok: true, payload }))
     .catch((err) => ({ ok: false, err }));
 
-  const [catalog, bulkResult] = await Promise.all([sourcesPromise, bulkPromise]);
+  const tgPromises = tgSourceIds.map((sourceId) => {
+    const url = autoscriptFeedQueueUrl(base, sourceId, tgLimit);
+    return fetchPriorityJson(url, secret, { timeoutMs: MINIAPP_TELEGRAM_FETCH_TIMEOUT_MS })
+      .then((payload) => ({
+        sourceId,
+        ok: true,
+        items: parseQueueItems(payload).filter(
+          (item) => item && isExtendedAutoscriptFeedSourceId(item.source),
+        ),
+      }))
+      .catch(() => ({ sourceId, ok: false, items: [] }));
+  });
+
+  const [bulkResult, ...telegramGroups] = await Promise.all([bulkPromise, ...tgPromises]);
+
   let next = [];
   let partial = false;
-  if (bulkResult && bulkResult.ok) {
+  if (bulkResult?.ok) {
     next = parseQueueItems(bulkResult.payload).filter(
       (item) => item && isExtendedAutoscriptFeedSourceId(item.source),
     );
   } else {
-    // FRP 慢时 bulk 可能超时；保留频道列表 + 缓存条目，避免整页失败空白
     partial = true;
     const cached = readCachedSnapshot();
     if (cached?.items?.length) next = cached.items.slice();
   }
+
+  const tgOk = telegramGroups.filter((g) => g?.ok);
+  if (tgOk.length) {
+    next = mergeMiniappBulkWithTelegramDepth(next, tgOk);
+    if (bulkResult?.ok && tgOk.length < telegramGroups.length) partial = true;
+  } else if (!bulkResult?.ok && !next.length) {
+    partial = true;
+  }
+
   writeCachedSnapshot(catalog, next);
-  return { sources: catalog, items: next, groups: [], partial };
+  return { sources: catalog, items: next, groups: telegramGroups, partial };
 }
 
 export function applyLivePriorityCard(items, frame) {
