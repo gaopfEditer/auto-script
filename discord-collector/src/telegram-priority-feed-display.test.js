@@ -20,6 +20,13 @@ test("public miniapp feed candidates include HTTPS op.c.ezcoin.ink when preferRe
 });
 
 test("telegram feed noise patterns drop chatter but keep signal-shaped rows", () => {
+  const promoEmoji = {
+    source: "tg_1002666021235",
+    card: { title: "卡片 #932340 🏆勝率1️⃣0️⃣0️⃣哈哈沒有一單止損!!", text: "待补充" },
+    meta: { kind: "card", via: "card" },
+  };
+  assert.equal(isTelegramFeedNoiseItem(promoEmoji), true);
+
   const junkSamples = [
     { source: "tg_1002666021235", card: { text: "待補充" }, meta: { kind: "message", via: "message" } },
     { source: "tg_1002666021235", card: { text: "active 932340" }, meta: { kind: "message", via: "message" } },
