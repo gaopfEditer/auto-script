@@ -1,0 +1,47 @@
+# 研究宇宙 — 加密与美股相关永续 **永久分表**，禁止混排混统计
+version: "0.1"
+
+universes:
+  crypto_majors:
+    label: 加密主流（高流动性）
+    symbols: [BTCUSDT, ETHUSDT]
+    asset_tier: major_crypto
+    kline_notes: >
+      本机 BacktestKlineStore（gpf）主流约 520d+；实验室 enrich 分位按单标的序列估计。
+
+  crypto_alts:
+    label: 加密山寨 / 热点 / 新上合约
+    symbols:
+      - SOLUSDT
+      - DOGEUSDT
+      - TONUSDT
+      - 1000PEPEUSDT
+      - 1000BONKUSDT
+    symbol_patterns:
+      - "^1000[A-Z]+USDT$"
+    asset_tier: high_vol_alt
+    kline_notes: >
+      高波动标的优先历史分位与短持仓；新上币历史短时分位窗口自动变短（bar 数不足时跳过伪造）。
+      GOOGUSDT 若在所上为美股关联合约，运行层仍可按符号覆盖进本宇宙（与 us_equity_perps 互斥配置）。
+
+  us_equity_perps:
+    label: 美股相关永续（QQQ/SPY/单名科技等）
+    symbols:
+      - QQQUSDT
+      - SPYUSDT
+      - AAPLUSDT
+      - NVDAUSDT
+      - TSLAUSDT
+      - MSFTUSDT
+      - AMZNUSDT
+      - METAUSDT
+      - GOOGUSDT
+    asset_tier: us_equity_perp
+    kline_notes: >
+      gpf 本地库曾约 180–210d 且滞后（截至约 2026-11-15）；正在回填 ~82 标的×15m/1h/4h  toward ~540d。
+      实验室回测读取 BacktestKlineStore 优先；**报告与 majors/alts 永不同表**。
+
+reporting:
+  never_merge_universes: true
+  rank_within: universe
+  converge_within: universe
