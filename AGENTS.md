@@ -2,6 +2,7 @@
 
 多项目脚本仓。**日常开发默认在 `discord-collector/`**。
 
+- **多 Agent 知识库（按需加载）**：[docs/README.md](docs/README.md) · [docs/core/discord-collector/overview.md](docs/core/discord-collector/overview.md) · [docs/core/telegram/overview.md](docs/core/telegram/overview.md)
 - 开发地图：[discord-collector/docs/development.md](discord-collector/docs/development.md)
 - Cursor 规则：仓库根 [`.cursor/rules/`](.cursor/rules/)（总览 alwaysApply；OI / 卡片 / 前端 / CDP / Telegram 按打开文件匹配）
 - OI 文档：[discord-collector/oi_mornitor/docs/README.md](discord-collector/oi_mornitor/docs/README.md)
