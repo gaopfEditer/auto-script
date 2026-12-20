@@ -32,6 +32,7 @@ import { enrichBloggerDetailTimePrices } from "./kolvip-sig-blogger-time-prices.
 import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
 import {
   applyChannelTpslPageRank,
+  invalidateChannelTpslPageMemo,
   isChannelTpslPageName,
   loadChannelTpslPageBlogger,
 } from "./telegram-channel-tpsl-page.js";
@@ -41,6 +42,12 @@ import {
   isFixedSl10Tp20TelegramTarget,
 } from "./telegram-fixed-sl10-tp20-page.js";
 import {
+  applyKolvipDiscordLocalCardRank,
+  buildKolvipDiscordCardSigOverlay,
+  mergeKolvipSigWithLocalCardOverlay,
+} from "./kolvip-discord-card-sig-overlay.js";
+import {
+  findTelegramChannelProfileByBloggerName,
   normalizeTelegramChatIdKey,
   readTelegramChannelProfiles,
   telegramChannelEvalMessageTpslOnly,
@@ -59,6 +66,7 @@ import {
   OPEN_POSITION_RECOMPUTE_MS,
   saveBloggerDisplayCache,
 } from "./kolvip-sig-display-cache.js";
+import { buildChannelReviewRow } from "./signal-channel-monthly-review.js";
 import { createLogger } from "./logger.js";
 
 const log = createLogger("kolvip-sig-api");
@@ -66,6 +74,7 @@ import {
   mergeSigRankPayloads,
   parseSigSourcesFromBody,
   parseSigSourcesFromQuery,
+  sigSourcesQueryString,
   tagSigRankRows,
 } from "./kolvip-sig-sources.js";
 import {
@@ -157,12 +166,20 @@ async function enrichCopyRankRowsCumulativeYield(list, range) {
  * @param {import("./kolvip-sig-sources.js").SigSourceFlags} sources
  * @param {import("./community-content-access.js").ContentAccess | null} [access]
  */
-async function loadMergedSigRank(range, sources, access = null) {
+async function loadMergedSigRank(range, sources, access = null, cardStore = null) {
   /** @type {Array<Record<string, unknown>|null|undefined>} */
   const chunks = [];
   if (sources.kolvip) {
-    const raw = await loadKolvipSigRank(range);
-    chunks.push(tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "kolvip", "巨鲸"));
+    let raw = await loadKolvipSigRank(range);
+    let tagged = tagSigRankRows(/** @type {Record<string, unknown>} */ (raw), "kolvip", "巨鲸");
+    if (cardStore) {
+      tagged = await applyKolvipDiscordLocalCardRank(
+        /** @type {Record<string, unknown>|null} */ (tagged),
+        cardStore,
+        range,
+      );
+    }
+    chunks.push(tagged);
   }
   if (sources.copy) {
     let raw = await loadBinanceCopySigRank(range);
@@ -233,7 +250,7 @@ async function loadMergedSigRank(range, sources, access = null) {
  * @param {import("./kolvip-sig-sources.js").SigSourceFlags} sources
  * @param {string|undefined} sigSourceHint
  */
-async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
+async function loadMergedSigBlogger(name, range, sources, sigSourceHint, cardStore = null) {
   const tryOrder =
     sigSourceHint === "binance_copy"
       ? ["copy", "kolvip", "telegram"]
@@ -244,7 +261,20 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
           : ["kolvip", "copy", "telegram"];
   for (const key of tryOrder) {
     if (key === "kolvip" && sources.kolvip) {
-      const data = await loadKolvipSigBlogger(name, range);
+      let data = await loadKolvipSigBlogger(name, range);
+      if (cardStore) {
+        try {
+          const local = await buildKolvipDiscordCardSigOverlay(cardStore, name, range);
+          if (local) {
+            data = mergeKolvipSigWithLocalCardOverlay(
+              /** @type {Record<string, unknown>|null} */ (data),
+              /** @type {Record<string, unknown>} */ (local),
+            );
+          }
+        } catch (e) {
+          log.warn(`kolvip 本地卡 overlay: ${/** @type {Error} */ (e).message}`);
+        }
+      }
       if (data) return { data, sigSource: "kolvip" };
     }
     if (key === "copy" && sources.copy) {
@@ -252,10 +282,7 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
       if (data) return { data, sigSource: "binance_copy" };
     }
     if (key === "telegram" && sources.telegram) {
-      const profiles = readTelegramChannelProfiles();
-      const ch = (profiles.channels || []).find(
-        (c) => String(c.name || "").trim() === String(name).trim(),
-      );
+      const ch = findTelegramChannelProfileByBloggerName(name);
       const chatId = normalizeTelegramChatIdKey(ch?.chatId);
       const overlay = chatId ? buildTelegramSigOverlayForChat(chatId, range) : null;
       const preferBackfillPath = chatId && telegramChannelEvalMessageTpslOnly(chatId);
@@ -291,6 +318,63 @@ async function loadMergedSigBlogger(name, range, sources, sigSourceHint) {
   return null;
 }
 
+const SIG_RANGE_LABELS = Object.freeze({
+  7: "近 7 天",
+  30: "近 30 天",
+  180: "近半年",
+  all: "全部（本地）",
+});
+
+/**
+ * 与 /api/kolvip/sig/rank 同源榜单 + 各博主 history 画像评分。
+ * @param {{ range: string, sources: import("./kolvip-sig-sources.js").SigSourceFlags, access?: import("./community-content-access.js").ContentAccess | null, nowMs?: number }} opts
+ */
+export async function buildSigRankChannelProfilesReport(opts) {
+  const range = opts.range ?? "30";
+  const sources = opts.sources;
+  const access = opts.access ?? null;
+  const nowMs = opts.nowMs ?? Date.now();
+  const rank = await loadMergedSigRank(range, sources, access);
+  const list = Array.isArray(rank?.list) ? rank.list : [];
+  /** @type {Array<Record<string, unknown>>} */
+  const rows = [];
+  let order = 0;
+  for (const row of list) {
+    const name = String(row.name ?? "").trim();
+    if (!name) continue;
+    const sigSource = String(row.sigSource ?? "");
+    const merged = await loadMergedSigBlogger(name, range, sources, sigSource, null);
+    if (!merged?.data) continue;
+    const kind =
+      sigSource === "binance_copy" ? "copy" : sigSource === "telegram" ? "telegram" : "kolvip";
+    const profile = buildChannelReviewRow(
+      { kind, id: name, name, favorite: row.favorite === true },
+      merged.data,
+      { nowMs },
+    );
+    rows.push({
+      ...profile,
+      sigSource,
+      sourceTag: row.sourceTag ?? null,
+      ranked: row.ranked === true,
+      rankOrder: order++,
+      rankWinRate: row.win_rate ?? null,
+      rankCount: row.count ?? null,
+    });
+  }
+  return {
+    version: 1,
+    range,
+    periodLabel: `${SIG_RANGE_LABELS[range] || range}历史镜像`,
+    sources: sigSourcesQueryString(sources),
+    generatedAt: new Date(nowMs).toISOString(),
+    channelCount: rows.length,
+    source: "rank_aligned",
+    minCount: rank?.min_count ?? null,
+    channels: rows,
+  };
+}
+
 /**
  * @param {import("express").Express} app
  * @param {ReturnType<typeof import("./store.js").openStore>} [cardStore]
@@ -314,6 +398,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
       const access = await resolveContentAccess(req, cardStore);
       const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
       const refresh = String(req.query.refresh ?? "") === "1";
+      if (refresh) invalidateChannelTpslPageMemo(range);
       if (sources.telegram && cardStore && refresh) {
         try {
           await ensureTelegramSigRange(cardStore, range, { force: true });
@@ -321,11 +406,11 @@ export function registerKolvipSigRoutes(app, cardStore) {
           log.warn(`Telegram 榜单现算失败: ${/** @type {Error} */ (e).message}`);
         }
       }
-      let data = await loadMergedSigRank(range, sources, access);
+      let data = await loadMergedSigRank(range, sources, access, cardStore);
       if (!data && sources.telegram && !sources.kolvip && !sources.copy && cardStore) {
         try {
           await ensureTelegramSigRange(cardStore, range, { force: true });
-          data = await loadMergedSigRank(range, sources, access);
+          data = await loadMergedSigRank(range, sources, access, cardStore);
         } catch {
           /* ignore */
         }
@@ -469,6 +554,8 @@ export function registerKolvipSigRoutes(app, cardStore) {
         res.status(400).json({ ok: false, error: "range 须为 7 | 30 | 180 | all" });
         return;
       }
+      const refreshEarly = String(req.query.refresh ?? "") === "1";
+      if (refreshEarly && isChannelTpslPageName(name)) invalidateChannelTpslPageMemo(range);
       const access = await resolveContentAccess(req, cardStore);
       const sources = clampSigSourcesForAccess(parseSigSourcesFromQuery(req), access);
       if (sigSource === "binance_copy") sources.copy = true;
@@ -498,11 +585,11 @@ export function registerKolvipSigRoutes(app, cardStore) {
           }
         }
       }
-      let hit = await loadMergedSigBlogger(name, range, sources, sigSource);
+      let hit = await loadMergedSigBlogger(name, range, sources, sigSource, cardStore);
       if (!hit && wantsTg && cardStore) {
         try {
           await ensureTelegramSigRange(cardStore, range, { force: true });
-          hit = await loadMergedSigBlogger(name, range, sources, sigSource);
+          hit = await loadMergedSigBlogger(name, range, sources, sigSource, cardStore);
         } catch {
           /* ignore */
         }
@@ -521,15 +608,23 @@ export function registerKolvipSigRoutes(app, cardStore) {
         String(req.query.timePrices ?? "").toLowerCase() === "full";
       const sourceSyncedAt = await loadBloggerSourceSyncedAt(hit.sigSource, name, range);
       const openCount = countOpenPositionsFromBloggerData(hit.data);
+      const hasFixedSl10Rows =
+        hit.data?.stat?.settle_method === "fixed_sl10_tp20" ||
+        (Array.isArray(hit.data?.history) &&
+          hit.data.history.some((r) => r?.settle_method === "fixed_sl10_tp20")) ||
+        (Array.isArray(hit.data?.open) &&
+          hit.data.open.some((r) => r?.settle_method === "fixed_sl10_tp20"));
+      const hasLocalCardPathRows =
+        hit.data?.stat?.local_card_overlay === true &&
+        (Array.isArray(hit.data?.history)
+          ? hit.data.history.some((r) => r?.mfe_pct != null)
+          : false);
       const channelTpslPage =
-        hit.sigSource === "telegram" &&
-        (isChannelTpslPageName(name) ||
-          (isFixedSl10Tp20TelegramTarget(name) &&
-            (hit.data?.stat?.settle_method === "fixed_sl10_tp20" ||
-              (Array.isArray(hit.data?.history) &&
-                hit.data.history.some((r) => r?.settle_method === "fixed_sl10_tp20")) ||
-              (Array.isArray(hit.data?.open) &&
-                hit.data.open.some((r) => r?.settle_method === "fixed_sl10_tp20")))));
+        isChannelTpslPageName(name) ||
+        (hit.sigSource === "telegram" &&
+          isFixedSl10Tp20TelegramTarget(name) &&
+          hasFixedSl10Rows) ||
+        (hit.sigSource === "kolvip" && hasLocalCardPathRows);
       if (light && wantTimePrices && !refresh && !channelTpslPage) {
         const cachedTp = await loadBloggerDisplayCache({
           name,
@@ -781,10 +876,7 @@ export function registerKolvipSigRoutes(app, cardStore) {
       const skipTimePrices = !wantTimePrices;
       const isCopyLead = hit.sigSource === "binance_copy";
       const isTelegram = hit.sigSource === "telegram";
-      const profiles = readTelegramChannelProfiles();
-      const tgCh = (profiles.channels || []).find(
-        (c) => String(c.name || "").trim() === String(name).trim(),
-      );
+      const tgCh = findTelegramChannelProfileByBloggerName(name);
       const tgChatId = normalizeTelegramChatIdKey(tgCh?.chatId);
       const tgTpslPathOnly = tgChatId && telegramChannelEvalMessageTpslOnly(tgChatId);
       const fillCopyExitPrices =

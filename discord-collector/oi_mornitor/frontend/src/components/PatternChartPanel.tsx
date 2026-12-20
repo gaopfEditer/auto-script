@@ -51,7 +51,6 @@ import {
   chartLimitForSignalTime,
   coerceChartTimeframe,
   type ChartTimeframe,
-  chartCandlesApiUrl,
   fetchPatternChart,
   mergeCandlesByTime,
   oldestCandleOpenMs,
@@ -1120,13 +1119,10 @@ export const PatternChartPanel = memo(function PatternChartPanel({
     try {
       const prevLen = candlesRef.current.length;
       const prevRange = chartApi.current?.timeScale().getVisibleLogicalRange() ?? null;
-      const res = await fetch(
-        chartCandlesApiUrl(symbol, timeframeRef.current, {
-          limit: CHART_LOAD_CHUNK,
-          endTimeMs: oldestMs - 1,
-        }),
-      );
-      const chunk = (await res.json()) as PatternChartData;
+      const chunk = await fetchPatternChart(symbol, timeframeRef.current, {
+        limit: CHART_LOAD_CHUNK,
+        endTimeMs: oldestMs - 1,
+      });
       if (!chunk.ok || !chunk.candles?.length) {
         hasMoreRef.current = false;
         setHasMore(false);
@@ -1532,14 +1528,12 @@ export const PatternChartPanel = memo(function PatternChartPanel({
         const limit = alertFocus?.signalAt
           ? chartLimitForSignalTime(alertFocus.signalAt, timeframe)
           : CHART_DEFAULT_LIMIT;
-        const url = chartCandlesApiUrl(symbol, timeframe, { limit });
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json: PatternChartData = await res.json();
+        // 与 refresh 一致：优先浏览器直连币安，失败再走服务端代拉（勿死磕 chart-candles）
+        const json = await fetchPatternChart(symbol, timeframe, { limit });
         if (cancelled) return;
         if (chartSymbolKey(String(json.symbol || symbol)) !== symKey) return;
         if (!json.ok || !json.candles?.length) {
-          setErr(json.error || "K线数据为空");
+          setErr(json.error || "K线数据为空（代理/网络不可达时请检查 Clash 7890）");
           setData(null);
           setLoading(false);
           return;

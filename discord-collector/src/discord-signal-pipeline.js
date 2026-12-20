@@ -192,6 +192,7 @@ export async function runSignalCardPipelineForRows(rows, deps) {
         contentOverride: content,
         preParsed: ocrPreParsed,
         ocrFingerprint,
+        ingestSource: src,
       });
     } catch (e) {
       log.warn(`signal card: ${/** @type {Error} */ (e).message}`);

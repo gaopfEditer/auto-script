@@ -11,6 +11,11 @@ import { isTelegramAutoTradeChannel } from "./telegram-auto-trade.js";
 import { loadBitgetTradeConfig, resolveChannelBitgetTrade } from "./bitget-trade-config.js";
 import { listKolvipAutotradeChannelIds, loadKolvipBitgetAutotrade } from "./kolvip-bitget-autotrade.js";
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
+import {
+  isWeexEnabledForChannel,
+  resolveWeexAccountKeyForChannel,
+  loadWeexAccount,
+} from "./weex-accounts.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 const _envPath = path.join(_dir, "..", ".env");
@@ -67,26 +72,38 @@ export function classifyWeexAutoTradeChannel(channelId, envList, profilesFile) {
   return "discord";
 }
 
-/** @param {string} channelId @param {ReturnType<typeof loadWeexTradeConfig>} cfg @param {string} [channelName] */
-export function resolveChannelWeexTrade(channelId, cfg, channelName) {
-  if (!readWeexEnabledFromEnv()) return null;
+/** @param {string} channelId @param {ReturnType<typeof loadWeexTradeConfig>} cfg @param {string} [channelName] @param {string} [profilesFile] */
+export function resolveChannelWeexTrade(channelId, cfg, channelName, profilesFile) {
   const cid = String(channelId ?? "").trim();
   if (!cid) return null;
+  if (!isWeexEnabledForChannel(cid, profilesFile)) return null;
+
+  const weexAccountKey = resolveWeexAccountKeyForChannel(cid, profilesFile);
+  const weexAccount = loadWeexAccount(weexAccountKey);
+  const accountDryRun = weexAccount.dryRun;
 
   const bitgetResolved = resolveChannelBitgetTrade(
     channelId,
-    { ...cfg, enabled: true, dryRun: cfg.dryRun },
-    undefined,
+    { ...cfg, enabled: true, dryRun: accountDryRun },
+    profilesFile,
     channelName
   );
-  if (bitgetResolved) return { ...bitgetResolved, dryRun: cfg.dryRun };
+  if (bitgetResolved) {
+    return { ...bitgetResolved, dryRun: accountDryRun, weexAccountKey, weexAccount };
+  }
 
   const envList = config.weexAutoTradeChannelIds;
   const kind = classifyWeexAutoTradeChannel(cid, envList);
   if (kind === "reject") return null;
 
   if (kind === "discord" && envList.includes(cid)) {
-    return { enabled: true, dryRun: cfg.dryRun, channel: { ...cfg.default } };
+    return {
+      enabled: true,
+      dryRun: accountDryRun,
+      weexAccountKey,
+      weexAccount,
+      channel: { ...cfg.default },
+    };
   }
   return null;
 }

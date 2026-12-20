@@ -22,6 +22,12 @@ import {
   isoToMysqlDatetimeShanghai,
   msToMysqlDatetimeShanghai,
 } from "./card-archive-mysql-time.js";
+import {
+  allocateDisplayNoFromPool,
+  formatPublicCardDisplayNo,
+  writeDisplaySeqState,
+  wrapDisplaySeq,
+} from "./card-display-seq.js";
 
 /**
  * @typedef {{ host: string; port: number; user: string; password: string; database: string }} MysqlConfig
@@ -218,6 +224,7 @@ export async function openStore(cfg, log) {
     "ADD COLUMN asset_class VARCHAR(16) NOT NULL DEFAULT 'crypto' AFTER verify_mode",
     "ADD COLUMN backtest_json JSON NULL AFTER asset_class",
     "ADD COLUMN progress_json JSON NULL AFTER backtest_json",
+    "ADD COLUMN display_no INT UNSIGNED NULL AFTER id",
   ]) {
     try {
       await pool.query(`ALTER TABLE discord_signal_cards ${col}`);
@@ -235,6 +242,14 @@ export async function openStore(cfg, log) {
     } catch {
       /* 索引已存在 */
     }
+  }
+
+  try {
+    await pool.query(
+      `CREATE UNIQUE INDEX uk_signal_display_no ON discord_signal_cards (display_no)`,
+    );
+  } catch {
+    /* 已存在 */
   }
 
   try {
@@ -335,6 +350,17 @@ export async function openStore(cfg, log) {
   } catch {
     /* 索引已存在 */
   }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_password_resets (
+      email VARCHAR(255) NOT NULL PRIMARY KEY,
+      code_hash VARCHAR(128) NOT NULL,
+      expires_at DATETIME(3) NOT NULL,
+      attempt_count INT NOT NULL DEFAULT 0,
+      last_sent_at DATETIME(3) NOT NULL,
+      created_at DATETIME(3) NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS community_posts (
@@ -1262,20 +1288,26 @@ export async function openStore(cfg, log) {
     const now = isoToMysqlDatetime3(new Date().toISOString());
     const messageId = String(row.messageId ?? "").trim();
     if (!messageId) throw new Error("insertSignalCard: messageId 为空");
+    let displayNo = null;
+    try {
+      displayNo = await allocateDisplayNoFromPool(pool);
+    } catch {
+      displayNo = null;
+    }
     const [result] = await pool.execute(
       `INSERT INTO discord_signal_cards (
-         message_id, channel_id, guild_id, source_text_hash, raw_content,
+         display_no, message_id, channel_id, guild_id, source_text_hash, raw_content,
          parsed_json, cards_by_style, card_fields_json, status, expires_at, note, execution_json, source,
          source_type, source_ref, symbol, signal_at, verify_mode, asset_class,
          created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          channel_id = VALUES(channel_id),
          source_text_hash = VALUES(source_text_hash),
          raw_content = VALUES(raw_content),
          parsed_json = VALUES(parsed_json),
          cards_by_style = VALUES(cards_by_style),
-         card_fields_json = COALESCE(VALUES(card_fields_json), card_fields_json),
+         card_fields_json = card_fields_json,
          note = COALESCE(VALUES(note), note),
          execution_json = COALESCE(VALUES(execution_json), execution_json),
          source = IF(VALUES(source) != 'auto', VALUES(source), source),
@@ -1287,6 +1319,7 @@ export async function openStore(cfg, log) {
          asset_class = COALESCE(VALUES(asset_class), asset_class),
          updated_at = VALUES(updated_at)`,
       [
+        displayNo,
         messageId,
         row.channelId,
         row.guildId ?? "",
@@ -2062,6 +2095,57 @@ export async function openStore(cfg, log) {
     return Number(rows[0]?.n) || 0;
   }
 
+  async function communityGetPasswordReset(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return null;
+    const [rows] = await pool.query(`SELECT * FROM community_password_resets WHERE email = ? LIMIT 1`, [
+      e,
+    ]);
+    return rows[0] ?? null;
+  }
+
+  async function communityUpsertPasswordReset(p) {
+    const email = String(p.email).trim().toLowerCase();
+    const now = isoToMysqlDatetime3(new Date().toISOString());
+    await pool.execute(
+      `INSERT INTO community_password_resets (email, code_hash, expires_at, attempt_count, last_sent_at, created_at)
+       VALUES (?, ?, ?, 0, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         code_hash = VALUES(code_hash),
+         expires_at = VALUES(expires_at),
+         attempt_count = 0,
+         last_sent_at = VALUES(last_sent_at)`,
+      [
+        email,
+        p.codeHash,
+        isoToMysqlDatetime3(p.expiresAt),
+        isoToMysqlDatetime3(p.lastSentAt),
+        now,
+      ],
+    );
+  }
+
+  async function communityIncrementPasswordResetAttempts(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return;
+    await pool.execute(
+      `UPDATE community_password_resets SET attempt_count = attempt_count + 1 WHERE email = ?`,
+      [e],
+    );
+  }
+
+  async function communityDeletePasswordReset(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return;
+    await pool.execute(`DELETE FROM community_password_resets WHERE email = ?`, [e]);
+  }
+
   async function communityListAdminAudit(limit = 50, offset = 0) {
     const cap = Math.min(200, Math.max(1, Number(limit) || 50));
     const off = Math.max(0, Number(offset) || 0);
@@ -2795,6 +2879,35 @@ export async function openStore(cfg, log) {
     return rows[0] ?? null;
   }
 
+  /** 按 signal_at 顺序重排 display_no（00001 起），并更新序号文件。 */
+  async function reassignAllSignalCardDisplayNumbers() {
+    await pool.query(`UPDATE discord_signal_cards SET display_no = NULL`);
+    const [rows] = await pool.query(
+      `SELECT id FROM discord_signal_cards ORDER BY COALESCE(signal_at, created_at) ASC, id ASC`,
+    );
+    let n = 0;
+    for (const row of rows) {
+      n = wrapDisplaySeq(n + 1);
+      await pool.execute(`UPDATE discord_signal_cards SET display_no = ? WHERE id = ?`, [n, row.id]);
+    }
+    const next = rows.length ? wrapDisplaySeq(n + 1) : 1;
+    await writeDisplaySeqState(next);
+    return { count: rows.length, next };
+  }
+
+  /** 同频道同正文 hash 只保留 id 最大的一条。 */
+  async function pruneDuplicateSignalCardsByContentHash() {
+    const [result] = await pool.execute(
+      `DELETE sc1 FROM discord_signal_cards sc1
+       INNER JOIN discord_signal_cards sc2
+         ON sc1.channel_id = sc2.channel_id
+        AND sc1.source_text_hash = sc2.source_text_hash
+        AND sc1.source_text_hash != ''
+        AND sc1.id < sc2.id`,
+    );
+    return Number(/** @type {import("mysql2").ResultSetHeader} */ (result).affectedRows) || 0;
+  }
+
   async function close() {
     await pool.end();
   }
@@ -2829,6 +2942,8 @@ export async function openStore(cfg, log) {
     listChannelMessageDedupCaches,
     upsertChannelMessageDedupCache,
     insertSignalCard,
+    reassignAllSignalCardDisplayNumbers,
+    pruneDuplicateSignalCardsByContentHash,
     migrateCoinActionPasteCards,
     markSignalCardTelegramSent,
     claimSignalCardTelegramSend,
@@ -2863,6 +2978,10 @@ export async function openStore(cfg, log) {
     communityInsertAdminAudit,
     communityCountAdminAuditByAction,
     communityListAdminAudit,
+    communityGetPasswordReset,
+    communityUpsertPasswordReset,
+    communityIncrementPasswordResetAttempts,
+    communityDeletePasswordReset,
     communityInsertMember,
     communityUpdateMember,
     communityAddPoints,
@@ -3013,6 +3132,10 @@ export function createOfflineStore() {
     communityInsertAdminAudit: async () => 0,
     communityCountAdminAuditByAction: async () => 0,
     communityListAdminAudit: async () => [],
+    communityGetPasswordReset: async () => null,
+    communityUpsertPasswordReset: async () => {},
+    communityIncrementPasswordResetAttempts: async () => {},
+    communityDeletePasswordReset: async () => {},
     communityInsertMember: async () => null,
     communityUpdateMember: async () => null,
     communityAddPoints: async () => null,
@@ -3057,8 +3180,9 @@ export function createOfflineStore() {
  * collect:ui 用：MySQL 失败时不抛错，返回离线 store。
  * @param {MysqlConfig} cfg
  * @param {Logger} log
+ * @param {{ quiet?: boolean }} [opts]
  */
-export async function tryOpenStore(cfg, log) {
+export async function tryOpenStore(cfg, log, opts = {}) {
   let result;
   try {
     const store = await openStore(cfg, log);
@@ -3066,7 +3190,9 @@ export async function tryOpenStore(cfg, log) {
   } catch (e) {
     const err = /** @type {Error} */ (e);
     const hint = formatMysqlUnavailableHint(cfg, err);
-    for (const line of hint.split("\n")) log.error(line);
+    if (!opts.quiet) {
+      for (const line of hint.split("\n")) log.error(line);
+    }
     result = { store: createOfflineStore(), offline: true, error: err.message, hint };
   }
   if (config.communityUseSqlite) {
@@ -3076,4 +3202,29 @@ export async function tryOpenStore(cfg, log) {
     }
   }
   return result;
+}
+
+/**
+ * MySQL 刚重启时 collect:ui 可能抢先启动。短重试后再决定是否离线。
+ * @param {MysqlConfig} cfg
+ * @param {Logger} log
+ * @param {{ attempts?: number, delayMs?: number }} [opts]
+ */
+export async function tryOpenStoreWithRetry(cfg, log, opts = {}) {
+  const attempts = Math.max(1, Number(opts.attempts) || 1);
+  const delayMs = Math.max(200, Number(opts.delayMs) || 1500);
+  /** @type {Awaited<ReturnType<typeof tryOpenStore>> | null} */
+  let last = null;
+  for (let i = 1; i <= attempts; i++) {
+    last = await tryOpenStore(cfg, log, { quiet: i < attempts });
+    if (!last.offline) {
+      if (i > 1) log.info(`MySQL 已就绪（第 ${i}/${attempts} 次尝试）`);
+      return last;
+    }
+    if (i < attempts) {
+      log.warn(`MySQL 未就绪，${delayMs}ms 后重试（${i}/${attempts}）`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return last ?? (await tryOpenStore(cfg, log));
 }

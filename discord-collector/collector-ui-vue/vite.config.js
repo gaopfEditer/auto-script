@@ -32,8 +32,8 @@ export default defineConfig(({ mode }) => {
   /** 本机 Local 模块：deploy 构建强制关闭（Telegram 顶栏模块可打包） */
   const LOCAL_ONLY = new Set(["manual-stats", "membership", "community-admin", "fetch", "archives", "debug"]);
   const pagesCsv =
-    String(env.VITE_UI_PAGES ?? "show,cards,eval,community,oi,news,telegram").trim() ||
-    "show,cards,eval,community,oi,news,telegram";
+    String(env.VITE_UI_PAGES ??     "show,cards,eval,profiles,community,oi,news,telegram").trim() ||
+    "show,cards,eval,profiles,community,oi,news,telegram";
   const pageSet = new Set(
     pagesCsv
       .split(/[,;\s]+/)
@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
   );
   /** deploy 必进包（仅 Local 二级模块剔除）；与 .env VITE_UI_PAGES 取并集 */
   if (isDeployBuild) {
-    for (const name of ["show", "cards", "eval", "community", "oi", "news", "telegram"]) {
+    for (const name of ["show", "cards", "eval", "profiles", "community", "oi", "news", "telegram"]) {
       pageSet.add(name);
     }
     for (const name of LOCAL_ONLY) pageSet.delete(name);
@@ -69,6 +69,7 @@ export default defineConfig(({ mode }) => {
       __UI_PAGE_NEWS__: JSON.stringify(pageOn("news")),
       __UI_PAGE_CARDS__: JSON.stringify(pageOn("cards")),
       __UI_PAGE_EVAL__: JSON.stringify(pageOn("eval")),
+      __UI_PAGE_PROFILES__: JSON.stringify(pageOn("profiles")),
       __UI_PAGE_TELEGRAM__: JSON.stringify(pageOn("telegram")),
       __UI_PAGE_ARCHIVES__: JSON.stringify(pageOn("archives")),
       __UI_PAGE_COMMUNITY__: JSON.stringify(pageOn("community")),

@@ -4,8 +4,11 @@ from __future__ import annotations
 import unittest
 
 from trade_signal_detect import (
+    clip_trade_text_to_symbol,
+    prune_mismatched_tpsl_lines,
     dedupe_trade_text_lines,
     is_casual_chat_only,
+    is_question_or_result_update,
     is_structured_trade_message,
     looks_like_trade_message,
     parse_trade_text,
@@ -196,6 +199,38 @@ class TradeSignalFilterTest(unittest.TestCase):
         mixed = "#KAIA 轻仓市价多 进场：0.02682 Tp2止盈已觸發 可留底倉繼續持有 止盈：0.0589-0.0548-0.0488 止損：0.0642"
         self.assertIsNotNone(parse_trade_text(mixed))
 
+    def test_prune_drops_foreign_scale_tpsl_same_block(self) -> None:
+        raw = (
+            "#JUP\n0.1816 轻仓市价多\n止盈：0.1866-0.1939\n止损：0.1748\n"
+            "止盈：0.1094-0.1158-0.1268\n止損：0.1008"
+        )
+        pruned = prune_mismatched_tpsl_lines(raw, "0.1816")
+        self.assertIn("0.1866", pruned)
+        self.assertNotIn("0.1094", pruned)
+
+    def test_clip_trade_text_drops_section_after_separator(self) -> None:
+        raw = (
+            "#JUP\n0.1816 轻仓市价多\n止盈：0.1866-0.1939\n止损：0.1748\n"
+            "---\n止盈：0.01178—0.01223—0.01352\n止损：0.0106"
+        )
+        clipped = clip_trade_text_to_symbol(raw, "JUP")
+        self.assertIn("0.1866", clipped)
+        self.assertNotIn("0.01178", clipped)
+
+    def test_clip_trade_text_drops_quoted_other_symbol(self) -> None:
+        raw = (
+            "#SNDK\n87.9-87.6轻仓市价多\n止盈：90-93\n止损：85.6\n"
+            "#NEAR 市價多 進場：2.2633\n止盈：2.3417—2.4202—2.568\n止損：2.1848"
+        )
+        clipped = clip_trade_text_to_symbol(raw, "SNDK")
+        self.assertIn("#SNDK", clipped)
+        self.assertNotIn("NEAR", clipped)
+        self.assertNotIn("2.3417", clipped)
+
+    def test_weex_commentary_not_new_signal(self) -> None:
+        raw = "weex沒到止損   已經6倍     可惜了"
+        self.assertTrue(is_question_or_result_update(raw))
+        self.assertFalse(looks_like_trade_message(raw))
 
 
 if __name__ == "__main__":

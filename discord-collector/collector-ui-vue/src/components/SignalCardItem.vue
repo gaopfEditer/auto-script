@@ -12,6 +12,10 @@ import {
 } from "../lib/signalExecution.js";
 import { resolveCardSourceLink } from "../lib/cardSourceLink.js";
 import { cardSourcePostUrl } from "../lib/cardSourcePostUrl.js";
+import {
+  formatCopyCardAddOnMarker,
+  isCopyArchiveCard,
+} from "../lib/cardArchiveCopyMerge.js";
 
 const props = defineProps({
   /** @type {import("vue").PropType<Record<string, unknown>>} */
@@ -20,6 +24,12 @@ const props = defineProps({
   showChannel: { type: Boolean, default: false },
   /** 隐藏频道/KOL 名称（显示 *****） */
   hideKolName: { type: Boolean, default: false },
+  /** 同一天补仓叠加：{ extraLegs, latestAtMs, legDepth, legDelta } */
+  copyAddOn: { type: Object, default: null },
+  /** 本笔后持仓腿数（开+/部分平-），非累计补仓笔数 */
+  copyLegDepth: { type: Number, default: null },
+  /** channel_profiles / 币安带单 yaml 的 favorite 频道 */
+  favorite: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["click"]);
@@ -149,6 +159,26 @@ const displayTime = computed(() => {
   const d = new Date(String(raw));
   return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleString("zh-CN");
 });
+const copyAddOnLabel = computed(() => formatCopyCardAddOnMarker(props.copyAddOn));
+const effectiveCopyLegDepth = computed(() => {
+  const fromProp = Number(props.copyLegDepth);
+  if (Number.isFinite(fromProp) && fromProp >= 0) return fromProp;
+  const fromMerge = Number(props.copyAddOn?.legDepth);
+  if (Number.isFinite(fromMerge) && fromMerge >= 0) return fromMerge;
+  return null;
+});
+const showCopyLegDepth = computed(
+  () => isCopyArchiveCard(props.card) && effectiveCopyLegDepth.value != null,
+);
+const copyAddOnTitle = computed(() => {
+  const d = Number(props.copyAddOn?.legDelta);
+  if (Number.isFinite(d) && d !== 0) {
+    return d > 0 ? `补仓 +${d} 腿` : `减仓 ${d} 腿`;
+  }
+  const extra = Number(props.copyAddOn?.extraLegs);
+  if (Number.isFinite(extra) && extra > 0) return `同一天叠 ${extra} 笔开仓`;
+  return "跟单叠腿";
+});
 
 function onClick() {
   if (props.clickable) emit("click");
@@ -162,6 +192,7 @@ function onClick() {
       inactive: !active,
       manual: card.isManual,
       clickable,
+      favorite,
     }"
     @click="onClick"
   >
@@ -199,7 +230,12 @@ function onClick() {
             v-if="profitBadge"
             class="signal-card-profit-tag"
             :class="{ gain: profitBadge.gain, loss: profitBadge.loss }"
-          >{{ profitBadge.text }}</span>
+          >{{ profitBadge.text }}<template v-if="showCopyLegDepth && effectiveCopyLegDepth > 0"> ({{ effectiveCopyLegDepth }})</template></span>
+          <span
+            v-else-if="showCopyLegDepth"
+            class="signal-card-profit-tag copy-leg-depth-only"
+            :title="'当前持仓叠腿数（开仓+、部分平仓−）'"
+          >({{ effectiveCopyLegDepth }})</span>
           <span
             v-else-if="evaluated"
             class="signal-card-outcome-tag noted"
@@ -209,6 +245,11 @@ function onClick() {
     </header>
     <div class="signal-card-time-row">
       <span class="signal-card-time">{{ displayTime }}</span>
+      <span
+        v-if="copyAddOnLabel"
+        class="signal-card-copy-addon"
+        :title="copyAddOnTitle"
+      >{{ copyAddOnLabel }}</span>
       <a
         v-if="sourcePostUrl"
         class="signal-card-post-link"
@@ -233,6 +274,42 @@ function onClick() {
 .signal-card.clickable:hover {
   border-color: #5865f2;
   background: rgba(88, 101, 242, 0.08);
+}
+.signal-card.favorite {
+  background: #d7f5df;
+  border-color: #7dcea0;
+}
+.signal-card.favorite .signal-card-symbol {
+  color: #14532d;
+}
+.signal-card.favorite .signal-card-id {
+  color: #1d4f91;
+}
+.signal-card.favorite .signal-card-body {
+  color: #1f2933;
+}
+.signal-card.favorite .signal-card-time {
+  color: #3f6b52;
+}
+.signal-card.favorite .signal-card-channel-tag {
+  background: rgba(20, 83, 45, 0.12);
+  color: #14532d;
+}
+.signal-card.favorite .signal-card-status.on {
+  color: #157a3a;
+}
+.signal-card.favorite .signal-card-status.off {
+  color: #4b6354;
+}
+.signal-card.favorite .signal-card-copy-addon {
+  color: #8a5a00;
+}
+.signal-card.favorite .signal-card-post-link {
+  color: #0b5cad;
+}
+.signal-card.favorite.clickable:hover {
+  background: #c6efd2;
+  border-color: #3d9a62;
 }
 .signal-card-channel-tag {
   font-size: 0.6rem;
@@ -275,6 +352,12 @@ function onClick() {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+.signal-card-copy-addon {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #f0b90b;
+  letter-spacing: 0.01em;
 }
 .signal-card-post-link {
   font-size: 0.68rem;

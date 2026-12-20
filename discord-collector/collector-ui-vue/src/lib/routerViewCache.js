@@ -8,6 +8,7 @@ export const KEEP_ALIVE_VIEW_NAMES = [
   "ShowView",
   "CardArchiveView",
   "CardEvalView",
+  "SignalChannelProfileView",
   "CommunityView",
 ];
 
@@ -19,6 +20,7 @@ const PERSIST_ROUTE_NAMES = new Set([
   "show-messages",
   "cards",
   "eval",
+  "profiles",
   "community",
 ]);
 

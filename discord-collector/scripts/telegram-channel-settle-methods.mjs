@@ -10,7 +10,7 @@
  * 方式 B channel_tpsl（频道方式）：止盈止损只用频道消息给出的价位；分批沿用系统既有 staged 计划
  *   （3 档 30/30/40，2 档 50/50，1 档 100%），不移动止损到成本（频道的「帶成本損」多为建议语气）。
  * 两种方式都不含杠杆，收益为 1x 价格涨跌幅 %。
- * MFE/MAE：开仓到该方式平仓之间 1m K 线的最大有利 / 最大不利波动 %（相对开仓价，方向已调整）。
+ * MFE/MAE：开仓到该方式平仓之间 5m K 线的最大有利 / 最大不利波动 %（相对开仓价，方向已调整）。
  *
  * 用法（在 discord-collector 目录）：
  *   node scripts/telegram-channel-settle-methods.mjs
@@ -22,6 +22,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+
+import { telegramShowRankMaxHoldMs, telegramShowRankPathEndMs } from "../src/telegram-show-rank-hold.js";
+import {
+  PATH_MFE_MAE_BAR_MS,
+  PATH_MFE_MAE_BASIS,
+  PATH_MFE_MAE_KLINE_INTERVAL,
+  pathFirstTouchFinalize,
+  pathFirstTouchStep,
+} from "../src/path-mfe-mae-first.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DC_DIR = path.resolve(__dirname, "..");
@@ -68,8 +77,24 @@ function resolveChannel(key) {
 }
 
 function loadMessages(bare) {
-  const file = [bare, `100${bare}`].map((b) => path.join(MSG_DB_DIR, `${b}.sqlite`)).find((f) => fs.existsSync(f)) ?? path.join(MSG_DB_DIR, `${bare}.sqlite`);
-  if (!fs.existsSync(file)) throw new Error(`消息库不存在：${file}`);
+  /** 与 backfill_store._db_path（chat_id 去 `-`）一致，优先 100…sqlite，跳过空的 604….sqlite */
+  const candidates = [`100${bare}`, bare].map((b) => path.join(MSG_DB_DIR, `${b}.sqlite`));
+  let file = "";
+  for (const f of candidates) {
+    if (!fs.existsSync(f) || fs.statSync(f).size < 64) continue;
+    try {
+      const probe = new DatabaseSync(f, { readOnly: true });
+      const n = Number(probe.prepare("select count(*) as c from messages").get()?.c ?? 0);
+      probe.close();
+      if (n > 0) {
+        file = f;
+        break;
+      }
+    } catch {
+      /* try next */
+    }
+  }
+  if (!file) throw new Error(`消息库不存在或为空：${candidates.join(", ")}`);
   const db = new DatabaseSync(file, { readOnly: true });
   const rows = db
     .prepare("select msg_id, ts_ms, text from messages order by ts_ms, msg_id")
@@ -243,7 +268,11 @@ async function loadKlines(symbol, startMs, endMs, cacheDir) {
     for (let c = startMs; c < endMs; c += CHUNK) {
       const ce = Math.min(endMs, c + CHUNK);
       try {
-        const k = await withTimeout(fetchKlinesForCard(symbol, "crypto", c, ce, "1m"), CHUNK_TIMEOUT_MS, `${symbol} K线超时`);
+        const k = await withTimeout(
+          fetchKlinesForCard(symbol, "crypto", c, ce, PATH_MFE_MAE_KLINE_INTERVAL),
+          CHUNK_TIMEOUT_MS,
+          `${symbol} K线超时`,
+        );
         market = k.market ?? market;
         for (const x of k) byTs.set(x.ts, [x.ts, x.open, x.high, x.low, x.close]);
         chunkFails = 0;
@@ -355,15 +384,19 @@ function simulate(rows, entryMs, entry, isShort, tpsIn, slIn, endMs) {
   let closedMs = null;
   let status = "open";
   const move = (px) => (isShort ? ((entry - px) / entry) * 100 : ((px - entry) / entry) * 100);
-  const startBar = Math.floor(entryMs / 60_000) * 60_000;
+  const startBar = Math.floor(entryMs / PATH_MFE_MAE_BAR_MS) * PATH_MFE_MAE_BAR_MS;
+  const pathEndMs = telegramShowRankPathEndMs(entryMs, endMs);
+  const holdExpired = pathEndMs < endMs;
   let lastClose = entry;
   let lastMs = entryMs;
+  let pathFirst = { first_mfe_ms: null, first_mae_ms: null };
   for (const k of rows) {
     const ts = k[0];
     if (ts < startBar) continue;
-    if (ts > endMs) break;
+    if (ts > pathEndMs) break;
     const high = k[2];
     const low = k[3];
+    pathFirst = pathFirstTouchStep(pathFirst, entry, isShort, k);
     lastClose = k[4];
     lastMs = ts;
     const slTouch = sl != null && (isShort ? high >= sl : low <= sl);
@@ -402,8 +435,15 @@ function simulate(rows, entryMs, entry, isShort, tpsIn, slIn, endMs) {
   } else if (hits.length) {
     status = "partial_tp_open";
   }
-  const settled = status === "closed_tp" || status === "closed_sl";
-  const closeMs = settled ? closedMs + 60_000 : Math.min(endMs, lastMs + 60_000);
+  let settled = status === "closed_tp" || status === "closed_sl";
+  if (!settled && holdExpired) {
+    status = "closed_window";
+    settled = true;
+    closedMs = pathEndMs;
+  }
+  const closeMs = settled
+    ? (closedMs ?? pathEndMs) + PATH_MFE_MAE_BAR_MS
+    : Math.min(pathEndMs, lastMs + PATH_MFE_MAE_BAR_MS);
   // MFE / MAE
   let hi = -Infinity;
   let lo = Infinity;
@@ -415,6 +455,14 @@ function simulate(rows, entryMs, entry, isShort, tpsIn, slIn, endMs) {
   }
   const mfe = Number.isFinite(hi) ? (isShort ? ((entry - lo) / entry) * 100 : ((hi - entry) / entry) * 100) : null;
   const mae = Number.isFinite(lo) ? (isShort ? ((entry - hi) / entry) * 100 : ((lo - entry) / entry) * 100) : null;
+  let pnlFinal = settled ? r2(pnl + (status === "closed_window" ? Math.max(0, 1 - used) * move(lastClose) : 0)) : null;
+  if (status === "closed_window" && pnlFinal == null) {
+    pnlFinal = r2(pnl + Math.max(0, 1 - used) * move(lastClose));
+  }
+  if (status === "closed_window" && slHitMs == null) {
+    exitPx = lastClose;
+  }
+  const pathFirstOut = pathFirstTouchFinalize(pathFirst);
   return {
     tps,
     sl,
@@ -422,13 +470,17 @@ function simulate(rows, entryMs, entry, isShort, tpsIn, slIn, endMs) {
     settled,
     tp_hits: hits.map((h) => ({ tp: h.index + 1, price: h.price, size: h.size, at: fmtCst(h.ms) })),
     sl_hit_at: slHitMs != null ? fmtCst(slHitMs) : "",
-    close_ms: settled ? closedMs : null,
-    close_at: settled ? fmtCst(closedMs) : "",
+    close_ms: settled ? closedMs ?? pathEndMs : null,
+    close_at: settled ? fmtCst(closedMs ?? pathEndMs) : "",
     exit_px: exitPx,
-    pnl_pct: settled ? r2(pnl) : null,
+    pnl_pct: settled ? pnlFinal : null,
     mark_pnl_pct: settled ? null : r2(pnl + Math.max(0, 1 - used) * move(lastClose)),
+    window_settle: status === "closed_window",
+    window_hold_h: Math.round(telegramShowRankMaxHoldMs() / 3_600_000),
     mfe_pct: r2(mfe == null ? null : Math.max(0, mfe)),
     mae_pct: r2(mae == null ? null : Math.min(0, mae)),
+    mfe_before_mae: pathFirstOut.mfe_before_mae,
+    path_mfe_mae_basis: PATH_MFE_MAE_BASIS,
     path_end_at: fmtCst(closeMs),
   };
 }

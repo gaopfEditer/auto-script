@@ -36,12 +36,14 @@ import {
   mergePriorityItems,
   mapOperateCopyTradeCard,
   mapTelegramLiveMessage,
+  loadTelegramFeedChannelSources,
   orderItemMeaningfullyChanged,
   queuePayload,
   readJsonlFile,
   sourcesPayload,
   isCopyFeedSourceId,
   dedupeCopyPriorityItems,
+  dedupeTelegramPriorityItems,
   buildCopyLeadSourceEntries,
   defaultCopyLeadCatalogFromDisk,
   loadBinanceCopySigRankSync,
@@ -202,7 +204,7 @@ function capItems(items, limit) {
       : clampQueueLimit(limit, source);
     out.push(...itemsForSource(rows, source, cap));
   }
-  return dedupeCopyPriorityItems(out);
+  return dedupeTelegramPriorityItems(dedupeCopyPriorityItems(out));
 }
 
 function copyCardsQueryUrl(base, extraParams = "") {
@@ -522,6 +524,16 @@ export function createTaskosLiveFeedServer(opts = {}) {
       const mapped = cards.flatMap((c) => mapCollectUiCard(c));
       publishNew(mapped, { mirror: false });
     } catch { /* collect:ui may be busy */ }
+    for (const ch of loadTelegramFeedChannelSources()) {
+      try {
+        const data = await fetchJson(
+          `${base}/api/cards?channelId=${encodeURIComponent(ch.chatId)}&days=7&limit=80`,
+        );
+        const cards = Array.isArray(data?.cards) ? data.cards : [];
+        const mapped = cards.flatMap((c) => mapCollectUiCard(c));
+        publishNew(mapped, { mirror: false });
+      } catch { /* per telegram tab channel */ }
+    }
     try {
       const data = await fetchJson(
         `${base}/api/telegram/live/messages?limit=1200&sinceMs=${sinceMs}`,

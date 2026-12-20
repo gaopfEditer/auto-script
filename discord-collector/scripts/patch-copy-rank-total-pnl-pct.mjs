@@ -20,22 +20,36 @@ for (const range of BINANCE_COPY_SIG_RANGES) {
       continue;
     }
     const name = String(row.name ?? "").trim();
-    const rowR = Number(row.r);
-    let cum = Number.isFinite(rowR) ? Math.round(rowR * 100) / 100 : null;
-    if (cum == null && name) {
+    let next = { ...row };
+    if (name) {
       const blogger = await loadBinanceCopySigBlogger(name, range);
       const st = enrichBloggerDetailForDisplay(blogger)?.stat;
-      const r = Number(st?.r);
-      if (Number.isFinite(r)) cum = Math.round(r * 100) / 100;
+      const cum = Number(st?.total_pnl_pct ?? st?.r);
+      if (Number.isFinite(cum)) {
+        const rounded = Math.round(cum * 100) / 100;
+        next.total_pnl_pct = rounded;
+        next.r = rounded;
+        if (st?.win_rate != null && Number.isFinite(Number(st.win_rate))) {
+          next.win_rate = Number(st.win_rate);
+        }
+        if (st?.count != null && Number.isFinite(Number(st.count))) {
+          next.count = Number(st.count);
+        }
+      }
     }
     const prev = row.total_pnl_pct;
-    if (cum != null && prev !== cum) {
-      list.push({ ...row, total_pnl_pct: cum });
+    if (
+      next.total_pnl_pct !== prev ||
+      next.r !== row.r ||
+      next.win_rate !== row.win_rate ||
+      next.count !== row.count
+    ) {
       n += 1;
-      console.log(`${range}\t${name}\t${cum}% (was total_pnl_pct=${prev}, r=${row.r})`);
-    } else {
-      list.push(row);
+      console.log(
+        `${range}\t${name}\t${next.total_pnl_pct}% wr=${next.win_rate}% n=${next.count} (was ${prev}% r=${row.r} wr=${row.win_rate})`,
+      );
     }
+    list.push(next);
   }
   await saveBinanceCopySigRank(range, { ...raw, list });
   console.log(`saved rank-${range}.json · patched ${n}/${raw.list.length}`);

@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "days": 7,
+  "dryRun": false,
+  "archived": 25,
+  "fromMs": 1797072993032,
+  "toMs": 1797677793032,
+  "groups": [
+    {
+      "chatId": "-1006046756625",
+      "name": "核動力鈔級玩家",
+      "ok": true,
+      "messageCount": 103,
+      "tradeLikeCount": 54,
+      "cardEmitCount": 36,
+      "postedOk": 36,
+      "postedFail": 0,
+      "messagesInWindow": 103
+    }
+  ],
+  "totals": {
+    "postedOk": 36,
+    "postedFail": 0,
+    "cardEmitCount": 36
+  }
+}

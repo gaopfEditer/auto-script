@@ -154,6 +154,11 @@ export function normalizeOpenCardInput(body) {
     targets: b.targets ?? b.takeProfits,
     stopLoss: b.stopLoss,
     mergeWindowMs: Number(b.mergeWindowMs ?? b.merge_window_ms) || undefined,
+    source: String(b.source ?? "").trim() || undefined,
+    tradePlatforms:
+      b.tradePlatforms && typeof b.tradePlatforms === "object" && !Array.isArray(b.tradePlatforms)
+        ? /** @type {{ bitget?: boolean; weex?: boolean }} */ (b.tradePlatforms)
+        : undefined,
   };
 }
 
@@ -801,6 +806,7 @@ export function registerCardArchiveRoutes(app, store, archiveService, broadcast)
         channelId: input.channelId,
         guildId: input.guildId,
         sourceType: input.sourceType,
+        source: input.source,
         sourceRef: input.sourceRef,
         rawContent: input.rawContent,
         parsedJson: input.parsedJson,
@@ -817,6 +823,7 @@ export function registerCardArchiveRoutes(app, store, archiveService, broadcast)
         channelAvatar: input.channelAvatar,
         images: input.images,
         mergeWindowMs: input.mergeWindowMs,
+        tradePlatforms: input.tradePlatforms,
       });
       if (sourceType === "telegram" || String(body.source ?? "").trim().toLowerCase() === "telegram") {
         pipelineLog.info(

@@ -1,5 +1,6 @@
 import { formatKolvipSigTimeMs } from "./kolvipSigTimeFmt.js";
 import {
+  copyLegYieldContributionPct,
   priceMovePnlPct,
   reconcileBloggerRowYield,
   rowDisplayYieldPct,
@@ -216,16 +217,20 @@ export function pruneRealtimeSettlementState(state, openRows) {
 
 /**
  * @param {Array<Record<string, unknown>>} openRows
- * @param {{ snapshotTotal?: number|null, snapshotAt?: unknown, openCount?: number }} [opts]
+ * @param {{ snapshotTotal?: number|null, snapshotAt?: unknown, openCount?: number, copyWeighted?: boolean, defaultOpenNotionalU?: number|null }} [opts]
  */
 export function computeOpenFloatingSummary(openRows, opts = {}) {
   const rows = Array.isArray(openRows) ? openRows : [];
+  const copyWeighted = opts.copyWeighted === true;
+  const meanU = Number(opts.defaultOpenNotionalU);
   let total = null;
   let sum = 0;
   let hasAny = false;
   for (const r of rows) {
     if (!rowCountsForYieldStats(r)) continue;
-    const y = rowDisplayYieldPct(r);
+    const y = copyWeighted
+      ? copyLegYieldContributionPct(r, Number.isFinite(meanU) && meanU > 0 ? meanU : null)
+      : rowDisplayYieldPct(r);
     if (y != null && Number.isFinite(y)) {
       sum += y;
       hasAny = true;

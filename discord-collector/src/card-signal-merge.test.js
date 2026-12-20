@@ -40,4 +40,15 @@ describe("findMergeTargetCard placeholder", () => {
     assert.match(String(patch.symbol), /RUNE/);
     assert.equal(patch.parsedJson.stopLoss, "0.0394");
   });
+
+  it("合并时 signalAt 保留较早的频道信号时间", () => {
+    const earlier = "2025-12-19T03:03:00.000Z";
+    const later = "2025-12-19T03:15:00.000Z";
+    const patch = buildSignalCardMergePatch({
+      prevRow: { signal_at: earlier, parsed_json: "{}" },
+      parsedJson: { symbol: "ARK" },
+      signalAt: later,
+    });
+    assert.equal(patch.signalAt, earlier);
+  });
 });

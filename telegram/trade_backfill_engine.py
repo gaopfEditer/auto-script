@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 BACKFILL_PENDING_TTL = timedelta(minutes=int(os.environ.get("TELEGRAM_BACKFILL_PENDING_TTL_MIN", "30") or "30"))
 
-from cards_client import signal_to_card_payload
+from cards_client import post_card, signal_to_card_payload
 from trade_card_pusher import TradeCardPusher
 from trade_signal_detect import (
     is_push_bypass_message,
@@ -139,6 +139,84 @@ class BackfillReplayPusher(TradeCardPusher):
                 }
             )
         return {"card": {"id": self.stats.card_emit_count}}
+
+
+TELEGRAM_BACKFILL_SOURCE = "telegram_backfill"
+
+
+class BackfillApiPusher(BackfillReplayPusher):
+    """回溯重放并写入 collect:ui 卡片库（source=telegram_backfill，不下单）。"""
+
+    def __init__(
+        self,
+        prior_digests: set[str] | None = None,
+        *,
+        dry_run: bool = False,
+    ) -> None:
+        super().__init__(prior_digests=prior_digests)
+        self.dry_run = dry_run
+        self.post_ok = 0
+        self.post_fail = 0
+
+    async def _post_card(
+        self,
+        sig,
+        *,
+        chat_id: int,
+        title: str,
+        signal_at: datetime | None,
+        phase: str,
+        raw_body: str = "",
+        merge_window_ms: int | None = None,
+    ) -> dict | bool:
+        payload = signal_to_card_payload(
+            sig,
+            chat_id=chat_id,
+            chat_title=title,
+            signal_at=signal_at,
+            phase=phase,
+            raw_body=raw_body,
+            merge_window_ms=merge_window_ms,
+        )
+        body_text = str(payload.get("body") or "")
+        digest = self._digest(
+            f"{phase}:{body_text}:{payload.get('symbol')}:{payload.get('sourceRef')}"
+        )
+        if digest in self._pushed_digest and not is_push_bypass_message(body_text):
+            return False
+        self._pushed_digest.add(digest)
+        if len(self._pushed_digest) > 500:
+            self._pushed_digest = set(list(self._pushed_digest)[-250:])
+
+        payload["source"] = TELEGRAM_BACKFILL_SOURCE
+        payload["tradePlatforms"] = {"bitget": False, "weex": False}
+        note = str(payload.get("note") or "").strip()
+        suffix = "回溯建卡·不下单"
+        payload["note"] = f"{note} · {suffix}" if note else suffix
+
+        sym = str(payload.get("symbol") or sig.symbol or "").strip().upper()
+        pending_sym = "\u5f85\u8865\u5145"
+        if sym and sym not in (pending_sym, "?"):
+            self.stats.symbols[sym] += 1
+        self.stats.card_emit_count += 1
+
+        if self.dry_run:
+            self.post_ok += 1
+            return {"card": {"id": f"dry-{self.post_ok}"}}
+
+        try:
+            post_card(payload)
+            self.post_ok += 1
+            return {"card": {"id": self.post_ok}}
+        except Exception as e:
+            self.post_fail += 1
+            sym_hint = str(payload.get("symbol") or "")
+            print(
+                f"[backfill-api] post_fail channel={chat_id} symbol={sym_hint} "
+                f"ref={payload.get('sourceRef')}: {e}",
+                flush=True,
+            )
+            return False
 
 
 async def replay_chat_messages(

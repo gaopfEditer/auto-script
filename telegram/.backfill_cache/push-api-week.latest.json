@@ -1,0 +1,189 @@
+{
+  "ok": true,
+  "period": "week",
+  "dryRun": false,
+  "fromMs": 1797044223234,
+  "toMs": 1797649023234,
+  "groupCount": 15,
+  "totals": {
+    "postedOk": 132,
+    "postedFail": 0,
+    "cardEmitCount": 132
+  },
+  "groups": [
+    {
+      "chatId": "-1001766481463",
+      "name": "砸锅卖铁去炒币",
+      "ok": true,
+      "messageCount": 29,
+      "tradeLikeCount": 12,
+      "cardEmitCount": 10,
+      "postedOk": 10,
+      "postedFail": 0,
+      "messagesInWindow": 30,
+      "priorReplayCursor": 19065
+    },
+    {
+      "chatId": "-1003938902957",
+      "name": "Nine Call",
+      "ok": true,
+      "messageCount": 8,
+      "tradeLikeCount": 5,
+      "cardEmitCount": 1,
+      "postedOk": 1,
+      "postedFail": 0,
+      "messagesInWindow": 8,
+      "priorReplayCursor": 4408
+    },
+    {
+      "chatId": "-1001720924085",
+      "name": "Leo-加密貨幣頻道",
+      "ok": true,
+      "messageCount": 14,
+      "tradeLikeCount": 5,
+      "cardEmitCount": 5,
+      "postedOk": 5,
+      "postedFail": 0,
+      "messagesInWindow": 14,
+      "priorReplayCursor": 12076
+    },
+    {
+      "chatId": "-1002666021235",
+      "name": "Ashley的旺財情報局",
+      "ok": true,
+      "messageCount": 560,
+      "tradeLikeCount": 23,
+      "cardEmitCount": 14,
+      "postedOk": 14,
+      "postedFail": 0,
+      "messagesInWindow": 563,
+      "priorReplayCursor": 48301
+    },
+    {
+      "chatId": "-1003962150986",
+      "name": "熊貓說交易🐼",
+      "ok": true,
+      "messageCount": 5,
+      "tradeLikeCount": 4,
+      "cardEmitCount": 4,
+      "postedOk": 4,
+      "postedFail": 0,
+      "messagesInWindow": 5,
+      "priorReplayCursor": 841
+    },
+    {
+      "chatId": "-1001908181865",
+      "name": "Aura_幣圈策略",
+      "ok": true,
+      "messageCount": 20,
+      "tradeLikeCount": 8,
+      "cardEmitCount": 7,
+      "postedOk": 7,
+      "postedFail": 0,
+      "messagesInWindow": 20,
+      "priorReplayCursor": 8142
+    },
+    {
+      "chatId": "-1002355647897",
+      "name": "[KAI]的幣圈策略分享",
+      "ok": true,
+      "messageCount": 29,
+      "tradeLikeCount": 6,
+      "cardEmitCount": 6,
+      "postedOk": 6,
+      "postedFail": 0,
+      "messagesInWindow": 29,
+      "priorReplayCursor": 8528
+    },
+    {
+      "chatId": "-1002404948215",
+      "name": "Fly-幣圈頭號玩家",
+      "ok": true,
+      "messageCount": 1,
+      "tradeLikeCount": 0,
+      "cardEmitCount": 0,
+      "postedOk": 0,
+      "postedFail": 0,
+      "messagesInWindow": 1,
+      "priorReplayCursor": 8984
+    },
+    {
+      "chatId": "-1002438953921",
+      "name": "陈哥交易",
+      "ok": true,
+      "messageCount": 17,
+      "tradeLikeCount": 4,
+      "cardEmitCount": 4,
+      "postedOk": 4,
+      "postedFail": 0,
+      "messagesInWindow": 17,
+      "priorReplayCursor": 1351
+    },
+    {
+      "chatId": "-1001976446916",
+      "name": "熬惯合约",
+      "ok": true,
+      "messageCount": 66,
+      "tradeLikeCount": 31,
+      "cardEmitCount": 26,
+      "postedOk": 26,
+      "postedFail": 0,
+      "messagesInWindow": 66,
+      "priorReplayCursor": 5535
+    },
+    {
+      "chatId": "-1004301813730",
+      "name": "老恶魔-实盘24小时监控",
+      "ok": true,
+      "messageCount": 2,
+      "tradeLikeCount": 0,
+      "cardEmitCount": 0,
+      "postedOk": 0,
+      "postedFail": 0,
+      "messagesInWindow": 2,
+      "priorReplayCursor": 76
+    },
+    {
+      "chatId": "-1004387143955",
+      "name": "Peney Nan Ventures Ltd",
+      "ok": false,
+      "error": "UNIQUE constraint failed: signal_cards.user_handle, signal_cards.created_at_ts"
+    },
+    {
+      "chatId": "-1001503727738",
+      "name": "Seven-加密貨幣社區",
+      "ok": true,
+      "messageCount": 53,
+      "tradeLikeCount": 10,
+      "cardEmitCount": 9,
+      "postedOk": 9,
+      "postedFail": 0,
+      "messagesInWindow": 58,
+      "priorReplayCursor": 33192
+    },
+    {
+      "chatId": "-1004431244373",
+      "name": "Seven-加密貨幣社區-VIP",
+      "ok": true,
+      "messageCount": 15,
+      "tradeLikeCount": 4,
+      "cardEmitCount": 4,
+      "postedOk": 4,
+      "postedFail": 0,
+      "messagesInWindow": 16,
+      "priorReplayCursor": 649
+    },
+    {
+      "chatId": "-1006046756625",
+      "name": "核動力鈔級玩家",
+      "ok": true,
+      "messageCount": 95,
+      "tradeLikeCount": 53,
+      "cardEmitCount": 42,
+      "postedOk": 42,
+      "postedFail": 0,
+      "messagesInWindow": 95,
+      "priorReplayCursor": 518
+    }
+  ]
+}

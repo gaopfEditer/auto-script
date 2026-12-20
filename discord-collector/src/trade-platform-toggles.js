@@ -17,8 +17,10 @@ import {
   listKolvipAutotradeChannelIds,
   loadKolvipBitgetAutotrade,
 } from "./kolvip-bitget-autotrade.js";
-import { isKolvipHistoricalIngestSource } from "./discord-signal-card-source.js";
+import { isHistoricalIngestSourceNoAutotrade } from "./discord-signal-card-source.js";
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
+import { isWeexEnabledForChannel } from "./weex-accounts.js";
+import { resolveTelegramChannelTradePlatforms } from "./telegram-channel-trade.js";
 
 /** @typedef {{ bitget: boolean; weex: boolean }} TradePlatformToggles */
 
@@ -158,7 +160,7 @@ export function resolveTradePlatforms(opts) {
  * @param {{ tradePlatforms?: Partial<TradePlatformToggles> } & AutoTradeChannelOverride} [opts]
  */
 export function shouldPushToTradePlatform(platform, channelId, opts) {
-  if (isKolvipHistoricalIngestSource(opts?.source)) return false;
+  if (isHistoricalIngestSourceNoAutotrade(opts?.source)) return false;
   if (
     !isAutoTradeChannel(channelId, {
       profilesFile: opts?.profilesFile,
@@ -168,8 +170,14 @@ export function shouldPushToTradePlatform(platform, channelId, opts) {
   ) {
     return false;
   }
+  const cid = String(channelId ?? "").trim();
+  if (isTelegramGroupChatId(cid)) {
+    const chPlatforms = resolveTelegramChannelTradePlatforms(cid, opts?.profilesFile);
+    if (platform === "bitget" && !chPlatforms.bitget) return false;
+    if (platform === "weex" && !chPlatforms.weex) return false;
+  }
   if (platform === "bitget" && !config.bitgetEnabled) return false;
-  if (platform === "weex" && !config.weexEnabled) return false;
+  if (platform === "weex" && !isWeexEnabledForChannel(channelId, opts?.profilesFile)) return false;
   const p = resolveTradePlatforms(opts);
   return platform === "bitget" ? p.bitget : p.weex;
 }

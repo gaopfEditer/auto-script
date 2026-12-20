@@ -5,6 +5,7 @@
  *   原始消息按时间配对开仓与频道止盈止损 → 用 1m K 线价格路径对频道价位结算
  *   → 分批 3 档 30/30/40、2 档 50/50、1 档全平；不移动止损到成本；不含杠杆，按价格涨跌幅 %。
  * 只作用于 chatId -1006046756625，其它频道不变。
+ * 未决最长 48h（TELEGRAM_SHOW_RANK_MAX_HOLD_HOURS），超时按路径末价强制结案。
  * 页面请求只读本地 K 线缓存（已有缓存直接用），缓存里没有的币种才去拉取。
  */
 import path from "node:path";
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { resolveTelegramGroupEvalWindows } from "./card-eval-api.js";
 import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
 import { normalizeTelegramChatIdKey } from "./telegram-channel-profiles.js";
+import { isTelegramShowRankHoldExpired } from "./telegram-show-rank-hold.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -19,9 +21,18 @@ export const CHANNEL_TPSL_PAGE_CHAT_ID = "-1006046756625";
 export const CHANNEL_TPSL_PAGE_NAME = "核動力鈔級玩家";
 const SETTLE_METHOD = "channel_tpsl";
 const MEMO_TTL_MS = 5 * 60_000;
+/** 路径 MFE/MAE 格着色口径变更时递增，避免旧 memo 缺 mfe_before_mae */
+const CHANNEL_TPSL_MEMO_VERSION = "path5m-cell-v1";
 
 /** @type {Map<string, { at: number, promise: Promise<any> }>} */
 const memo = new Map();
+
+/** Show/rank refresh=1 或消息库更新后清缓存 */
+export function invalidateChannelTpslPageMemo(range) {
+  if (range != null && String(range).trim()) {
+    memo.delete(`${CHANNEL_TPSL_MEMO_VERSION}:${String(range)}`);
+  } else memo.clear();
+}
 
 export function isChannelTpslPageChat(chatId) {
   const id = normalizeTelegramChatIdKey(chatId);
@@ -58,7 +69,7 @@ async function compute(range) {
 }
 
 function computeMemo(range) {
-  const key = String(range ?? "30");
+  const key = `${CHANNEL_TPSL_MEMO_VERSION}:${String(range ?? "30")}`;
   const hit = memo.get(key);
   if (hit && Date.now() - hit.at < MEMO_TTL_MS) return hit.promise;
   const promise = compute(key).catch((e) => {
@@ -131,9 +142,36 @@ export function buildChannelTpslBloggerPayload(result) {
         sl_hit_at: c.sl_hit_at || "",
         mfe_pct: c.mfe_pct ?? null,
         mae_pct: c.mae_pct ?? null,
+        mfe_before_mae: c.mfe_before_mae ?? null,
+        path_mfe_mae_basis: c.path_mfe_mae_basis ?? null,
         yield_basis: "price_move_1x_channel_tpsl",
       });
     } else {
+      const openMs = Date.parse(row.open_time || "");
+      if (Number.isFinite(openMs) && isTelegramShowRankHoldExpired(openMs)) {
+        const pnl =
+          c.mark_pnl_pct != null && Number.isFinite(Number(c.mark_pnl_pct))
+            ? Number(c.mark_pnl_pct)
+            : 0;
+        history.push({
+          ...row,
+          outcome: pnl > 0.01 ? "take_profit" : "stop_loss",
+          status: "done",
+          settled: true,
+          r: pnl,
+          pnl_pct: pnl,
+          close_time: c.close_at ? cstToIso(c.close_at) : row.open_time,
+          exit_px: c.exit_px ?? effectiveExit(Number(t.entry_px), pnl, isShort),
+          channel_exit_status: c.status ?? "closed_window",
+          mfe_pct: c.mfe_pct ?? null,
+          mae_pct: c.mae_pct ?? null,
+          mfe_before_mae: c.mfe_before_mae ?? null,
+          path_mfe_mae_basis: c.path_mfe_mae_basis ?? null,
+          yield_basis: "price_move_1x_channel_tpsl_window",
+          window_settle: true,
+        });
+        continue;
+      }
       open.push({
         ...row,
         status: "open",
@@ -149,6 +187,8 @@ export function buildChannelTpslBloggerPayload(result) {
         channel_exit_status: c.status ?? "",
         mfe_pct: c.mfe_pct ?? null,
         mae_pct: c.mae_pct ?? null,
+        mfe_before_mae: c.mfe_before_mae ?? null,
+        path_mfe_mae_basis: c.path_mfe_mae_basis ?? null,
       });
     }
   }

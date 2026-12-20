@@ -23,6 +23,7 @@ import {
   matchKolvipStrategyChannel,
   telegramFeedSourceId,
   mapOperateCopyTradeCard,
+  dedupeTelegramPriorityItems,
   autoscriptOrderItemId,
   mergePriorityItems,
   orderItemMeaningfullyChanged,
@@ -763,4 +764,32 @@ test("ingestCopyFeedSnapshot does not wipe existing copy rows on an empty fetch"
   assert.ok(svc.getItems().some((it) => it.id === "copy:keep-1"));
   assert.deepEqual(svc.ingestCopyFeedSnapshot([], { mirror: false }), []);
   assert.ok(svc.getItems().some((it) => it.id === "copy:keep-1"));
+});
+
+test("dedupeTelegramPriorityItems collapses same signal body with different message ids", () => {
+  const body = {
+    source: "tg_1006046756625",
+    createdAt: "2026-12-19T04:00:00.000Z",
+    card: {
+      symbol: "SNDK",
+      direction: "long",
+      text: "92.4-92轻仓市价多 止盈：94.7-97.5 止损：89.9",
+      cardId: "1512201",
+    },
+    meta: {
+      kind: "card",
+      via: "card",
+      messageId: "msg-a",
+      status: "archived",
+      internalCardId: "1512186",
+    },
+  };
+  const active = {
+    ...body,
+    card: { ...body.card, cardId: "00001" },
+    meta: { ...body.meta, messageId: "msg-b", status: "active", internalCardId: "1512201" },
+  };
+  const out = dedupeTelegramPriorityItems([body, active, { ...body, meta: { ...body.meta, messageId: "msg-c" } }]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].meta.status, "active");
 });

@@ -21,8 +21,10 @@ from signal_pipeline_log import log_pipeline
 from trade_context_buffer import TradeContextBuffer, WindowMessage
 from trade_signal_detect import (
     TradeSignal,
+    clip_trade_text_to_symbol,
     dedupe_trade_text_lines,
     format_signal_push,
+    is_follow_up_tpsl_note,
     is_push_bypass_message,
     is_spam_or_recap_message,
     log_signal_skip,
@@ -31,6 +33,8 @@ from trade_signal_detect import (
     resolve_sender_name,
     signal_skip_reason,
     strip_promotional_lines,
+    symbols_mentioned_in_text,
+    _norm_sym,
 )
 from copy_monitor_pusher import CopyMonitorPusher
 from ui_feed_pusher import (
@@ -160,6 +164,44 @@ class TradeCardPusher:
             return p
         return None
 
+    def _filter_snap(
+        self,
+        snap: list[WindowMessage],
+        current: TradeSignal,
+        profile: dict,
+    ) -> list[WindowMessage]:
+        """evalMessageTpslOnly 频道：窗口内只保留同币种或 TP/SL 跟进，避免 NEAR 止盈糊进 SNDK。"""
+        if not profile.get("evalMessageTpslOnly"):
+            return snap
+        sym = _norm_sym(current.symbol or "")
+        max_n = int(profile.get("tradeContextWindow") or 4)
+        if not sym:
+            return snap[-max_n:] if len(snap) > max_n else snap
+        out: list[WindowMessage] = []
+        for m in snap:
+            text = (m.text or "").strip()
+            if not text:
+                continue
+            mentioned = symbols_mentioned_in_text(text)
+            if mentioned and sym not in mentioned:
+                continue
+            if mentioned and len(mentioned) > 1:
+                text = clip_trade_text_to_symbol(text, sym)
+            frag = parse_trade_text(text, sender=m.sender, msg_id=m.msg_id)
+            if frag and frag.symbol and _norm_sym(frag.symbol) != sym:
+                continue
+            out.append(
+                WindowMessage(
+                    msg_id=m.msg_id,
+                    sender=m.sender,
+                    text=text,
+                    at=m.at,
+                )
+            )
+        if not out:
+            return snap[-max_n:]
+        return out[-max_n:]
+
     def _merge_window(
         self,
         messages: list[WindowMessage],
@@ -180,6 +222,20 @@ class TradeCardPusher:
             if merged is None:
                 merged = frag
             else:
+                if (
+                    merged.symbol
+                    and frag.symbol
+                    and merged.symbol.upper() != frag.symbol.upper()
+                ):
+                    continue
+                if (
+                    (frag.has_tpsl or frag.entry)
+                    and not frag.has_core
+                    and not frag.has_prom_open
+                    and not (frag.symbol or "").strip()
+                    and (merged.symbol or "").strip()
+                ):
+                    continue
                 if not merged.symbol or not frag.symbol or merged.symbol == frag.symbol:
                     if (
                         not merged.direction
@@ -211,8 +267,42 @@ class TradeCardPusher:
             if not merged.symbol or not current.symbol or current.symbol == merged.symbol:
                 merged = merged.merge_from(current)
         elif current.has_tpsl or current.entry or current.is_prom:
-            merged = merged.merge_from(current)
+            skip = (
+                (current.has_tpsl or current.entry or current.is_prom)
+                and not current.has_core
+                and not current.has_prom_open
+                and not (current.symbol or "").strip()
+                and (merged.symbol or "").strip()
+            )
+            sym_ok = (
+                not merged.symbol
+                or not current.symbol
+                or merged.symbol.upper() == current.symbol.upper()
+            )
+            if not skip and sym_ok:
+                merged = merged.merge_from(current)
         return merged
+
+    def _resolve_signal_at(
+        self,
+        snap: list[WindowMessage],
+        sig: TradeSignal,
+        current_at: datetime,
+        pending: PendingCard | None = None,
+    ) -> datetime:
+        """列表展示用：取信号相关消息在频道里的最早时间，补充消息不刷新为「刚才」。"""
+        if pending and pending.signal_at:
+            return pending.signal_at
+        ids = set(sig.msg_ids or [])
+        times = [m.at for m in snap if m.msg_id in ids and m.at]
+        if times:
+            earliest = min(times)
+            if earliest.tzinfo is None:
+                earliest = earliest.replace(tzinfo=timezone.utc)
+            return earliest
+        if current_at.tzinfo is None:
+            return current_at.replace(tzinfo=timezone.utc)
+        return current_at
 
     def _combine_raw_for_signal(
         self,
@@ -237,6 +327,8 @@ class TradeCardPusher:
                 if m.msg_id not in msg_ids:
                     continue
                 t = (m.text or "").strip()
+                if sig.symbol:
+                    t = clip_trade_text_to_symbol(t, sig.symbol)
                 if not t or t in seen:
                     continue
                 parts.append(t)
@@ -252,15 +344,24 @@ class TradeCardPusher:
                 if frag and sig.symbol:
                     if frag.symbol and frag.symbol != sig.symbol:
                         continue
+                if sig.symbol:
+                    t = clip_trade_text_to_symbol(t, sig.symbol)
+                if not t or t in seen:
+                    continue
                 parts.append(t)
                 seen.add(t)
 
         src = (sig.source_text or "").strip()
+        if src and sig.symbol:
+            src = clip_trade_text_to_symbol(src, sig.symbol)
         if src and src not in seen:
             parts.insert(0, src)
 
         combined = "\n\n".join(parts) if parts else src
-        return dedupe_trade_text_lines(combined)
+        combined = dedupe_trade_text_lines(combined)
+        if sig.symbol and combined:
+            combined = clip_trade_text_to_symbol(combined, sig.symbol) or combined
+        return combined
 
     async def on_group_message(
         self,
@@ -359,6 +460,12 @@ class TradeCardPusher:
                     body=body,
                 )
                 return
+            if current.symbol:
+                body = clip_trade_text_to_symbol(body, current.symbol)
+                reparsed = parse_trade_text(body, sender=sender, msg_id=msg_id)
+                if reparsed is not None:
+                    current = reparsed
+            snap_use = self._filter_snap(snap, current, profile)
             log_pipeline(
                 "parsed",
                 chat_id=chat_id,
@@ -368,7 +475,9 @@ class TradeCardPusher:
                 direction=current.direction,
                 body=body,
             )
-            merged = self._merge_snap_with_current(snap, current, prefer_sender=sender)
+            merged = self._merge_snap_with_current(
+                snap_use, current, prefer_sender=sender
+            )
             if merged is None:
                 log_pipeline(
                     "skip",
@@ -398,12 +507,13 @@ class TradeCardPusher:
                 )
                 return
 
-            signal_at = at if isinstance(at, datetime) else now
-            if signal_at.tzinfo is None:
-                signal_at = signal_at.replace(tzinfo=timezone.utc)
+            current_at = at if isinstance(at, datetime) else now
+            if current_at.tzinfo is None:
+                current_at = current_at.replace(tzinfo=timezone.utc)
 
             # —— #prom 路径：立即建卡，10 分钟内任意补充都再 POST 合并 ——
             if merged.is_prom or self._find_prom_pending(chat_id, merged, now):
+                signal_at = self._resolve_signal_at(snap, merged, current_at)
                 await self._handle_prom(
                     merged,
                     chat_id=chat_id,
@@ -418,6 +528,7 @@ class TradeCardPusher:
 
             card_key = self._pending_key(chat_id, merged)
             pf = self._pending.get(card_key)
+            signal_at = self._resolve_signal_at(snap, merged, current_at, pf)
 
             # —— 优先处理 tponly pending（core+TP/SL 已合并且来自 tponly 补充的场景）——
             if merged.has_core and merged.has_tpsl:
@@ -498,6 +609,17 @@ class TradeCardPusher:
                         flush=True,
                     )
                 else:
+                    if is_follow_up_tpsl_note(body):
+                        log_signal_skip(
+                            "引用/跟进止盈止损说明（无 pending 开仓卡）",
+                            chat_id=chat_id,
+                            title=title,
+                            profile_name=profile_name,
+                            sender=sender,
+                            msg_id=msg_id,
+                            body=body,
+                        )
+                        return
                     # 首次只发 TP/SL：建卡 symbol=待补充，后续 core 来再合并
                     placeholder = merged.merge_from(
                         TradeSignal(symbol="待补充", direction="", sender=sender or "")

@@ -30,6 +30,10 @@ import {
 } from "../lib/cardArchiveFilters.js";
 import { cardMatchesArchiveFavorite } from "../lib/cardArchiveFavorite.js";
 import {
+  mergeSameDayCopyOpensForDisplay,
+  copyStackLegIds,
+} from "../lib/cardArchiveCopyMerge.js";
+import {
   archiveListClientKey,
   mergeArchiveCards,
   readArchiveListCache,
@@ -92,11 +96,17 @@ const activeSources = computed(() => normalizeArchiveSourceList(extraSources.val
 
 const favoriteIdSet = computed(() => new Set(favoriteChannelIds.value));
 
-const displayedCards = computed(() => {
+const favoriteFilteredCards = computed(() => {
   if (!onlyFavorite.value) return cards.value;
   if (!favoriteChannelIds.value.length) return [];
   return cards.value.filter((c) => cardMatchesArchiveFavorite(c, favoriteIdSet.value));
 });
+
+const copyStack = computed(() => mergeSameDayCopyOpensForDisplay(favoriteFilteredCards.value));
+const displayedCards = computed(() => copyStack.value.items);
+const copyMergeById = computed(() => copyStack.value.mergeById);
+const copyLegDepthByCardId = computed(() => copyStack.value.legDepthByCardId ?? {});
+const foldedCopyLegs = computed(() => copyStack.value.folded);
 
 const selected = computed(() => cards.value.find((c) => c.id === selectedId.value) ?? null);
 const selectedSourceLink = computed(() =>
@@ -115,11 +125,13 @@ const selectedDeletableCount = computed(() => {
     return card && canDeleteArchiveCard(card);
   }).length;
 });
-const selectedCount = computed(() => selectedCardIds.value.length);
+const selectedCount = computed(
+  () => displayedCards.value.filter((c) => isCardSelected(c.id)).length,
+);
 const allSelected = computed(
   () =>
     displayedCards.value.length > 0 &&
-    displayedCards.value.every((c) => selectedCardIds.value.includes(c.id)),
+    displayedCards.value.every((c) => isCardSelected(c.id)),
 );
 const modalOpen = computed(() => selectedId.value > 0 && !!selected.value);
 const selectedBacktestLines = computed(() =>
@@ -433,18 +445,26 @@ async function reload() {
 }
 
 /** @param {number} id */
+function stackLegIds(id) {
+  return copyStackLegIds(copyMergeById.value, Number(id));
+}
+
+/** @param {number} id */
 function isCardSelected(id) {
-  return selectedCardIds.value.includes(id);
+  const ids = stackLegIds(id);
+  return ids.length > 0 && ids.every((x) => selectedCardIds.value.includes(x));
 }
 
 /** @param {number} id */
 function toggleCardSelect(id) {
   const n = Number(id);
   if (!Number.isFinite(n) || n <= 0) return;
+  const ids = stackLegIds(n);
   if (isCardSelected(n)) {
-    selectedCardIds.value = selectedCardIds.value.filter((x) => x !== n);
+    const drop = new Set(ids);
+    selectedCardIds.value = selectedCardIds.value.filter((x) => !drop.has(x));
   } else {
-    selectedCardIds.value = [...selectedCardIds.value, n];
+    selectedCardIds.value = [...new Set([...selectedCardIds.value, ...ids])];
   }
 }
 
@@ -452,7 +472,9 @@ function toggleSelectAll() {
   if (allSelected.value) {
     selectedCardIds.value = [];
   } else {
-    selectedCardIds.value = displayedCards.value.map((c) => c.id);
+    const ids = [];
+    for (const card of displayedCards.value) ids.push(...stackLegIds(card.id));
+    selectedCardIds.value = [...new Set(ids)];
   }
 }
 
@@ -728,8 +750,10 @@ onUnmounted(() => {
               loading
                 ? "加载中…"
                 : onlyFavorite
-                  ? `共 ${displayedCards.length} 张（特别关注 / 已载入 ${cards.length}）`
-                  : `共 ${cards.length} 张`
+                  ? `共 ${displayedCards.length} 张（特别关注 / 已载入 ${cards.length}${foldedCopyLegs ? ` · 补仓叠加 ${foldedCopyLegs} 笔` : ""}）`
+                  : foldedCopyLegs
+                    ? `共 ${displayedCards.length} 张（补仓叠加 ${foldedCopyLegs} 笔）`
+                    : `共 ${displayedCards.length} 张`
             }}
             <template v-if="selectedCount"> · 已选 {{ selectedCount }}</template>
           </span>
@@ -821,6 +845,9 @@ onUnmounted(() => {
             </label>
             <SignalCardItem
               :card="c"
+              :copy-add-on="copyMergeById[c.id]"
+              :copy-leg-depth="copyLegDepthByCardId[c.id]"
+              :favorite="cardMatchesArchiveFavorite(c, favoriteIdSet)"
               show-channel
               :hide-kol-name="hideKolName"
               clickable

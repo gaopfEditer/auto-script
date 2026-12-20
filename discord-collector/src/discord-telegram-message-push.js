@@ -11,6 +11,11 @@ import {
   getTelegramRealtimeChannelIds,
 } from "./discord-telegram-push-config.js";
 import { createDiscordSignalTelegramPush } from "./discord-signal-telegram.js";
+import {
+  isPushSignalTooOld,
+  resolvePushSignalTimeMs,
+  telegramPushMaxSignalAgeMs,
+} from "./telegram-push-guard.js";
 
 /** @typedef {{
  *   messageId?: string;
@@ -62,13 +67,38 @@ export function createDiscordTelegramMessagePush(log) {
    * @param {string} channelId
    * @param {DiscordMessageRow[]} rows
    */
+  /**
+   * @param {DiscordMessageRow} row
+   * @param {number} now
+   */
+  function rowWithinPushAge(row, now) {
+    const ms = resolvePushSignalTimeMs({
+      messageCreatedAtMs: Number(row.createdAtMs),
+    });
+    if (ms == null) return false;
+    return !isPushSignalTooOld(ms, now, telegramPushMaxSignalAgeMs());
+  }
+
   async function sendBatch(channelId, rows) {
     if (!rows.length) return;
-    const text = formatBatch(rows);
+    const now = Date.now();
+    const fresh = rows.filter((r) => rowWithinPushAge(r, now));
+    if (!fresh.length) {
+      log.info(
+        `[telegram-push] 跳过 channel=${channelId} reason=signal_too_old stale=${rows.length}`
+      );
+      return;
+    }
+    if (fresh.length < rows.length) {
+      log.info(
+        `[telegram-push] 丢弃过期消息 channel=${channelId} kept=${fresh.length}/${rows.length}`
+      );
+    }
+    const text = formatBatch(fresh);
     try {
       const result = await telegram.send(text, {
         channelId,
-        batch: rows.length,
+        batch: fresh.length,
         kind: "message_batch",
         skipChannelLabel: true,
       });
@@ -76,7 +106,7 @@ export function createDiscordTelegramMessagePush(log) {
         log.debug(`[telegram-push] 跳过 channel=${channelId} reason=${result.skipped}`);
         return;
       }
-      log.info(`[telegram-push] 已推送 channel=${channelId} count=${rows.length}`);
+      log.info(`[telegram-push] 已推送 channel=${channelId} count=${fresh.length}`);
     } catch (e) {
       log.warn(`[telegram-push] 推送失败 channel=${channelId}: ${/** @type {Error} */ (e).message}`);
     }

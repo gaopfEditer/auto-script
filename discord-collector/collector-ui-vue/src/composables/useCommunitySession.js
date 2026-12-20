@@ -8,6 +8,8 @@ import {
   loginCommunityWithTelegram,
   logoutCommunity,
   registerCommunityWithEmail,
+  requestCommunityPasswordResetCode,
+  resetCommunityPasswordWithCode,
 } from "../lib/communityApi.js";
 
 /** @type {import("vue").ShallowRef<Record<string, unknown> | null>} */
@@ -20,6 +22,9 @@ const authCfg = ref({
   telegramEnabled: false,
   telegramBotUsername: "",
   requireGoogleMail: false,
+  passwordResetEnabled: false,
+  passwordResetCodeTtlMin: 15,
+  passwordResetResendSec: 60,
 });
 let hydratePromise = null;
 
@@ -34,6 +39,9 @@ export function useCommunitySession() {
         telegramEnabled: false,
         telegramBotUsername: "",
         requireGoogleMail: false,
+        passwordResetEnabled: false,
+        passwordResetCodeTtlMin: 15,
+        passwordResetResendSec: 60,
       };
     }
     authReady.value = true;
@@ -108,6 +116,19 @@ export function useCommunitySession() {
     me.value = null;
   }
 
+  /** @param {{ email: string }} body */
+  function requestPasswordResetCode(body) {
+    return requestCommunityPasswordResetCode(body);
+  }
+
+  /** @param {{ email: string, code: string, password: string }} body */
+  async function resetPasswordWithCode(body) {
+    const data = await resetCommunityPasswordWithCode(body);
+    me.value = data.member ?? null;
+    await refreshMe();
+    return data;
+  }
+
   return {
     me,
     authCfg,
@@ -119,6 +140,8 @@ export function useCommunitySession() {
     registerWithEmail,
     loginWithGoogle,
     loginWithTelegram,
+    requestPasswordResetCode,
+    resetPasswordWithCode,
     logout,
     isLoggedIn: () => Boolean(me.value?.id),
   };

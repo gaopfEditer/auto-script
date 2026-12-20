@@ -96,6 +96,9 @@ function matchSymbolFromText(text) {
     matchLine(text, /(?:币种|coin)\s*[:：#]\s*([A-Za-z0-9]{2,15})\/USDT/i);
   if (fromCoinLine) return fromCoinLine.replace(/^\$/, "").split("/")[0].toUpperCase();
 
+  const fromDollar = matchLine(text, /\$([A-Za-z][A-Za-z0-9]{1,14})\b/);
+  if (fromDollar) return fromDollar.toUpperCase();
+
   const fromHash = matchLine(text, /#([A-Z0-9]{2,15})/i);
   if (fromHash) return fromHash.toUpperCase();
 
@@ -616,7 +619,7 @@ export function parseYanchi(text) {
 function resolveBiquanSuozhangDirection(text) {
   const t = String(text ?? "");
   if (/追个?空|追空|做空|开一点\s*空|附近\s*空|\s空(?:\s*$|[试（])/.test(t)) return "做空";
-  if (/多一下|追多|做多|附近\s*多|\s多(?:\s*$|[试（])/.test(t)) return "做多";
+  if (/多一下|追多|做多|多单|附近\s*多|反弹|\s多(?:\s*$|[试（])/.test(t)) return "做多";
   return "";
 }
 
@@ -640,7 +643,7 @@ export function parseBiquanSuozhang(text) {
   const entry = parseBiquanSuozhangEntry(head);
   const stopLoss = matchLine(
     joined,
-    /止损[：:\s]*(?:15分钟(?:有效)?(?:跌破|突破站稳|站稳))?([\d.]+)/i
+    /止损[：:\s]*(?:(?:\d+\s*分钟|小时级别|小时)[^\d]{0,16})?([\d.]+)/i
   );
   const tpLine = matchLine(joined, /(?:止盈|直营)[：:\s]*([^\n（]+)/i);
   const takeProfits = tpLine
@@ -1464,9 +1467,57 @@ export function parseKacangGoldSignal(text) {
   };
 }
 
+/** @param {string} raw */
+function lastSetupPrice(raw) {
+  const nums = String(raw ?? "").match(/\d[\d,]*(?:\.\d+)?/g) || [];
+  const last = nums.at(-1);
+  return last ? last.replace(/,/g, "") : "";
+}
+
+/**
+ * TraderGauls 类模板：$FET Buying Setup / Entry / TP / SL。品种取 $ 代码，不用文末作者标签。
+ * @param {string} text
+ */
+export function parseBuyingSetupSignal(text) {
+  const joined = lines(text).join("\n");
+  const setup = joined.match(/\$([A-Za-z][A-Za-z0-9]{1,14})\s+(Buying|Short|Selling)\s+Setup/i);
+  if (!setup) return null;
+  const symbol = setup[1].toUpperCase();
+  const direction = /short|selling/i.test(setup[2]) ? "做空" : "做多";
+  const entry =
+    matchLine(joined, /(?:Entry|入场价?)\s*[:：]\s*(.+?)(?=\s*(?:🎯|🛡|TP|SL|止盈|止损|Target|目标)\b|$)/i) ||
+    matchLine(joined, /(CMP\s+(?:till|to)\s*[\d.,]+)/i);
+  const stopLoss = lastSetupPrice(
+    matchLine(joined, /(?:Stop\s*Loss|SL|止损)\s*[:：]?\s*([^\n]+)/i),
+  );
+  const tpRaw =
+    matchLine(joined, /(?:TP|止盈(?:（TP）)?)\s*[:：]?\s*([\d.,]+)/i) ||
+    matchLine(joined, /(?:Target|目标)\s*[:：]\s*([\d.,]+)/i);
+  const takeProfits = splitSignalPriceLevels(String(tpRaw).replace(/,/g, ""));
+  const entryClean = String(entry)
+    .replace(/[📍🎯🛡️🚨]/gu, "")
+    .replace(/,/g, "")
+    .trim();
+  if (!entryClean || !stopLoss) return null;
+  return {
+    parser: "buying_setup",
+    symbol,
+    asset: symbol,
+    direction,
+    entry: entryClean,
+    stopLoss: String(stopLoss).replace(/,/g, ""),
+    takeProfits,
+    targets: takeProfits,
+    title: `${symbol} · ${direction}`,
+  };
+}
+
 export function parseSignalText(text, kind) {
   const t = String(text ?? "").trim();
   if (!t) return null;
+
+  const buyingSetup = parseBuyingSetupSignal(t);
+  if (buyingSetup) return buyingSetup;
 
   const kolvipBrief = parseKolvipBrief(t);
   if (kolvipBrief) return kolvipBrief;
@@ -1617,6 +1668,7 @@ export function formatCardFallback(parsed, styleId) {
     parsed.parser === "aoying_position" ||
     parsed.parser === "fx_gold" ||
     parsed.parser === "kacang_gold" ||
+    parsed.parser === "buying_setup" ||
     ((parsed.parser === "biquan_suozhang" ||
       parsed.parser === "dabiaoke" ||
       parsed.parser === "feiyang" ||

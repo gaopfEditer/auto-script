@@ -26,6 +26,7 @@ import {
 import { sumPartialExitPriceMovePct } from "./card-liquidation-engine.js";
 import { telegramWindowKeyForSigRange } from "./kolvip-sig-sources.js";
 import { buildTelegramSigOverlayForChat } from "./telegram-backfill-sig-overlay.js";
+import { isTelegramShowRankHoldExpired } from "./telegram-show-rank-hold.js";
 import {
   TELEGRAM_SIG_RANGES,
   saveTelegramSigBlogger,
@@ -240,6 +241,10 @@ export function cardToShowRankOpenRow(card) {
   if (!entry || !side || !sym) return null;
 
   const openTime = card.signalAt ?? card.createdAt ?? "";
+  const anchorMs = Date.parse(String(openTime));
+  if (Number.isFinite(anchorMs) && isTelegramShowRankHoldExpired(anchorMs)) {
+    return null;
+  }
   return {
     id: String(card.id ?? ""),
     coin: sym.replace(/USDT.*$/i, "").trim() || sym,
@@ -269,6 +274,8 @@ function mergeShowRankOpenRows(evalOpen, cards) {
   /** @type {Map<string, Record<string, unknown>>} */
   const byId = new Map();
   for (const r of evalOpen) {
+    const openMs = Date.parse(String(r?.open_time || r?.at || ""));
+    if (Number.isFinite(openMs) && isTelegramShowRankHoldExpired(openMs)) continue;
     const id = String(r?.id ?? "").trim();
     if (id) byId.set(id, r);
   }
@@ -301,7 +308,14 @@ function metricsToRankRow(m, name) {
  * @param {ReturnType<typeof archiveCardToClient>[]} cards
  * @param {string} name
  */
-function buildBloggerPayload(cards, name, chatId = "") {
+/** @param {ReturnType<typeof archiveCardToClient>[]} cards @param {string} channelId */
+export function filterCardsForDiscordChannel(cards, channelId) {
+  const id = String(channelId ?? "").trim();
+  if (!id) return [];
+  return cards.filter((c) => String(c.channelId ?? "").trim() === id);
+}
+
+export function buildBloggerPayloadFromCards(cards, name, chatId = "") {
   const metrics = aggregateMetrics(cards);
   const items = buildEvalCardListItems(cards);
   const history = evalItemsToHistory(items, chatId);
@@ -362,7 +376,7 @@ export async function syncTelegramSigRange(cardStore, range) {
     const cards = filterCardsForChat(allCards, chatId);
     const m = aggregateMetrics(cards);
     let rankRow = metricsToRankRow(m, name);
-    let blogger = buildBloggerPayload(cards, name, chatId);
+    let blogger = buildBloggerPayloadFromCards(cards, name, chatId);
     const decided = (m.winCount || 0) + (m.lossCount || 0);
     const overlay = buildTelegramSigOverlayForChat(chatId, range);
     const preferBackfill =

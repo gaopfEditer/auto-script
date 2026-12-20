@@ -278,6 +278,12 @@ _SYM_BLOCK = frozenset(
         "SPOT",
         "SWAP",
         "PERP",
+        # 交易所名，不是币种
+        "WEEX",
+        "BITGET",
+        "BINANCE",
+        "OKX",
+        "BYBIT",
         # 约定标签，不是币种
         "PROM",
     }
@@ -324,6 +330,12 @@ class TradeSignal:
 
     def merge_from(self, other: "TradeSignal") -> "TradeSignal":
         """用 other 补全空字段（保留已有）。"""
+        if (
+            self.symbol
+            and other.symbol
+            and _norm_sym(self.symbol) != _norm_sym(other.symbol)
+        ):
+            return self
         return replace(
             self,
             symbol=self.symbol or other.symbol,
@@ -339,6 +351,146 @@ class TradeSignal:
             source_text=self.source_text or other.source_text,
             msg_ids=list(dict.fromkeys([*self.msg_ids, *other.msg_ids])),
         )
+
+
+def symbols_mentioned_in_text(text: str) -> set[str]:
+    """正文里出现的 #币种（不含屏蔽词）。"""
+    out: set[str] = set()
+    for m in _SYM_HASH.finditer(text or ""):
+        cand = _norm_sym(m.group(1))
+        if cand and cand not in _SYM_BLOCK and len(cand) >= 2:
+            out.add(cand)
+    return out
+
+
+def clip_trade_text_to_symbol(text: str, symbol: str) -> str:
+    """
+    同一气泡/引用里可能夹多条 #币种，只保留目标币种段落（引用消息勿串台）。
+    """
+    sym = _norm_sym(symbol)
+    raw = dedupe_trade_text_lines((text or "").strip())
+    if not sym or not raw:
+        return raw
+    if re.search(r"\n-{3,}\n", raw):
+        sections = re.split(r"\n-{3,}\n", raw)
+        picked: list[str] = []
+        for sec in sections:
+            sec = sec.strip()
+            if not sec:
+                continue
+            tags = {_norm_sym(m.group(1)) for m in _SYM_HASH.finditer(sec)}
+            if sym in tags or (not tags and picked == []):
+                picked.append(sec)
+        if picked:
+            raw = "\n\n".join(picked).strip()
+    hits = list(_SYM_HASH.finditer(raw))
+    if not hits:
+        return raw
+    hash_tags = {_norm_sym(m.group(1)) for m in hits}
+    if hash_tags == {sym}:
+        if len(hits) > 1:
+            raw = raw[hits[0].start() : hits[1].start()].strip()
+        return prune_mismatched_tpsl_lines(raw, "")
+    blocks: list[str] = []
+    for i, m in enumerate(hits):
+        tag = _norm_sym(m.group(1))
+        if tag != sym:
+            continue
+        start = m.start()
+        end = hits[i + 1].start() if i + 1 < len(hits) else len(raw)
+        chunk = raw[start:end].strip()
+        if chunk:
+            blocks.append(chunk)
+    if blocks:
+        combined = "\n\n".join(blocks).strip()
+        return prune_mismatched_tpsl_lines(combined, "")
+    return prune_mismatched_tpsl_lines(raw, "")
+
+
+_LINE_FLOAT = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)(?!\d)")
+
+
+def _infer_entry_price(text: str, fallback: str = "") -> float | None:
+    fb = (fallback or "").strip()
+    digits = re.sub(r"[^\d.]", "", fb)
+    if digits and digits not in (".",):
+        try:
+            v = float(digits)
+            if v > 0:
+                return v
+        except ValueError:
+            pass
+    t = _t2s(text or "")
+    for line in t.splitlines():
+        if not (
+            re.search(r"轻[仓倉]|市[价價]|进[场場]|入[场場]", line)
+            or _SYM_HASH.search(line)
+        ):
+            continue
+        for m in _LINE_FLOAT.finditer(line):
+            try:
+                v = float(m.group(1))
+            except ValueError:
+                continue
+            if 1e-6 < v < 1e9:
+                return v
+    for pat in (_ENTRY_POINT, _ENTRY, _ENTRY_EN):
+        m = pat.search(t)
+        if m:
+            try:
+                v = float(re.sub(r"[^\d.]", "", m.group(1)))
+                if v > 0:
+                    return v
+            except (ValueError, IndexError):
+                continue
+    return None
+
+
+def prune_mismatched_tpsl_lines(text: str, entry: str = "") -> str:
+    """丢弃与入场数量级明显不符的止盈/止损行（窗口串台、同帖多币拼盘）。"""
+    entry_v = _infer_entry_price(text, entry)
+    out: list[str] = []
+    saw_tp = saw_sl = False
+    for line in (text or "").splitlines():
+        chk = _t2s(line)
+        is_tpsl = bool(re.search(r"止盈|止损|止損", chk))
+        is_core = bool(
+            re.search(r"轻[仓倉]|市[价價]|进[场場]|入[场場]|補[仓倉]|补[仓倉]", chk)
+            or _SYM_HASH.search(line)
+        )
+        if is_tpsl and not is_core:
+            nums: list[float] = []
+            for m in _LINE_FLOAT.finditer(line):
+                try:
+                    n = float(m.group(1))
+                except ValueError:
+                    continue
+                if n > 0:
+                    nums.append(n)
+
+            def _far(n: float) -> bool:
+                if not entry_v:
+                    return False
+                r = n / entry_v
+                return r < 0.35 or r > 2.8
+
+            if entry_v and nums and all(_far(n) for n in nums):
+                continue
+            if "补" in chk or "補" in chk:
+                saw_tp = saw_sl = False
+            elif saw_tp and saw_sl and nums:
+                continue
+            if "止盈" in chk:
+                saw_tp = True
+            if "止损" in chk or "止損" in chk:
+                saw_sl = True
+        elif is_core and is_tpsl:
+            if "止盈" in chk:
+                saw_tp = True
+            if "止损" in chk or "止損" in chk:
+                saw_sl = True
+        out.append(line.rstrip())
+    return dedupe_trade_text_lines("\n".join(out).strip())
 
 
 def _norm_sym(raw: str) -> str:
@@ -646,7 +798,11 @@ _RESULT_UPDATE = re.compile(
     r"收益[率率]?\s*[:：]?\s*[+＋]|"
     r"(?:做|手动|手動止?)\s*TP\s*\d|"
     r"接近止盈|"
-    r"止盈已[觸触]發",
+    r"止盈已[觸触]發|"
+    r"没[到到]止[损損]|沒到止[损損]|"
+    r"已[经經]\s*\d+\s*倍|"
+    r"第[一二三四五六七八九十\d两兩]+\s*止盈拿下|"
+    r"止盈拿下",
     re.I,
 )
 _FRESH_OPEN = re.compile(
@@ -682,7 +838,9 @@ _RESULT_RECAP_STRONG = re.compile(
     r"今日止盈|昨天止盈|昨日止盈|"
     r"止盈展示|硬单大肉|大肉[准準]备|"
     # 「#IOTX 短多收資費…空單佈局」：盈利回顾 + 引流，不是新开仓
-    r"收[资資][费費]",
+    r"收[资資][费費]|"
+    r"#頻道高倍盈利|#频道高倍盈利|#频道[四五]倍盈利|"
+    r"倍收益|漲幅\d+|涨幅\d+",
     re.I,
 )
 # 计划/分析/观望：说的是「考虑」「不宜」「不适合」，不是已经开仓
@@ -698,6 +856,25 @@ _PLAN_OR_ANALYSIS = re.compile(
     re.I,
 )
 _KEYCAP_DIGIT = re.compile("[0-9]\uFE0F?\u20E3")
+
+
+_FOLLOW_UP_TPSL_NOTE = re.compile(
+    r"防止插[针針]|止[损損][移移至至]|挂[个個]补[仓倉]|掛[个個]補[倉]|移至[：:]",
+    re.I,
+)
+
+
+def is_follow_up_tpsl_note(text: str) -> bool:
+    """引用/跟进式止盈止损说明（无新开仓币种），不应单独建卡。"""
+    t = _t2s(strip_promotional_lines(text or "")).strip()
+    if not t or not _FOLLOW_UP_TPSL_NOTE.search(t):
+        return False
+    peek = parse_trade_text(text)
+    if peek and peek.has_core and (peek.symbol or "").strip():
+        sym = (peek.symbol or "").upper()
+        if sym and sym not in _SYM_BLOCK and sym != "待补充":
+            return False
+    return True
 
 
 def is_question_or_result_update(text: str) -> bool:
@@ -745,6 +922,8 @@ def signal_skip_reason(
 ) -> str | None:
     """不应推送时返回原因；可推送返回 None。无止盈止损的开仓信号仍可通过。"""
     src = text or (sig.source_text if sig is not None else "") or ""
+    if is_follow_up_tpsl_note(src):
+        return "引用/跟进止盈止损说明"
     if is_question_or_result_update(src):
         return "提问/止盈平仓/盈利回顾"
     if sig is None:

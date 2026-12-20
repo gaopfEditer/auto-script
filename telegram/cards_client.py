@@ -20,8 +20,10 @@ from signal_pipeline_log import log_pipeline
 from default_tpsl import apply_default_tpsl_if_needed
 from trade_signal_detect import (
     TradeSignal,
+    clip_trade_text_to_symbol,
     dedupe_trade_text_lines,
     format_signal_push,
+    prune_mismatched_tpsl_lines,
     refine_trade_text,
     strip_promotional_lines,
 )
@@ -96,6 +98,10 @@ def signal_to_card_payload(
     formatted = format_signal_push(sig, phase=phase if phase != "update" else "full")
     refined_raw = refine_trade_text(raw_body) if (raw_body or "").strip() else ""
     body = dedupe_trade_text_lines(strip_promotional_lines(refined_raw or formatted))
+    sym = (sig.symbol or "").strip().upper()
+    if sym and sym not in ("待补充", "?"):
+        body = clip_trade_text_to_symbol(body, sym)
+        body = prune_mismatched_tpsl_lines(body, sig.entry or "")
     note_parts = []
     if defaulted:
         note_parts.append("默认TP/SL(10%止盈+5%止损)")

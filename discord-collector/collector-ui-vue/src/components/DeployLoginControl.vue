@@ -1,9 +1,15 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useCommunitySession } from "../composables/useCommunitySession.js";
 import { useDeployLoginGate } from "../composables/useDeployLoginGate.js";
+import CommunityForgotPasswordForm from "./CommunityForgotPasswordForm.vue";
 
 defineOptions({ name: "DeployLoginControl" });
+
+const props = defineProps({
+  /** 顶栏登录/退出按钮（deploy 常开；local 仅在 Show 挂组件、顶栏可关） */
+  showHeader: { type: Boolean, default: true },
+});
 
 const session = useCommunitySession();
 const {
@@ -19,8 +25,16 @@ const {
 
 const email = ref("");
 const password = ref("");
+const displayName = ref("");
 const busy = ref(false);
 const error = ref("");
+const authTab = ref("login"); // login | register
+const dialogMode = ref("auth"); // auth | forgot
+
+const dialogTitle = computed(() => {
+  if (dialogMode.value === "forgot") return "忘记密码";
+  return authTab.value === "register" ? "注册账号" : "登录";
+});
 
 const accountLabel = computed(() => {
   const m = communityMe.value;
@@ -30,12 +44,24 @@ const accountLabel = computed(() => {
 const isAdmin = computed(() => communityMe.value?.role === "admin");
 
 async function submit() {
-  if (busy.value || !email.value.trim() || !password.value) return;
+  const em = email.value.trim();
+  const pw = password.value;
+  const minLen = authTab.value === "register" ? 8 : 1;
+  if (busy.value || !em || pw.length < minLen) return;
   busy.value = true;
   error.value = "";
   try {
-    await session.loginWithEmail({ email: email.value.trim(), password: password.value });
+    if (authTab.value === "register") {
+      await session.registerWithEmail({
+        email: em,
+        password: pw,
+        displayName: displayName.value.trim() || undefined,
+      });
+    } else {
+      await session.loginWithEmail({ email: em, password: pw });
+    }
     password.value = "";
+    displayName.value = "";
     if (session.me.value?.id) closeLoginDialog();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -44,16 +70,39 @@ async function submit() {
   }
 }
 
+const submitDisabled = computed(() => {
+  const em = email.value.trim();
+  const pw = password.value;
+  if (busy.value || !em) return true;
+  if (authTab.value === "register") return pw.length < 8;
+  return !pw;
+});
+
+const submitLabel = computed(() => {
+  if (busy.value) return authTab.value === "register" ? "注册中…" : "登录中…";
+  return authTab.value === "register" ? "注册并登录" : "登录";
+});
+
 function onKeydown(ev) {
   if (ev.key === "Escape" && loginDialogOpen.value) closeLoginDialog();
 }
+
+watch(loginDialogOpen, (open) => {
+  if (open) void session.ensureSession();
+  else {
+    dialogMode.value = "auth";
+    authTab.value = "login";
+    error.value = "";
+    displayName.value = "";
+  }
+});
 
 onMounted(() => window.addEventListener("keydown", onKeydown));
 onUnmounted(() => window.removeEventListener("keydown", onKeydown));
 </script>
 
 <template>
-  <div class="deploy-login" data-deploy-login>
+  <div v-if="props.showHeader" class="deploy-login" data-deploy-login>
     <template v-if="loggedIn">
       <span class="deploy-login-user" :title="accountLabel">
         {{ accountLabel }}<span v-if="isAdmin" class="deploy-login-admin">管理员</span>
@@ -77,30 +126,80 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
       class="deploy-login-mask"
       role="dialog"
       aria-modal="true"
-      aria-label="登录"
+      :aria-label="dialogTitle"
       @click.self="closeLoginDialog"
     >
       <div class="deploy-login-dialog">
         <div class="deploy-login-dialog-head">
-          <strong>登录</strong>
+          <strong>{{ dialogTitle }}</strong>
           <button type="button" class="deploy-login-close" aria-label="关闭" @click="closeLoginDialog">×</button>
         </div>
-        <p v-if="loginPromptReason" class="deploy-login-reason">{{ loginPromptReason }}</p>
-        <form class="deploy-login-form" @submit.prevent="submit">
-          <label class="deploy-login-field">
-            <span>邮箱</span>
-            <input v-model="email" type="email" maxlength="255" autocomplete="username" />
-          </label>
-          <label class="deploy-login-field">
-            <span>密码</span>
-            <input v-model="password" type="password" maxlength="128" autocomplete="current-password" />
-          </label>
-          <p v-if="error" class="deploy-login-err">{{ error }}</p>
-          <button type="submit" class="deploy-login-submit" :disabled="busy || !email.trim() || !password">
-            {{ busy ? "登录中…" : "登录" }}
-          </button>
-        </form>
-        <p class="deploy-login-alt">也可以在「社区」页右侧使用 Telegram / Google 登录。</p>
+        <template v-if="dialogMode === 'forgot'">
+          <CommunityForgotPasswordForm
+            :auth-cfg="session.authCfg"
+            :initial-email="email"
+            :on-request-code="(b) => session.requestPasswordResetCode(b)"
+            :on-reset="(b) => session.resetPasswordWithCode(b)"
+            @back="dialogMode = 'auth'"
+            @done="
+              dialogMode = 'auth';
+              closeLoginDialog();
+            "
+          />
+        </template>
+        <template v-else>
+          <p v-if="loginPromptReason && authTab === 'login'" class="deploy-login-reason">
+            {{ loginPromptReason }}
+          </p>
+          <div class="deploy-auth-tabs">
+            <button type="button" :class="{ on: authTab === 'login' }" @click="authTab = 'login'">登录</button>
+            <button type="button" :class="{ on: authTab === 'register' }" @click="authTab = 'register'">注册</button>
+          </div>
+          <p class="deploy-login-hint muted">
+            支持 Gmail、QQ、163 等常用邮箱；注册后可直接查看详情。
+          </p>
+          <form class="deploy-login-form" @submit.prevent="submit">
+            <label v-if="authTab === 'register'" class="deploy-login-field">
+              <span>昵称（可选）</span>
+              <input v-model="displayName" maxlength="32" autocomplete="nickname" />
+            </label>
+            <label class="deploy-login-field">
+              <span>邮箱</span>
+              <input
+                v-model="email"
+                type="email"
+                maxlength="255"
+                autocomplete="username"
+                placeholder="you@gmail.com"
+              />
+            </label>
+            <label class="deploy-login-field">
+              <span>密码</span>
+              <input
+                v-model="password"
+                type="password"
+                maxlength="128"
+                :placeholder="authTab === 'register' ? '至少 8 位' : ''"
+                :autocomplete="authTab === 'register' ? 'new-password' : 'current-password'"
+              />
+            </label>
+            <p v-if="error" class="deploy-login-err">{{ error }}</p>
+            <button type="submit" class="deploy-login-submit" :disabled="submitDisabled">
+              {{ submitLabel }}
+            </button>
+            <button
+              v-if="authTab === 'login' && session.authCfg.passwordResetEnabled"
+              type="button"
+              class="deploy-login-forgot"
+              @click="dialogMode = 'forgot'"
+            >
+              忘记密码？
+            </button>
+          </form>
+          <p class="deploy-login-alt">
+            也可在「社区」页使用 Telegram / Google 一键登录。
+          </p>
+        </template>
       </div>
     </div>
   </Teleport>
@@ -184,6 +283,35 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
   line-height: 1;
   cursor: pointer;
 }
+.deploy-auth-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+.deploy-auth-tabs button {
+  flex: 1;
+  padding: 0.35rem;
+  border-radius: 8px;
+  border: 1px solid #404249;
+  background: #1e1f22;
+  color: #949ba4;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.deploy-auth-tabs button.on {
+  border-color: #5865f2;
+  color: #eef0ff;
+  background: #25273a;
+}
+.deploy-login-hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+.muted {
+  color: #949ba4;
+}
 .deploy-login-reason {
   margin: 0 0 0.6rem;
   padding: 0.45rem 0.6rem;
@@ -216,6 +344,16 @@ onUnmounted(() => window.removeEventListener("keydown", onKeydown));
   margin: 0;
   color: #f28b82;
   font-size: 0.8rem;
+}
+.deploy-login-forgot {
+  width: 100%;
+  margin-top: 0.35rem;
+  border: none;
+  background: none;
+  color: #8a8376;
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .deploy-login-submit {
   border: 1px solid #5865f2;

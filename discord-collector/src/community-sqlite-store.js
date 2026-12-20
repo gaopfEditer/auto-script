@@ -86,6 +86,16 @@ function ensureCommunitySchema(db) {
     CREATE INDEX IF NOT EXISTS idx_community_admin_audit_time ON community_admin_audit(id DESC);
   `);
   db.exec(`
+    CREATE TABLE IF NOT EXISTS community_password_resets (
+      email TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      last_sent_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS community_posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       member_id INTEGER NOT NULL,
@@ -297,6 +307,51 @@ export function openCommunitySqliteStore(dbPath, log) {
       )
       .get(String(action).slice(0, 64), since);
     return Number(row?.n) || 0;
+  }
+
+  async function communityGetPasswordReset(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return null;
+    return (
+      db.prepare(`SELECT * FROM community_password_resets WHERE email = ? LIMIT 1`).get(e) ?? null
+    );
+  }
+
+  /**
+   * @param {{ email: string, codeHash: string, expiresAt: string, lastSentAt: string }} p
+   */
+  async function communityUpsertPasswordReset(p) {
+    const email = String(p.email).trim().toLowerCase();
+    const now = isoToDatetime3(new Date().toISOString());
+    db.prepare(
+      `INSERT INTO community_password_resets (email, code_hash, expires_at, attempt_count, last_sent_at, created_at)
+       VALUES (?, ?, ?, 0, ?, ?)
+       ON CONFLICT(email) DO UPDATE SET
+         code_hash = excluded.code_hash,
+         expires_at = excluded.expires_at,
+         attempt_count = 0,
+         last_sent_at = excluded.last_sent_at`,
+    ).run(email, p.codeHash, isoToDatetime3(p.expiresAt), isoToDatetime3(p.lastSentAt), now);
+  }
+
+  async function communityIncrementPasswordResetAttempts(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return;
+    db.prepare(
+      `UPDATE community_password_resets SET attempt_count = attempt_count + 1 WHERE email = ?`,
+    ).run(e);
+  }
+
+  async function communityDeletePasswordReset(email) {
+    const e = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!e) return;
+    db.prepare(`DELETE FROM community_password_resets WHERE email = ?`).run(e);
   }
 
   async function communityListAdminAudit(limit = 50, offset = 0) {
@@ -818,6 +873,10 @@ export function openCommunitySqliteStore(dbPath, log) {
     communityInsertAdminAudit,
     communityCountAdminAuditByAction,
     communityListAdminAudit,
+    communityGetPasswordReset,
+    communityUpsertPasswordReset,
+    communityIncrementPasswordResetAttempts,
+    communityDeletePasswordReset,
     communityInsertMember,
     communityUpdateMember,
     communityAddPoints,
@@ -866,6 +925,10 @@ export const COMMUNITY_SQLITE_METHODS = [
   "communityInsertAdminAudit",
   "communityCountAdminAuditByAction",
   "communityListAdminAudit",
+  "communityGetPasswordReset",
+  "communityUpsertPasswordReset",
+  "communityIncrementPasswordResetAttempts",
+  "communityDeletePasswordReset",
   "communityInsertMember",
   "communityUpdateMember",
   "communityAddPoints",

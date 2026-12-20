@@ -12,7 +12,7 @@ export const DISPLAY_CACHE_DIR = path.join(__dirname, "..", "data", "kolvip-sig-
 export const OPEN_POSITION_RECOMPUTE_MS = 4 * 60 * 60 * 1000;
 
 /** 展示层语义版本；带单 ROE/平仓占位等变更后递增，旧缓存视为失效 */
-export const DISPLAY_PAYLOAD_SCHEMA = 9;
+export const DISPLAY_PAYLOAD_SCHEMA = 10;
 
 /**
  * @param {string} name
@@ -162,6 +162,8 @@ const TIME_PRICE_FIELDS = [
   "mae_pct",
   "capture_ratio",
   "path_accurate",
+  "mfe_before_mae",
+  "path_mfe_mae_basis",
   "entry_px",
   "entry_price",
   "exit_px",

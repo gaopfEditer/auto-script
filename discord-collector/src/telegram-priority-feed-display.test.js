@@ -76,3 +76,18 @@ test("核动力频道在未写入 channel_profiles 时仍可映射 Telegram 卡�
   assert.equal(rows.length, 2);
   assert.ok(rows.some((r) => r.source === "tg_1006046756625"));
 });
+
+test("Telegram 气泡时间优先用频道 signalAt 而非入库 createdAt", () => {
+  const rows = mapCollectUiCard({
+    id: 1397196,
+    channelId: "-1001908181865",
+    channelName: "Aura_幣圈策略",
+    signalAt: "2026-12-14T11:16:27.000Z",
+    createdAt: "2026-12-19T02:58:47.589Z",
+    parsedJson: { symbol: "BTC", direction: "long", entry: "44580-43910" },
+    body: "BTC 限价多",
+  });
+  const tgRow = rows.find((r) => r.source === "tg_1001908181865");
+  assert.ok(tgRow);
+  assert.equal(tgRow.createdAt, "2026-12-14T11:16:27.000Z");
+});

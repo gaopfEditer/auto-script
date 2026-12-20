@@ -1042,11 +1042,17 @@ async def handle_patterns_chart_candles(request: web.Request) -> web.Response:
                     end_time=end_time,
                 )
             ),
-            timeout=15,
+            timeout=42,
         )
     except asyncio.TimeoutError:
-        logger.warning("K 线轻量请求超时（15s）：%s %s", symbol, interval)
-        return _json_response({"ok": False, "error": "K 线加载超时（15s）"}, status=504)
+        logger.warning("K 线轻量请求超时（42s）：%s %s", symbol, interval)
+        return _json_response(
+            {
+                "ok": False,
+                "error": "K 线加载超时：检查 Clash/代理（7890）能否访问币安/备选所",
+            },
+            status=504,
+        )
     except Exception as exc:
         logger.exception("K 线轻量请求失败 %s", symbol)
         return _json_response({"ok": False, "error": str(exc)}, status=500)

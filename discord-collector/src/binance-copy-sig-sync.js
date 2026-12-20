@@ -200,6 +200,12 @@ export function cardToHistoryRow(card, snapshotOverlay = null) {
     row.giveback_pct = excursion.giveback_pct;
     row.capture_ratio = excursion.capture_ratio;
     row.path_accurate = excursion.accurate_exit_heuristic;
+    if (excursion.mfe_before_mae != null) {
+      row.mfe_before_mae = excursion.mfe_before_mae;
+    }
+    if (excursion.path_mfe_mae_basis != null) {
+      row.path_mfe_mae_basis = excursion.path_mfe_mae_basis;
+    }
   }
   if (Number.isFinite(netU5) && netU5 > 0) {
     row.net_u_5 = Math.round(netU5 * 10) / 10;
@@ -753,6 +759,8 @@ export function enrichCopyBloggerMissingCoins(name, detail, cards = null) {
         giveback_pct: row.giveback_pct,
         capture_ratio: row.capture_ratio,
         path_accurate: row.path_accurate,
+        mfe_before_mae: row.mfe_before_mae,
+        path_mfe_mae_basis: row.path_mfe_mae_basis,
       });
     }
   }

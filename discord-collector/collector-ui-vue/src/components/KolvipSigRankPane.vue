@@ -123,6 +123,7 @@ onBeforeUnmount(() => clearTimeout(idlePortraitTimer));
     </div>
 
     <p v-if="sig.error" class="kv-sig-err">{{ sig.error }}</p>
+
     <p v-else-if="sig.loading && !sig.rank" class="kv-sig-muted">加载中…</p>
 
     <div v-else class="kv-sig-rank-body" :class="{ 'is-switching': sig.rankSwitching }">

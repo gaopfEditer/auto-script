@@ -410,6 +410,11 @@ export const config = {
   discordTelegramRealtimeChannelIds: parseIdList(process.env.DISCORD_TELEGRAM_REALTIME_CHANNEL_IDS ?? ""),
   /** 非实时频道：最后一条消息后等待毫秒再批量转发（默认 120000） */
   telegramPushDebounceMs: Number(process.env.DISCORD_TELEGRAM_PUSH_DEBOUNCE_MS ?? 120),
+  /** 主群推送：距信号产生时间超过该毫秒则不发（默认 15 分钟） */
+  telegramPushMaxSignalAgeMs: Math.max(
+    60_000,
+    Number(process.env.TELEGRAM_PUSH_MAX_SIGNAL_AGE_MS ?? 15 * 60_000) || 15 * 60_000,
+  ),
   /** Gateway 消息：先转发 Telegram/Webhook，再入库（默认开启，省 20–150ms+） */
   telegramPriorityForward: !["0", "false", "no", "off"].includes(
     String(process.env.DISCORD_TELEGRAM_PRIORITY_FORWARD ?? "1").toLowerCase()
@@ -593,6 +598,8 @@ export const config = {
   cardEvalPendingSettleEnabled: !["0", "false", "no", "off"].includes(
     String(process.env.CARD_EVAL_PENDING_SETTLE_ENABLED ?? "1").toLowerCase()
   ),
+  /** Show/rank Telegram 未决单最长跟踪（小时）；超时按路径末价强制结案，默认 48 */
+  telegramShowRankMaxHoldHours: Number(process.env.TELEGRAM_SHOW_RANK_MAX_HOLD_HOURS ?? 48),
   /** 强制结算扫：计划入场价与现价相差 ≤ 该 % 则按现价视为已入场（默认 2） */
   cardEvalNearMarketEntryPct: Number(process.env.CARD_EVAL_NEAR_MARKET_ENTRY_PCT ?? 2),
   /**
@@ -620,6 +627,12 @@ export const config = {
   cardProfitTrailCooldownMs: Math.max(
     60_000,
     Number(process.env.CARD_PROFIT_TRAIL_COOLDOWN_MS ?? 3_600_000) || 3_600_000
+  ),
+  /** 上移止损 TG：仅信号产生后 N 毫秒内提醒（默认 24h，超窗不再提醒该持仓） */
+  cardProfitTrailMaxSignalAgeMs: Math.max(
+    60_000,
+    Number(process.env.CARD_PROFIT_TRAIL_MAX_SIGNAL_AGE_MS ?? 24 * 3_600_000) ||
+      24 * 3_600_000,
   ),
   /** 价格校验：加密默认 1 天（Binance K 线）；legacy 3h；股票较长周期 */
   cardVerifyCryptoWindowDays: Number(process.env.CARD_VERIFY_CRYPTO_WINDOW_DAYS ?? 1),
@@ -822,6 +835,37 @@ export const config = {
   communityTelegramLoginEnabled: !["0", "false", "no", "off"].includes(
     String(process.env.COMMUNITY_TELEGRAM_LOGIN ?? "1").toLowerCase(),
   ),
+  /** 找回密码邮件 SMTP */
+  communitySmtpHost: (process.env.COMMUNITY_SMTP_HOST ?? "").trim(),
+  communitySmtpPort: Math.min(
+    65535,
+    Math.max(1, Number(process.env.COMMUNITY_SMTP_PORT ?? 465) || 465),
+  ),
+  communitySmtpSecure: !["0", "false", "no", "off"].includes(
+    String(process.env.COMMUNITY_SMTP_SECURE ?? "1").toLowerCase(),
+  ),
+  communitySmtpUser: (process.env.COMMUNITY_SMTP_USER ?? "").trim(),
+  communitySmtpPass: process.env.COMMUNITY_SMTP_PASS ?? "",
+  communityMailFrom: (process.env.COMMUNITY_MAIL_FROM ?? "").trim(),
+  /** 1=未配 SMTP 时在 collect:ui 日志打印验证码（勿在生产公网长期开启） */
+  communityPasswordResetDevLog: ["1", "true", "yes", "on"].includes(
+    String(process.env.COMMUNITY_PASSWORD_RESET_DEV_LOG ?? "0").toLowerCase(),
+  ),
+  communityPasswordResetCodeTtlMin: Math.min(
+    60,
+    Math.max(5, Number(process.env.COMMUNITY_PASSWORD_RESET_CODE_TTL_MIN ?? 15) || 15),
+  ),
+  communityPasswordResetResendSec: Math.min(
+    600,
+    Math.max(30, Number(process.env.COMMUNITY_PASSWORD_RESET_RESEND_SEC ?? 60) || 60),
+  ),
+  communityPasswordResetMaxAttempts: Math.min(
+    20,
+    Math.max(3, Number(process.env.COMMUNITY_PASSWORD_RESET_MAX_ATTEMPTS ?? 8) || 8),
+  ),
+  communityPasswordResetPepper: (
+    process.env.COMMUNITY_PASSWORD_RESET_PEPPER ?? "discord-collector-pw-reset-v1"
+  ).trim(),
   /** 非会员首次进入 Show/胜率 的体验时长（分钟）；0=关闭体验期 */
   communityGuestTrialMinutes: Math.min(
     24 * 60,

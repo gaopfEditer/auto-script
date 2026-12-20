@@ -33,8 +33,11 @@ export function registerWeexRoutes(app, weexOrder) {
     });
   });
 
-  app.post("/api/weex/test-connection", async (_req, res) => {
-    const result = await weexOrder.testConnection();
-    res.json(result);
+  app.post("/api/weex/test-connection", async (req, res) => {
+    const account = String(req.query?.account ?? req.body?.account ?? "default").trim() || "default";
+    const result = await weexOrder.testConnection(
+      account === "seven" || account === "hexin" ? account : "default"
+    );
+    res.json({ account, ...result });
   });
 }

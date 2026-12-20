@@ -25,7 +25,7 @@ import {
 import { lookupOperateBinanceAuthor } from "./binance-square-author-lookup.js";
 import { resolveCardSourcePostUrl } from "./card-source-post-url.js";
 import { detectAssetClass, resolveVerifyMode } from "./card-verify-policy.js";
-import { stampCardFieldsUid, stampCardsByStyle } from "./card-uid.js";
+import { formatCardUid, stampCardFieldsUid, stampCardsByStyle } from "./card-uid.js";
 import { buildCardSinkPayload, pickCardSinkText } from "./card-external-sink.js";
 import { extractSignalCardRowId } from "./store.js";
 import { messageContentPreview, messageRowToClientForPush } from "./discord-message-format.js";
@@ -72,6 +72,8 @@ import {
   isAutoTradeExcludedMajorSymbol,
   shouldPushToTradePlatform,
 } from "./trade-platform-toggles.js";
+import { isHistoricalIngestSourceNoAutotrade } from "./discord-signal-card-source.js";
+import { evaluateTelegramPushBlock } from "./telegram-push-guard.js";
 
 /** Discord 雪花频道 ID（排除 api/youtube 等占位） */
 function isDiscordChannelId(id) {
@@ -201,6 +203,7 @@ export const MAX_CARD_SOURCE_TYPE_LEN = 32;
 export function normalizeSourcePlatform(raw) {
   const s = String(raw ?? "").trim().toLowerCase();
   if (s === "twitter") return "x";
+  if (s === "telegram_backfill") return "telegram";
   return s;
 }
 
@@ -553,7 +556,8 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
 
     /** @type {Record<string, unknown>} */
     const results = {};
-    const tradeOpts = { tradePlatforms: opts.tradePlatforms };
+    const ingestSource = String(opts.ingestSource ?? clientCard?.source ?? "").trim();
+    const tradeOpts = { tradePlatforms: opts.tradePlatforms, source: ingestSource };
 
     if (bitgetOrder && shouldPushToTradePlatform("bitget", channelId, tradeOpts)) {
       try {
@@ -607,6 +611,15 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
    */
   async function runTelegramAutoTradeThenCdp(clientCard, executionJson, parsedJson, opts = {}) {
     const channelId = String(clientCard?.channelId ?? "").trim();
+    const ingestSource = String(
+      opts.ingestSource ?? clientCard?.source ?? opts.ingestSourceRef ?? ""
+    ).trim();
+    if (ingestSource && isHistoricalIngestSourceNoAutotrade(ingestSource)) {
+      log.info(
+        `Telegram 回溯建卡跳过自动开单/CDP source=${ingestSource} channel=${channelId} card=#${extractSignalCardRowId(clientCard?.id) ?? "?"}`
+      );
+      return;
+    }
     if (!isTelegramAutoTradeChannel(channelId)) return;
     const cardId = extractSignalCardRowId(clientCard?.id);
     log.info(
@@ -709,6 +722,26 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
         }),
       );
       return { skipped: "duplicate_message" };
+    }
+
+    const ingestSource = String(opts.ingestSource ?? clientCard.source ?? "").trim();
+    const pushBlock = evaluateTelegramPushBlock({
+      source: ingestSource,
+      card: clientCard,
+      row: clientCard,
+      signalAt: clientCard.signalAt ?? clientCard.signal_at,
+      createdAt: clientCard.createdAt ?? clientCard.created_at,
+    });
+    if (pushBlock.blocked) {
+      log.info(
+        formatPipelineLog("tg_push_skip", {
+          ...pipelineBase,
+          messageRef: messageRef || "?",
+          reason: pushBlock.reason ?? "push_guard",
+          detail: ingestSource ? `source=${ingestSource}` : undefined,
+        }),
+      );
+      return { skipped: pushBlock.reason ?? "push_guard" };
     }
     if (
       !bypass &&
@@ -998,6 +1031,43 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
    *   images?: string[],
    * }} input
    */
+  function archiveContentUnchanged(prevRow, next) {
+    if (!prevRow) return false;
+    const prevRaw = String(prevRow.rawContent ?? prevRow.raw_content ?? "").trim();
+    const nextRaw = String(next.rawContent ?? "").trim();
+    if (prevRaw !== nextRaw) return false;
+    const prevSym = String(prevRow.symbol ?? "").trim().toUpperCase();
+    const nextSym = String(next.symbol ?? "").trim().toUpperCase();
+    if (prevSym && nextSym && prevSym !== nextSym) return false;
+    const norm = (v) => { try { return JSON.stringify(v ?? null); } catch { return String(v); } };
+    if (norm(prevRow.executionJson ?? prevRow.execution_json) !== norm(next.executionJson)) return false;
+    if (norm(prevRow.parsedJson ?? prevRow.parsed_json) !== norm(next.parsedJson)) return false;
+    const stripIdField = (fields) => {
+      if (!fields || typeof fields !== "object") return fields ?? null;
+      const f = { ...fields };
+      if (Array.isArray(f.fields)) {
+        f.fields = f.fields.filter((x) => !(x && typeof x === "object" && String(x.name) === "标识"));
+      }
+      if (f.footer && typeof f.footer === "object") {
+        const footer = { ...f.footer };
+        const t = String(footer.text ?? "");
+        footer.text = t.replace(/\s*·?\s*SC-\d+/g, "").replace(/^SC-\d+$/, "").trim();
+        f.footer = footer;
+      }
+      return f;
+    };
+    const prevFields = prevRow.cardFieldsJson ?? prevRow.card_fields_json;
+    if (norm(stripIdField(prevFields)) !== norm(stripIdField(next.cardFieldsJson))) return false;
+    return true;
+  }
+
+  function cardFieldsHasUid(cardFields, cardId) {
+    const uid = formatCardUid(cardId);
+    if (!uid || !cardFields || typeof cardFields !== "object") return false;
+    const fields = Array.isArray(cardFields.fields) ? cardFields.fields : [];
+    return fields.some((f) => f && typeof f === "object" && String(f.name) === "标识" && String(f.value ?? "").includes(uid));
+  }
+
   async function archiveCard(input) {
     const sourceType = normalizeCardSourceType(input.sourceType ?? "api");
     if (!isValidCardSourceType(sourceType)) {
@@ -1066,6 +1136,34 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
       sender: parsedJson.sender,
     });
     if (authorKey) parsedJson.authorKey = authorKey;
+
+    // existing messageId: skip unchanged UPDATE to avoid SC marker thrash
+    if (typeof store.getSignalCardByMessageId === "function") {
+      const existingByMsg = await store.getSignalCardByMessageId(messageId);
+      if (existingByMsg) {
+        const existId = extractSignalCardRowId(existingByMsg.id ?? existingByMsg.ID);
+        if (existId) {
+          const stampedExistingFields = stampCardFieldsUid(cardFields, existId);
+          const unchanged = archiveContentUnchanged(existingByMsg, {
+            rawContent: rawContent || String(cardFields.title ?? "归档卡片"),
+            parsedJson,
+            executionJson: execution,
+            cardFieldsJson: stampedExistingFields,
+            symbol,
+          });
+          const hasUid = cardFieldsHasUid(
+            existingByMsg.cardFieldsJson ?? existingByMsg.card_fields_json,
+            existId
+          );
+          if (unchanged && hasUid) {
+            const clientCard = archiveCardToClient(existingByMsg);
+            log.info("归档跳过无变更 #" + existId + " channel=" + channelId + " message=" + messageId);
+            return Object.assign(clientCard, { channelMessage: null, skippedUnchanged: true });
+          }
+          // 有变更：继续走后续 insert/merge；ON DUPLICATE 已保留 card_fields_json 标识
+        }
+      }
+    }
 
     if (symbol && authorKey) {
       const signalAtMs = new Date(signalAtIso).getTime();
@@ -1164,6 +1262,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
           await pushArchivedCardToTelegram(clientCard, {
             publishEvent: "update",
             ingestSourceRef: ingestRef,
+            ingestSource: String(input.source ?? clientCard.source ?? ""),
           });
           maybeRecordTelegramCardAlertStats(clientCard);
           await runTelegramAutoTradeThenCdp(clientCard, mergedExecution, mergedParsed, {
@@ -1173,6 +1272,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
                 : undefined,
             publishEvent: "update",
             ingestSourceRef: ingestRef,
+            ingestSource: String(input.source ?? clientCard.source ?? ""),
           });
           return Object.assign(clientCard, { channelMessage: null, merged: true });
         }
@@ -1215,10 +1315,19 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
         cardId
       );
       const fields = stampCardFieldsUid(cardFields, cardId);
-      stampedRow = (await store.updateSignalCard(cardId, {
-        cardsByStyle: styles,
-        cardFieldsJson: fields,
-      })) ?? row;
+      const prevFields = row.cardFieldsJson ?? row.card_fields_json;
+      const prevStyles = row.cardsByStyle ?? row.cards_by_style;
+      const norm = (v) => {
+        try { return JSON.stringify(v ?? null); } catch { return String(v); }
+      };
+      if (norm(prevFields) !== norm(fields) || norm(prevStyles) !== norm(styles)) {
+        stampedRow = (await store.updateSignalCard(cardId, {
+          cardsByStyle: styles,
+          cardFieldsJson: fields,
+        })) ?? row;
+      } else {
+        stampedRow = row;
+      }
     }
 
     const clientCard = archiveCardToClient(stampedRow);
@@ -1284,6 +1393,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
     await pushArchivedCardToTelegram(clientCard, {
       publishEvent: "entry",
       ingestSourceRef: ingestRef,
+      ingestSource: String(input.source ?? clientCard.source ?? ""),
     });
     maybeRecordTelegramCardAlertStats(clientCard);
 
@@ -1336,6 +1446,7 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
             : undefined,
         publishEvent: "entry",
         ingestSourceRef: ingestRef,
+        ingestSource: String(input.source ?? clientCard.source ?? ""),
       });
     } else {
       maybeNotifyTradeSignalCdp(clientCard, {
@@ -2143,6 +2254,17 @@ export function archiveCardToClient(row) {
     verifyMode: String(row.verify_mode ?? row.verifyMode ?? "1d"),
     cardFields: cardFields && typeof cardFields === "object" ? cardFields : null,
     signalAt: resolveCardSignalAt(row) ?? base.createdAt,
+    sourceTextHash:
+      String(row.source_text_hash ?? row.sourceTextHash ?? base.sourceTextHash ?? "").trim() ||
+      undefined,
+    messageCreatedAtMs:
+      Number(row.message_created_at_ms ?? row.messageCreatedAtMs ?? 0) > 0
+        ? Number(row.message_created_at_ms ?? row.messageCreatedAtMs)
+        : null,
+    displayNo:
+      row.display_no != null && Number(row.display_no) > 0
+        ? Number(row.display_no)
+        : base.displayNo,
     verify3h: verify3h && typeof verify3h === "object" ? verify3h : null,
     verify1m: verify1m && typeof verify1m === "object" ? verify1m : null,
     proximity: proximity && typeof proximity === "object" ? proximity : null,

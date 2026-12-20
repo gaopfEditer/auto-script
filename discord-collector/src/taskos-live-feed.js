@@ -8,7 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   isTelegramGroupChatId,
+  normalizeTelegramChatIdKey,
   readTelegramChannelProfiles,
+  telegramChatIdFromSourceRef,
   telegramChatIdsMatch,
 } from "./telegram-channel-profiles.js";
 import { resolveCopyTradeSymbol } from "./binance-copy-trade-symbol.js";
@@ -18,6 +20,9 @@ import {
 } from "./taskos-copy-open-notional-multiple.js";
 import { isShortDirection } from "./card-direction.js";
 import { loadCopyTradingSignalsLeads } from "./binance-copy-signals-config.js";
+import { formatPublicCardDisplayNo } from "./card-display-seq.js";
+import { cardEventIsoFromRow, parseCardTimeMs } from "./card-signal-merge.js";
+import { normalizeSignalBodyForDedupe } from "./text-dedupe-normalize.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,6 +123,56 @@ export function loadBinanceCopySigRankSync(range = "30") {
   }
 }
 
+const TELEGRAM_SIG_DATA_DIR = path.join(_dir, "..", "data", "telegram-sig");
+
+/** Telegram /eval 榜单镜像（与 5178 show/rank TG 口径一致） */
+export function loadTelegramSigRankSync(range = "30") {
+  const p = path.join(TELEGRAM_SIG_DATA_DIR, `rank-${range}.json`);
+  try {
+    const j = JSON.parse(fs.readFileSync(p, "utf8"));
+    return j?.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** @param {Array<Record<string, unknown>>} rows */
+function attachTelegramSigRankStats(rows) {
+  const rank = loadTelegramSigRankSync("30") || loadTelegramSigRankSync("all");
+  const list = Array.isArray(rank?.list) ? rank.list : [];
+  if (!list.length) return rows;
+  /** @type {Map<string, Record<string, unknown>>} */
+  const bySourceId = new Map();
+  /** @type {Map<string, Record<string, unknown>>} */
+  const byName = new Map();
+  for (const row of list) {
+    if (!row || typeof row !== "object") continue;
+    const chatId = String(row.chatId ?? row.chat_id ?? "").trim();
+    const sid = chatId ? telegramFeedSourceId(chatId) : "";
+    if (sid) bySourceId.set(sid, row);
+    const name = String(row.name ?? "").trim();
+    if (name) byName.set(name, row);
+  }
+  return rows.map((src) => {
+    if (!src || src.tab !== "telegram") return src;
+    const id = String(src.id ?? "");
+    const hit = bySourceId.get(id) || byName.get(String(src.name ?? "").trim());
+    if (!hit) return src;
+    const next = { ...src };
+    const wr = Number(hit.win_rate);
+    if (Number.isFinite(wr)) next.win_rate = wr;
+    const n = Number(hit.count);
+    if (Number.isFinite(n)) {
+      next.count = n;
+      next.settled = n;
+    }
+    const cum = hit.r ?? hit.total_pnl_pct;
+    const tr = Number(cum);
+    if (Number.isFinite(tr)) next.total_r = Math.round(tr * 100) / 100;
+    return next;
+  });
+}
+
 /**
  * 合并 operate config.leads + round_trip_summary.by_lead + 本地 rank-30。
  * @param {{
@@ -171,23 +226,29 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
   for (const row of ctx.rankRows || []) {
     const name = String(row?.name || "").trim();
     if (!name) continue;
-    let matchedId = "";
-    for (const [lid, entry] of map) {
-      if (String(entry.name || "") === name) {
-        matchedId = lid;
-        break;
+    const leadId = String(row?.leadId ?? row?.lead_id ?? "").trim();
+    let matchedId = leadId;
+    if (!matchedId) {
+      for (const [lid, entry] of map) {
+        if (String(entry.name || "") === name) {
+          matchedId = lid;
+          break;
+        }
       }
     }
     if (!matchedId) continue;
     const prev = map.get(matchedId) || { id: matchedId, name, enabled: true };
     const wr = row.win_rate;
     const trips = row.count;
-    const r = row.r;
+    const r = row.r ?? row.total_pnl_pct;
     map.set(matchedId, {
       ...prev,
-      win_rate: prev.win_rate ?? (Number.isFinite(Number(wr)) ? Number(wr) : undefined),
-      round_count: prev.round_count ?? (Number.isFinite(Number(trips)) ? Number(trips) : undefined),
-      actual_r: prev.actual_r ?? (Number.isFinite(Number(r)) ? Number(r) : undefined),
+      id: matchedId,
+      name: name || prev.name,
+      // Show/rank 本地镜像（倍数加权后）优先于 Operate 回合汇总
+      win_rate: Number.isFinite(Number(wr)) ? Number(wr) : prev.win_rate,
+      round_count: Number.isFinite(Number(trips)) ? Number(trips) : prev.round_count,
+      actual_r: Number.isFinite(Number(r)) ? Number(r) : prev.actual_r,
     });
   }
   return [...map.values()]
@@ -196,6 +257,11 @@ export function buildCopyLeadSourceEntries(ctx = {}) {
       const af = a.favorite ? 1 : 0;
       const bf = b.favorite ? 1 : 0;
       if (bf !== af) return bf - af;
+      const ar = Number(a.total_r ?? a.actual_r);
+      const br = Number(b.total_r ?? b.actual_r);
+      if (Number.isFinite(ar) && Number.isFinite(br) && br !== ar) return br - ar;
+      if (Number.isFinite(br) && !Number.isFinite(ar)) return 1;
+      if (Number.isFinite(ar) && !Number.isFinite(br)) return -1;
       return String(a.name || "").localeCompare(String(b.name || ""), "zh");
     });
 }
@@ -292,19 +358,35 @@ export function telegramChatIdFromFeedSourceId(sourceId) {
 
 export function loadTelegramFeedChannelSources() {
   const { channels } = readTelegramChannelProfiles();
-  /** @type {Map<string, { sourceId: string, name: string, chatId: string }>} */
+  /** @type {Map<string, { sourceId: string, name: string, chatId: string, favorite?: boolean, profileOrder?: number }>} */
   const byChat = new Map();
-  const add = (chatId, name) => {
+  for (const c of channels) {
+    const id = String(c.chatId ?? "").trim();
+    if (!id || !isTelegramGroupChatId(id)) continue;
+    const sourceId = telegramFeedSourceId(id);
+    if (!sourceId) continue;
+    const label = String(c.name ?? "").trim() || id;
+    const prev = byChat.get(id);
+    byChat.set(id, {
+      sourceId,
+      name: label,
+      chatId: id,
+      favorite: c.favorite === true || prev?.favorite === true,
+      profileOrder:
+        c.profileOrder != null && Number.isFinite(Number(c.profileOrder))
+          ? Number(c.profileOrder)
+          : prev?.profileOrder,
+    });
+  }
+  const fallbackAdd = (chatId, name) => {
     const id = String(chatId ?? "").trim();
     if (!id || !isTelegramGroupChatId(id)) return;
+    if (byChat.has(id)) return;
     const sourceId = telegramFeedSourceId(id);
     if (!sourceId) return;
-    const prev = byChat.get(id);
-    const label = String(name ?? "").trim() || prev?.name || id;
-    byChat.set(id, { sourceId, name: label, chatId: id });
+    byChat.set(id, { sourceId, name: String(name ?? "").trim() || id, chatId: id });
   };
-  for (const c of channels) add(c.chatId, c.name);
-  for (const fb of TELEGRAM_FEED_CHANNEL_FALLBACKS) add(fb.chatId, fb.name);
+  for (const fb of TELEGRAM_FEED_CHANNEL_FALLBACKS) fallbackAdd(fb.chatId, fb.name);
   return [...byChat.values()];
 }
 
@@ -412,7 +494,10 @@ export function matchKolvipStrategyChannel(row = {}) {
  */
 export function matchTelegramFeedChannel(card = {}) {
   const st = String(card.sourceType ?? "").toLowerCase();
-  const channelId = firstText(card.channelId, card.channel_id, card.sourceRef);
+  let channelId = normalizeTelegramChatIdKey(firstText(card.channelId, card.channel_id));
+  if (!isTelegramGroupChatId(channelId)) {
+    channelId = telegramChatIdFromSourceRef(card.sourceRef) || channelId;
+  }
   if (st !== "telegram" && !isTelegramGroupChatId(channelId)) return null;
   for (const ch of loadTelegramFeedChannelSources()) {
     if (telegramChatIdsMatch(ch.chatId, channelId)) return ch;
@@ -471,17 +556,25 @@ export function isExtendedFeedSourceId(id) {
 }
 
 export function feedSourceList() {
-  return [
+  const base = [
     ...AUTOSCRIPT_FEED_SOURCES.map((s) => ({ id: s.id, name: s.name, tab: "main" })),
     ...KOLVIP_AUTOTRADE_CHANNELS.map((s) => ({ id: s.sourceId, name: s.name, tab: "main" })),
     ...KOLVIP_STRATEGY_CHANNELS.map((s) => ({ id: s.sourceId, name: s.name, tab: "strategy" })),
-    ...loadTelegramFeedChannelSources().map((s) => ({
-      id: s.sourceId,
-      name: s.name,
-      tab: "telegram",
-    })),
+    ...loadTelegramFeedChannelSources().map((s) => {
+      const row = {
+        id: s.sourceId,
+        name: s.name,
+        tab: "telegram",
+      };
+      if (s.favorite) row.favorite = true;
+      if (s.profileOrder != null && Number.isFinite(Number(s.profileOrder))) {
+        row.profileOrder = Number(s.profileOrder);
+      }
+      return row;
+    }),
     { id: BINANCE_COPY_SOURCE.id, name: BINANCE_COPY_SOURCE.name, tab: "copy" },
   ];
+  return attachTelegramSigRankStats(base);
 }
 
 function clip(v, max = 280) {
@@ -845,8 +938,13 @@ export function mapPublishLogRow(row) {
 export function mapCollectUiCard(card) {
   if (!card || typeof card !== "object") return [];
   const parsed = (card.parsedJson && typeof card.parsedJson === "object") ? card.parsedJson : {};
-  const cardId = card.id != null ? String(card.id) : firstText(card.uid);
-  if (!cardId) return [];
+  const internalId = card.id != null ? String(card.id) : firstText(card.uid);
+  if (!internalId) return [];
+  const displayNo = card.displayNo != null ? Number(card.displayNo) : Number(card.display_no);
+  const cardId =
+    Number.isFinite(displayNo) && displayNo > 0
+      ? formatPublicCardDisplayNo(displayNo)
+      : internalId;
   const symbol = firstText(parsed.symbol, parsed.asset, card.symbol);
   const direction = firstText(parsed.direction, card.direction);
   const row = {
@@ -857,7 +955,10 @@ export function mapCollectUiCard(card) {
   const strategyCh = matchKolvipStrategyChannel(row);
   const ch = strategyCh ? null : matchKolvipAutotradeChannel(row);
   const tg = matchTelegramFeedChannel(card);
-  const at = isoOf(card.createdAt, card.created_at, card.telegramSentAt, card.updatedAt);
+  const at =
+    cardEventIsoFromRow(card) ||
+    isoOf(card.signalAt, card.signal_at, card.createdAt, card.created_at, card.telegramSentAt, card.updatedAt);
+  const messageCreatedAtMs = parseCardTimeMs(card);
   const entry = firstText(parsed.entry, card.entry);
   const title = firstText(parsed.title, cardId && `卡片 #${cardId}`);
   const text = firstText(card.body, card.rawContent, [symbol, direction, entry].filter(Boolean).join(" "));
@@ -884,6 +985,11 @@ export function mapCollectUiCard(card) {
       messageId: card.messageId,
       channelId: card.channelId,
       status: card.status,
+      signalAt: at,
+      messageCreatedAtMs:
+        Number.isFinite(messageCreatedAtMs) && messageCreatedAtMs > 0 ? messageCreatedAtMs : null,
+      internalCardId: internalId,
+      sourceTextHash: card.sourceTextHash ?? card.source_text_hash ?? null,
     },
     originProbe,
   );
@@ -1310,7 +1416,9 @@ export function loadFeedItemsFromFiles(opts = {}) {
     items.push(...readJsonlFile(f, mapPublishLogRow));
   }
   items.push(...loadRangePendingItems(opts.pendingPath || defaultRangePendingPath()));
-  return enrichCdpItemsFromRunStart(dedupeCopyPriorityItems(mergePriorityItems(items)));
+  return enrichCdpItemsFromRunStart(
+    dedupeTelegramPriorityItems(dedupeCopyPriorityItems(mergePriorityItems(items))),
+  );
 }
 
 function copyItemTimestampKey(item) {
@@ -1423,6 +1531,71 @@ export function dedupeCopyPriorityItems(items) {
     }
   }
   return other.concat([...bySlot.values()]);
+}
+
+function telegramPriorityTab(sourceId) {
+  return String(sourceId || "").startsWith("tg_");
+}
+
+function normalizeTelegramCardBodyForDedupe(card) {
+  const raw = normalizeSignalBodyForDedupe(String(card?.text ?? card?.title ?? ""));
+  return raw.slice(0, 120);
+}
+
+function telegramCardDedupeKey(item) {
+  if (!item || !telegramPriorityTab(item.source)) return "";
+  const meta = item.meta && typeof item.meta === "object" ? item.meta : {};
+  const card = item.card && typeof item.card === "object" ? item.card : {};
+  const isCard = meta.kind === "card" || meta.via === "card";
+  const hash = String(meta.sourceTextHash ?? meta.source_text_hash ?? "").trim();
+  if (hash) return `${item.source}:hash:${hash}`;
+  const sym = String(card.symbol ?? "").trim().toUpperCase();
+  const dir = String(card.direction ?? "").trim();
+  const body = normalizeTelegramCardBodyForDedupe(card);
+  if (isCard && sym && body) return `${item.source}:sig:${sym}:${body}`;
+  const msg = String(meta.messageId ?? "").trim();
+  if (msg) return `${item.source}:msg:${msg}`;
+  if (sym && body) return `${item.source}:sig:${sym}:${body}`;
+  const internal = String(meta.internalCardId ?? "").trim();
+  if (internal) return `${item.source}:id:${internal}`;
+  const cid = String(card.cardId ?? meta.cardId ?? "").trim();
+  if (cid) return `${item.source}:cid:${cid}`;
+  return "";
+}
+
+function telegramCardItemRank(item) {
+  const meta = item?.meta && typeof item.meta === "object" ? item.meta : {};
+  const st = String(meta.status ?? "").toLowerCase();
+  const active = st === "active" ? 4 : st === "archived" ? 1 : 2;
+  const internal = Number(meta.internalCardId);
+  const ts = Date.parse(String(item?.createdAt ?? "")) || 0;
+  return active * 1e16 + (Number.isFinite(internal) ? internal : 0) * 1e6 + ts;
+}
+
+/** 同频道重复卡（回补多 id / 同 message）只保留一条。 */
+export function dedupeTelegramPriorityItems(items) {
+  const list = Array.isArray(items) ? items : [];
+  const winners = new Map();
+  for (const it of list) {
+    const key = telegramCardDedupeKey(it);
+    if (!key) continue;
+    const prev = winners.get(key);
+    if (!prev || telegramCardItemRank(it) >= telegramCardItemRank(prev)) winners.set(key, it);
+  }
+  if (!winners.size) return list;
+  const used = new Set();
+  const out = [];
+  for (const it of list) {
+    const key = telegramCardDedupeKey(it);
+    if (!key) {
+      out.push(it);
+      continue;
+    }
+    if (used.has(key)) continue;
+    used.add(key);
+    out.push(winners.get(key) || it);
+  }
+  return out;
 }
 
 export function isCopyFeedSourceId(sourceId) {

@@ -53,7 +53,8 @@
 .show-app > .main,
 .show-app > .signal-card-rail,
 .show-app > .kolvip-eval-panel,
-.show-app > .kolvip-sig-detail-panel {
+.show-app > .kolvip-sig-detail-panel,
+.show-app > .deploy-detail-marketing-wrap {
   min-height: 0;
 }
 .guild-rail {

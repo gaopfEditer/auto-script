@@ -34,6 +34,7 @@ import {
   getProfitTrailLevels,
   isCardEligibleForProfitTrail,
 } from "./card-profit-trail-policy.js";
+import { isCardEligibleForProfitTrailTelegram } from "./telegram-push-guard.js";
 import { getCardVerifyPlan } from "./card-verify-policy.js";
 import { hasEvaluatedYield, normalizeExecution } from "./discord-signal-execution.js";
 import { resolveCardSignalAt } from "./discord-signal-card-service.js";
@@ -114,7 +115,10 @@ export function createCardPriceMonitor(store, log, systemTelegram, broadcast, de
       if (!sym) continue;
 
       const needProximity = shouldCheckCardProximity(proximity, now, checkIntervalMs);
-      const needTrail = config.cardProfitTrailEnabled && isCardEligibleForProfitTrail(card);
+      let needTrail =
+        config.cardProfitTrailEnabled &&
+        isCardEligibleForProfitTrail(card) &&
+        isCardEligibleForProfitTrailTelegram(card, now);
       if (!needProximity && !needTrail) continue;
 
       let price = priceCache.get(sym)?.price;

@@ -4,7 +4,11 @@ import {
   bareEquitySymbol,
   entryNeedsSplitAdjust,
 } from "../../../src/stock-split-adjust.js";
-import { buildOpenNotionalMeta, rowOpenNotionalU } from "./kolvipSigOpenNotional.js";
+import {
+  buildOpenNotionalMeta,
+  computeDefaultOpenNotionalMean,
+  rowOpenNotionalU,
+} from "./kolvipSigOpenNotional.js";
 import {
   annotateBloggerRowYieldAnomaly,
   rowCountsForYieldStats,
@@ -124,6 +128,15 @@ function tryAlignCloseMsToOpenTimeline(openMs, closeMs) {
 }
 
 export const MERGE_OPEN_WINDOW_MS = MS_HOUR;
+/** 币安带单：同 symbol 分批加仓窗口（展示合并） */
+export const COPY_MERGE_OPEN_WINDOW_MS = 24 * MS_HOUR;
+/** 币安带单：同批平仓时间允差 */
+export const COPY_CLOSE_MERGE_MS = 8 * MS_HOUR;
+/** 带单「刷百分比」：单笔 |ROE| 不超过该阈值视为微笔 */
+export const COPY_MICRO_SCALP_ABS_PCT = 5;
+/** 倍数（开仓价值÷均值）低于该值的腿，可与 2h 内同窗同向腿合并 */
+export const COPY_SMALL_NOTIONAL_MULT_MAX = 0.2;
+export const COPY_SMALL_LEG_MERGE_WINDOW_MS = 2 * MS_HOUR;
 export const MERGE_TAG_ADD = "短期加仓";
 export const MERGE_TAG_MIXED = "混合多空";
 
@@ -485,6 +498,29 @@ function rowLegWeight(row) {
   return 1;
 }
 
+/** @param {Record<string, unknown>} row */
+function isCopyLeadRow(row) {
+  if (!row || typeof row !== "object") return false;
+  return String(row.lead_id ?? "").trim() !== "" || row.copy_lead_mirror === true;
+}
+
+/**
+ * 带单腿对窗口累计收益的贡献：ROE% ×（本笔开仓价值 ÷ 基准均值），非简单相加各腿 ROE。
+ * @param {Record<string, unknown>} row
+ * @param {number|null|undefined} defaultMeanU
+ */
+export function copyLegYieldContributionPct(row, defaultMeanU) {
+  const y = rowDisplayYieldPct(row);
+  if (y == null || !Number.isFinite(y)) return null;
+  if (!isCopyLeadRow(row)) return y;
+  const nu = rowOpenNotionalU(row);
+  const mean = Number(defaultMeanU);
+  if (nu != null && nu > 0 && Number.isFinite(mean) && mean > 0) {
+    return Math.round(y * (nu / mean) * 100) / 100;
+  }
+  return y;
+}
+
 /**
  * @param {Array<{ v: number, w: number }>} parts
  */
@@ -570,6 +606,57 @@ function clusterAvgExitPx(sorted) {
 }
 
 /**
+ * @param {Record<string, unknown>} row
+ */
+function rowAbsYieldPct(row) {
+  const rec = reconcileBloggerRowYield(row);
+  const p = Number(rec.pnl_pct);
+  return Number.isFinite(p) ? Math.abs(p) : null;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function isCopyMicroScalpLeg(row) {
+  if (!isCopyLeadRow(row)) return false;
+  if (String(row.status ?? "") !== "done") return false;
+  const a = rowAbsYieldPct(row);
+  return a != null && a <= COPY_MICRO_SCALP_ABS_PCT;
+}
+
+/**
+ * 同 symbol 开窗内至少两笔微 ROE 的带单刷量簇，强制合并到首开，只计一笔 %。
+ * @param {Array<Record<string, unknown>>} cluster
+ */
+function isCopyMicroScalpMergeCluster(cluster) {
+  if (!isCopyLeadCluster(cluster)) return false;
+  const done = cluster.filter((r) => String(r.status ?? "") === "done");
+  if (done.length < 2) return false;
+  const microN = done.filter((r) => isCopyMicroScalpLeg(r)).length;
+  if (microN >= 2) return true;
+  return microN >= 1 && done.length >= 3 && microN / done.length >= 0.34;
+}
+
+/** 带单同窗内多笔小 ROE（≤15%）刷单簇：按一次价幅计，不累加 */
+function isCopySmallRoeBurstCluster(cluster) {
+  if (!isCopyLeadCluster(cluster)) return false;
+  const done = cluster.filter((r) => String(r.status ?? "") === "done");
+  if (done.length < 3) return false;
+  let ok = 0;
+  for (const r of done) {
+    const a = rowAbsYieldPct(r);
+    if (a != null && a <= 15) ok += 1;
+  }
+  return ok === done.length;
+}
+
+function copyClusterSingleYieldRecompute(sorted) {
+  return (
+    isCopyMicroScalpMergeCluster(sorted) || isCopySmallRoeBurstCluster(sorted)
+  );
+}
+
+/**
  * 同向合并腿：按均价与单一 exit/mark 重算 price-move %，不累加各腿 pnl。
  * @param {Array<Record<string, unknown>>} sorted earliest-first
  */
@@ -577,16 +664,56 @@ function recomputeMergedClusterYield(sorted) {
   const copyCluster =
     sorted.length > 0 &&
     sorted.every((r) => String(r?.lead_id ?? "").trim() !== "");
+  if (copyCluster && copyClusterSingleYieldRecompute(sorted)) {
+    const first = sorted[0];
+    const doneLegs = sorted.filter((r) => String(r.status ?? "") === "done");
+    const lastDone =
+      doneLegs.length > 0
+        ? [...doneLegs].sort((a, b) => rowCloseTimeMs(b) - rowCloseTimeMs(a))[0]
+        : sorted[sorted.length - 1];
+    const entryPx = clusterAvgEntryPx(sorted);
+    const exitPx = Number(lastDone.exit_px ?? lastDone.exit_price);
+    const side = first?.side;
+    if (Number.isFinite(entryPx) && entryPx > 0 && Number.isFinite(exitPx) && exitPx > 0) {
+      const fromPx = priceMovePnlPct({ side, entry_px: entryPx, exit_px: exitPx });
+      if (fromPx != null) {
+        return {
+          pnl_pct: fromPx,
+          r: fromPx,
+          entry_px: entryPx,
+          exit_px: exitPx,
+        };
+      }
+    }
+    const legsWithPx = sorted
+      .map((r) => ({
+        entry: Number(r.entry_px ?? r.entry_price),
+        exit: Number(r.exit_px ?? r.exit_price),
+        side: r.side,
+      }))
+      .filter((x) => x.entry > 0 && x.exit > 0);
+    if (legsWithPx.length >= 2) {
+      const e0 = legsWithPx[0].entry;
+      const xN = legsWithPx[legsWithPx.length - 1].exit;
+      const fromPx = priceMovePnlPct({ side, entry_px: e0, exit_px: xN });
+      if (fromPx != null) {
+        return { pnl_pct: fromPx, r: fromPx, entry_px: e0, exit_px: xN };
+      }
+    }
+  }
   if (copyCluster) {
-    const pnls = sorted
-      .map((r) => Number(reconcileBloggerRowYield(r).pnl_pct))
-      .filter((p) => Number.isFinite(p));
+    const parts = [];
+    for (const r of sorted) {
+      const p = Number(reconcileBloggerRowYield(r).pnl_pct);
+      if (!Number.isFinite(p)) continue;
+      parts.push({ v: p, w: rowLegWeight(r) });
+    }
     const entryPx = clusterAvgEntryPx(sorted);
     const isOpen = clusterRowIsOpen(sorted);
-  const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
-    if (pnls.length) {
-      const sum = pnls.reduce((s, v) => s + v, 0);
-      const val = Math.round(sum * 100) / 100;
+    const exitPx = isOpen ? clusterSharedMarkPx(sorted) : clusterAvgExitPx(sorted);
+    const blended = weightedAverage(parts);
+    if (blended != null) {
+      const val = Math.round(blended * 100) / 100;
       return {
         pnl_pct: val,
         r: isOpen ? null : val,
@@ -695,6 +822,15 @@ function buildMergedClusterRow(cluster) {
   }
   if (legCount > 1) {
     merged.merge_tag = MERGE_TAG_ADD;
+    if (copyClusterSingleYieldRecompute(sorted)) {
+      const doneLegs = sorted.filter((r) => String(r.status ?? "") === "done");
+      if (doneLegs.length) {
+        const lastDone = [...doneLegs].sort(
+          (a, b) => rowCloseTimeMs(b) - rowCloseTimeMs(a),
+        )[0];
+        if (lastDone?.close_time) merged.close_time = lastDone.close_time;
+      }
+    }
   }
   if (hasNotional) {
     const nu = Math.round(summedNotional * 10) / 10;
@@ -709,22 +845,115 @@ function buildMergedClusterRow(cluster) {
  * @param {Array<Record<string, unknown>>} rows
  * @param {{ windowMs?: number }} [opts]
  */
-function shouldMergeBloggerRowCluster(cluster) {
+function rowCloseTimeMs(row) {
+  const openMs = rowOpenTimeMs(row);
+  const raw = row.close_time ?? row.closed_at;
+  if (raw == null || String(raw).trim() === "") return NaN;
+  return parseKolvipSigTimeMs(raw, { refMs: openMs });
+}
+
+function clusterHasCopySmallNotionalBridge(cluster, meanU) {
+  if (!isCopyLeadCluster(cluster) || cluster.length < 2) return false;
+  const mean = Number(meanU);
+  if (!Number.isFinite(mean) || mean <= 0) return false;
+  const sorted = [...cluster].sort(
+    (a, b) => (rowOpenTimeMs(a) || 0) - (rowOpenTimeMs(b) || 0),
+  );
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prevMs = rowOpenTimeMs(sorted[i - 1]);
+    const curMs = rowOpenTimeMs(sorted[i]);
+    if (!Number.isFinite(prevMs) || !Number.isFinite(curMs)) continue;
+    if (curMs - prevMs > COPY_SMALL_LEG_MERGE_WINDOW_MS) continue;
+    if (
+      isCopySmallNotionalLeg(sorted[i - 1], mean) ||
+      isCopySmallNotionalLeg(sorted[i], mean)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function shouldMergeBloggerRowCluster(cluster, meanU) {
   if (!Array.isArray(cluster) || cluster.length <= 1) return false;
+  if (clusterHasCopySmallNotionalBridge(cluster, meanU)) return true;
   const doneRows = cluster.filter((r) => String(r.status ?? "") === "done");
   const openRows = cluster.filter((r) => String(r.status ?? "") === "open");
   if (openRows.length && doneRows.length) return false;
   if (doneRows.length > 1) {
+    const copy = isCopyLeadCluster(cluster);
     const closeKeys = new Set(
       doneRows.map((r) => String(r.close_time ?? "").trim()).filter(Boolean),
     );
-    if (closeKeys.size > 1) return false;
+    if (closeKeys.size > 1) {
+      if (!copy) return false;
+      const closes = doneRows
+        .map((r) => rowCloseTimeMs(r))
+        .filter((t) => Number.isFinite(t));
+      if (closes.length < 2) return false;
+      const minC = Math.min(...closes);
+      const maxC = Math.max(...closes);
+      if (maxC - minC > COPY_CLOSE_MERGE_MS) {
+        if (copyClusterSingleYieldRecompute(cluster)) return true;
+        return false;
+      }
+    }
   }
   return true;
 }
 
+function isCopyLeadCluster(cluster) {
+  return Array.isArray(cluster) && cluster.length > 0 && cluster.every((r) => isCopyLeadRow(r));
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number|null|undefined} meanU
+ */
+function rowOpenNotionalMultiple(row, meanU) {
+  const mean = Number(meanU);
+  const nu = rowOpenNotionalU(row);
+  if (!Number.isFinite(mean) || mean <= 0 || nu == null || !Number.isFinite(nu) || nu <= 0) {
+    return null;
+  }
+  return nu / mean;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number|null|undefined} meanU
+ */
+function isCopySmallNotionalLeg(row, meanU) {
+  const mult = rowOpenNotionalMultiple(row, meanU);
+  return mult != null && mult < COPY_SMALL_NOTIONAL_MULT_MAX;
+}
+
+/**
+ * 小倍数探单：2h 内、同向，并入相邻簇（可突破 24h 链式开窗）。
+ * @param {Array<Record<string, unknown>>} cluster
+ * @param {Record<string, unknown>} row
+ * @param {number|null|undefined} meanU
+ */
+function copySmallNotionalLegCanBridge(cluster, row, meanU) {
+  if (!cluster.length || !isCopyLeadRow(row)) return false;
+  if (clusterWouldMixLongShort(cluster, row)) return false;
+  const last = cluster[cluster.length - 1];
+  const ms = rowOpenTimeMs(row);
+  const lastMs = rowOpenTimeMs(last);
+  if (!Number.isFinite(ms) || !Number.isFinite(lastMs)) return false;
+  if (ms < lastMs - 60_000) return false;
+  if (ms - lastMs > COPY_SMALL_LEG_MERGE_WINDOW_MS) return false;
+  return isCopySmallNotionalLeg(row, meanU) || isCopySmallNotionalLeg(last, meanU);
+}
+
 export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
-  const windowMs = Number(opts.windowMs) > 0 ? Number(opts.windowMs) : MERGE_OPEN_WINDOW_MS;
+  const copyLead =
+    opts.copyLead === true ||
+    (Array.isArray(rows) && rows.length > 0 && rows.every((r) => isCopyLeadRow(r)));
+  const defaultWindow = copyLead ? COPY_MERGE_OPEN_WINDOW_MS : MERGE_OPEN_WINDOW_MS;
+  const windowMs = Number(opts.windowMs) > 0 ? Number(opts.windowMs) : defaultWindow;
+  const meanU = Number(opts.defaultOpenNotionalU);
+  const mergeMeanU = Number.isFinite(meanU) && meanU > 0 ? meanU : null;
   const list = (Array.isArray(rows) ? rows : []).map((r) => reconcileBloggerRowYield({ ...r }));
   /** @type {Map<string, Array<Record<string, unknown>>>} */
   const bySym = new Map();
@@ -745,7 +974,7 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     let clusterStart = NaN;
     const flush = () => {
       if (!cluster.length) return;
-      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster)) {
+      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster, mergeMeanU)) {
         for (const row of cluster) out.push(row);
       } else {
         out.push(buildMergedClusterRow(cluster));
@@ -763,7 +992,16 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
         clusterStart = ms;
         continue;
       }
-      if (Number.isFinite(ms) && Number.isFinite(clusterStart) && ms - clusterStart <= windowMs) {
+      const anchorMs = copyLead
+        ? rowOpenTimeMs(cluster[cluster.length - 1]) || clusterStart
+        : clusterStart;
+      const withinMain =
+        Number.isFinite(ms) && Number.isFinite(anchorMs) && ms - anchorMs <= windowMs;
+      const withinSmallBridge =
+        copyLead &&
+        mergeMeanU != null &&
+        copySmallNotionalLegCanBridge(cluster, row, mergeMeanU);
+      if (withinMain || withinSmallBridge) {
         cluster.push(row);
       } else {
         flush();
@@ -872,13 +1110,21 @@ export function formatBloggerExitPx(row, fmtPrice = (n) => String(n ?? "–")) {
 /**
  * @param {Array<Record<string, unknown>>} history
  */
-export function computeCumulativeReturnPct(history) {
+/**
+ * @param {Array<Record<string, unknown>>} history
+ * @param {{ copyWeighted?: boolean, defaultOpenNotionalU?: number|null }} [opts]
+ */
+export function computeCumulativeReturnPct(history, opts = {}) {
   const rows = Array.isArray(history) ? history : [];
+  const copyWeighted = opts.copyWeighted === true;
+  const meanU = Number(opts.defaultOpenNotionalU);
   let sum = 0;
   let n = 0;
   for (const h of rows) {
     if (!rowCountsForYieldStats(h)) continue;
-    const y = rowDisplayYieldPct(h);
+    const y = copyWeighted
+      ? copyLegYieldContributionPct(h, Number.isFinite(meanU) && meanU > 0 ? meanU : null)
+      : rowDisplayYieldPct(h);
     if (y == null || !Number.isFinite(y)) continue;
     sum += y;
     n += 1;
@@ -889,8 +1135,9 @@ export function computeCumulativeReturnPct(history) {
 
 /**
  * @param {Array<Record<string, unknown>>} history
+ * @param {{ copyWeighted?: boolean, defaultOpenNotionalU?: number|null }} [opts]
  */
-export function computeHistoryYieldSummary(history) {
+export function computeHistoryYieldSummary(history, opts = {}) {
   const rows = Array.isArray(history) ? history : [];
   let count = 0;
   for (const h of rows) {
@@ -899,21 +1146,38 @@ export function computeHistoryYieldSummary(history) {
     if (y == null || !Number.isFinite(y)) continue;
     count += 1;
   }
-  const total = computeCumulativeReturnPct(history);
+  const total = computeCumulativeReturnPct(history, opts);
   return { total, count };
+}
+
+/**
+ * @param {boolean} copyLead
+ * @param {number|null|undefined} defaultOpenNotionalU
+ */
+export function copyYieldStatOpts(copyLead, defaultOpenNotionalU) {
+  if (!copyLead) return {};
+  const mean = Number(defaultOpenNotionalU);
+  return {
+    copyWeighted: true,
+    defaultOpenNotionalU: Number.isFinite(mean) && mean > 0 ? mean : null,
+  };
 }
 
 /**
  * @param {Array<Record<string, unknown>>} openRows
  * @param {number|null|undefined} snapshotTotal
  */
-function sumOpenFloatingYieldPct(openRows, snapshotTotal) {
+function sumOpenFloatingYieldPct(openRows, snapshotTotal, opts = {}) {
   const rows = Array.isArray(openRows) ? openRows : [];
+  const copyWeighted = opts.copyWeighted === true;
+  const meanU = Number(opts.defaultOpenNotionalU);
   let sum = 0;
   let has = false;
   for (const r of rows) {
     if (!rowCountsForYieldStats(r)) continue;
-    const y = rowDisplayYieldPct(r);
+    const y = copyWeighted
+      ? copyLegYieldContributionPct(r, Number.isFinite(meanU) && meanU > 0 ? meanU : null)
+      : rowDisplayYieldPct(r);
     if (y != null && Number.isFinite(y)) {
       sum += y;
       has = true;
@@ -933,8 +1197,8 @@ function sumOpenFloatingYieldPct(openRows, snapshotTotal) {
  * @param {{ snapshotTotal?: number|null }} [opts]
  */
 export function computeDetailTotalPnlPct(history, open, opts = {}) {
-  const hist = computeCumulativeReturnPct(history);
-  const openTotal = sumOpenFloatingYieldPct(open, opts.snapshotTotal);
+  const hist = computeCumulativeReturnPct(history, opts);
+  const openTotal = sumOpenFloatingYieldPct(open, opts.snapshotTotal, opts);
   if (hist == null && openTotal == null) return null;
   const h = hist ?? 0;
   const o = openTotal ?? 0;
@@ -1060,11 +1324,34 @@ export function enrichBloggerDetailForDisplay(detail) {
     ),
   );
 
+  const profileEarly =
+    out.profile && typeof out.profile === "object"
+      ? /** @type {Record<string, unknown>} */ (out.profile)
+      : null;
+  const presetEarly =
+    out.open_notional_meta && typeof out.open_notional_meta === "object"
+      ? /** @type {Record<string, unknown>} */ (out.open_notional_meta)
+      : null;
+  const presetMean = Number(presetEarly?.default_open_notional_u);
+  const { mean: computedMean } = copyLeadSeed
+    ? computeDefaultOpenNotionalMean(openRaw, historyRaw)
+    : { mean: null };
+  const mergeMeanU =
+    Number.isFinite(presetMean) && presetMean > 0
+      ? presetMean
+      : Number.isFinite(Number(computedMean)) && Number(computedMean) > 0
+        ? Number(computedMean)
+        : Number(profileEarly?.open_notional_u);
+  const mergeOpts = copyLeadSeed
+    ? { copyLead: true, defaultOpenNotionalU: mergeMeanU }
+    : {};
   open = mergeBloggerRowsBySymbolOpenWindow(
     open.map((r) => annotateBloggerRowYieldAnomaly({ ...r })),
+    mergeOpts,
   );
   history = mergeBloggerRowsBySymbolOpenWindow(
     history.map((r) => annotateBloggerRowYieldAnomaly({ ...r })),
+    mergeOpts,
   );
 
   if (latestSnap) {
@@ -1072,7 +1359,7 @@ export function enrichBloggerDetailForDisplay(detail) {
     let snapRows = Array.isArray(latestSnap.rows)
       ? latestSnap.rows.map((r) => reconcileBloggerRowYield({ ...r }))
       : [];
-    snapRows = mergeBloggerRowsBySymbolOpenWindow(snapRows);
+    snapRows = mergeBloggerRowsBySymbolOpenWindow(snapRows, mergeOpts);
     let total = 0;
     for (const r of snapRows) {
       if (!rowCountsForYieldStats(r)) continue;
@@ -1096,6 +1383,45 @@ export function enrichBloggerDetailForDisplay(detail) {
 
   if (latestSnap) {
     out.pnl_snapshots = { ...snaps, latest: latestSnap };
+  }
+
+  out.open_notional_meta = buildOpenNotionalMeta({
+    open,
+    history,
+    profile: profileEarly,
+    preset: presetEarly,
+  });
+
+  const meanAfterMeta = Number(out.open_notional_meta?.default_open_notional_u);
+  const copyLeadAfterMeta =
+    copyLeadSeed ||
+    isCopyLeadDetail(out) ||
+    history.some((r) => isCopyLeadRow(r)) ||
+    open.some((r) => isCopyLeadRow(r));
+  if (
+    copyLeadAfterMeta &&
+    latestSnap &&
+    out.pnl_snapshots?.latest &&
+    Number.isFinite(meanAfterMeta) &&
+    meanAfterMeta > 0
+  ) {
+    let snapSum = 0;
+    let snapHas = false;
+    for (const r of open) {
+      if (!rowCountsForYieldStats(r)) continue;
+      const c = copyLegYieldContributionPct(r, meanAfterMeta);
+      if (c != null && Number.isFinite(c)) {
+        snapSum += c;
+        snapHas = true;
+      }
+    }
+    if (snapHas) {
+      latestSnap = {
+        ...latestSnap,
+        total_unrealized_pnl_pct: Math.round(snapSum * 100) / 100,
+      };
+      out.pnl_snapshots = { ...(out.pnl_snapshots || {}), latest: latestSnap };
+    }
   }
 
   if (out.stat && typeof out.stat === "object") {
@@ -1165,13 +1491,45 @@ export function enrichBloggerDetailForDisplay(detail) {
     ) {
       stat.wins_losses_note = `赢亏数为本地可核对 ${wins + losses} 笔；已结算 ${count} 笔含官方汇总`;
     }
-    const snapTotal =
-      latestSnap?.total_unrealized_pnl_pct != null
-        ? Number(latestSnap.total_unrealized_pnl_pct)
+    const defaultMeanU =
+      out.open_notional_meta &&
+      typeof out.open_notional_meta === "object" &&
+      out.open_notional_meta.default_open_notional_u != null
+        ? Number(out.open_notional_meta.default_open_notional_u)
         : null;
-    const detailTotal = computeDetailTotalPnlPct(history, open, {
-      snapshotTotal: snapTotal,
-    });
+    const copyWeighted =
+      copyOfficial ||
+      isCopyLeadDetail(out) ||
+      history.some((r) => isCopyLeadRow(r)) ||
+      open.some((r) => isCopyLeadRow(r));
+    const pnlOpts = {
+      snapshotTotal:
+        latestSnap?.total_unrealized_pnl_pct != null
+          ? Number(latestSnap.total_unrealized_pnl_pct)
+          : null,
+      copyWeighted,
+      defaultOpenNotionalU: defaultMeanU,
+    };
+    const detailTotal = computeDetailTotalPnlPct(history, open, pnlOpts);
+    if (copyWeighted && history.length) {
+      let localCount = 0;
+      let localWins = 0;
+      for (const r of history) {
+        if (String(r.status ?? "") !== "done") continue;
+        if (!rowCountsForYieldStats(r)) continue;
+        const y = rowDisplayYieldPct(r);
+        if (y == null || !Number.isFinite(y)) continue;
+        localCount += 1;
+        if (y > 0.01) localWins += 1;
+      }
+      if (localCount > 0) {
+        stat.count = localCount;
+        stat.wins = localWins;
+        stat.losses = localCount - localWins;
+        stat.win_rate = Math.round((localWins / localCount) * 1000) / 10;
+        stat.settle_basis_note = "实时带单：同币种加仓已合并，胜率按合并后笔数；累计收益按倍数加权";
+      }
+    }
     if (detailTotal != null) {
       stat.total_pnl_pct = detailTotal;
       if (copyOfficial) {
@@ -1183,6 +1541,9 @@ export function enrichBloggerDetailForDisplay(detail) {
         ) {
           stat.r = detailTotal;
         }
+        if (copyWeighted) {
+          stat.r = detailTotal;
+        }
       } else {
         const r0 = Number(stat.r);
         const plStr = String(stat.pl ?? "");
@@ -1192,31 +1553,17 @@ export function enrichBloggerDetailForDisplay(detail) {
           /^\d+(\.\d+)?U$/i.test(plStr.trim())
         ) {
           stat.r = detailTotal;
-          stat.pl = `${Math.round(detailTotal * 10) / 10}%`;
         }
+      }
+    }
+    if (copyWeighted && history.length) {
+      const ratio = computeLocalPayoffRatio(history);
+      if (ratio != null && Number.isFinite(ratio)) {
+        stat.pl = String(Math.round(ratio * 100) / 100);
       }
     }
     out.stat = stat;
   }
-
-  const profile =
-    out.profile && typeof out.profile === "object"
-      ? /** @type {Record<string, unknown>} */ (out.profile)
-      : null;
-  const style =
-    profile?.style && typeof profile.style === "object"
-      ? /** @type {Record<string, unknown>} */ (profile.style)
-      : null;
-  const preset =
-    out.open_notional_meta && typeof out.open_notional_meta === "object"
-      ? /** @type {Record<string, unknown>} */ (out.open_notional_meta)
-      : null;
-  out.open_notional_meta = buildOpenNotionalMeta({
-    open,
-    history,
-    profile,
-    preset,
-  });
 
   return out;
 }

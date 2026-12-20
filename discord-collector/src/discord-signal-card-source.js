@@ -62,10 +62,19 @@ export function isKolvipApiLiveSource(source) {
   return String(source ?? "").trim() === "kolvip_api";
 }
 
+/** Telegram 历史回溯建卡入库 source（与 live `telegram` 区分） */
+export const TELEGRAM_BACKFILL_SOURCE = "telegram_backfill";
+
 /** 回溯或榜单扫描入库：可建卡，但不得当作 live 重推自动下单 */
 export function isKolvipHistoricalIngestSource(source) {
   const s = String(source ?? "").trim();
   return s === "kolvip_api_backfill" || s === "kolvip_api_scan";
+}
+
+/** 历史/回溯入库：禁止 Bitget/WEEX 自动开单 */
+export function isHistoricalIngestSourceNoAutotrade(source) {
+  const s = String(source ?? "").trim();
+  return isKolvipHistoricalIngestSource(s) || s === TELEGRAM_BACKFILL_SOURCE;
 }
 
 /**

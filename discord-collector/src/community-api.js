@@ -112,6 +112,10 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
       res.status(404).json({ ok: false, error: err.message });
       return;
     }
+    if (code === "TOO_MANY_REQUESTS") {
+      res.status(429).json({ ok: false, error: err.message });
+      return;
+    }
     log.warn(`community api: ${err.message}`);
     res.status(500).json({ ok: false, error: err.message || "internal" });
   }
@@ -180,6 +184,24 @@ export function registerCommunityRoutes(app, store, log, broadcast, deps = {}) {
   app.post("/api/community/auth/telegram", async (req, res) => {
     try {
       const data = await community.loginWithTelegram(req.body ?? {});
+      res.json({ ok: true, ...data });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/auth/forgot-password/request", async (req, res) => {
+    try {
+      const data = await community.requestPasswordResetCode(req.body ?? {});
+      res.json({ ok: true, ...data });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  });
+
+  app.post("/api/community/auth/forgot-password/reset", async (req, res) => {
+    try {
+      const data = await community.resetPasswordWithCode(req.body ?? {});
       res.json({ ok: true, ...data });
     } catch (e) {
       handleErr(res, e);

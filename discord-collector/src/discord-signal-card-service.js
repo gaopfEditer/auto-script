@@ -48,6 +48,7 @@ import {
 import { detectAssetClass, resolveVerifyMode } from "./card-verify-policy.js";
 import { config } from "./config.js";
 import { extractSignalCardRowId } from "./store.js";
+import { evaluateTelegramPushBlock } from "./telegram-push-guard.js";
 import {
   isAutoTradeChannel,
   isAutoTradeExcludedMajorSymbol,
@@ -97,6 +98,16 @@ export function resolveCardSignalAt(row) {
   const msgMs = Number(row.message_created_at_ms ?? row.messageCreatedAtMs ?? 0);
   if (Number.isFinite(msgMs) && msgMs > 0) {
     return new Date(msgMs).toISOString();
+  }
+  const parsedRaw = row.parsed_json ?? row.parsedJson;
+  if (parsedRaw && typeof parsedRaw === "object") {
+    const parsed = /** @type {Record<string, unknown>} */ (parsedRaw);
+    for (const k of ["messageAt", "message_at", "at_iso", "signalAt", "signal_at"]) {
+      const raw = parsed[k];
+      if (raw == null || raw === "") continue;
+      const d = new Date(String(raw));
+      if (!Number.isNaN(d.getTime())) return d.toISOString();
+    }
   }
   const sa = row.signal_at ?? row.signalAt;
   if (sa) return mysqlDatetimeToArchiveIso(sa);
@@ -385,6 +396,30 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
   async function sendSignalCardTelegram(input, opts = {}) {
     const event = input.event === "update" ? "update" : "create";
     const channelId = String(input.channelId ?? "").trim();
+    const bodyText = String(input.text ?? "").trim();
+    if (!bodyText) return { skipped: "empty" };
+
+    const pushBlock = evaluateTelegramPushBlock({
+      source: String(opts.ingestSource ?? opts.source ?? ""),
+      debugSimulate: opts.debugSimulate,
+      card: input.guardCard,
+      signalAt: input.signalAt,
+      messageCreatedAtMs: input.messageCreatedAtMs,
+    });
+    if (pushBlock.blocked) {
+      log.info(
+        formatPipelineLog("tg_push_skip", {
+          cardId: input.cardId ?? "?",
+          channelId,
+          channelName: input.channelName ?? "",
+          symbol: String(input.symbol ?? ""),
+          event,
+          reason: pushBlock.reason ?? "push_guard",
+        }),
+      );
+      return { skipped: pushBlock.reason ?? "push_guard" };
+    }
+
     const kolvipOnly = isKolvipSignalCardTelegramRoute(channelId, {
       kolvipIngest: Boolean(opts.kolvipIngest || opts.skipTelegram),
     });
@@ -446,8 +481,6 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
     const channelName = input.channelName;
     const cardId = input.cardId;
     const messageRef = String(input.messageId ?? "").trim();
-    const bodyText = String(input.text ?? "").trim();
-    if (!bodyText) return { skipped: "empty" };
 
     if (
       event === "update" &&
@@ -643,8 +676,10 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
         symbol: String(clientCard.symbol ?? symbol),
         telegramSentAt: clientCard.telegramSentAt,
         event: "update",
+        signalAt: clientCard.signalAt ?? resolveCardSignalAt(updated ?? target),
+        guardCard: clientCard,
       },
-      opts,
+      { ...opts, ingestSource: String(row.source ?? opts.ingestSource ?? "") },
     );
     if (tgResult.ok) {
       clientCard.telegramSentAt = new Date().toISOString();
@@ -832,8 +867,10 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
             symbol: String(clientCard.symbol ?? symbol),
             telegramSentAt: clientCard.telegramSentAt,
             event: "update",
+            signalAt: clientCard.signalAt ?? resolveCardSignalAt(updated ?? target),
+            guardCard: clientCard,
           },
-          opts,
+          { ...opts, ingestSource: String(row.source ?? opts.ingestSource ?? "") },
         );
         if (tgResult.ok) {
           clientCard.telegramSentAt = new Date().toISOString();
@@ -1134,8 +1171,10 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
             symbol,
             telegramSentAt: null,
             event: "create",
+            signalAt: resolveMessageSignalAt(row),
+            messageCreatedAtMs: Number(row.message_created_at_ms ?? row.messageCreatedAtMs ?? 0) || undefined,
           },
-          opts,
+          { ...opts, ingestSource: String(row.source ?? opts.ingestSource ?? "") },
         );
         if (!opts.skipDedup) await dedup.remember(channelId, content);
         return {
@@ -1180,8 +1219,11 @@ export function createDiscordSignalCardService(store, log, broadcast, deps = {})
           symbol,
           telegramSentAt: null,
           event: "create",
+          signalAt: resolveCardSignalAt(cardRow),
+          messageCreatedAtMs: Number(row.message_created_at_ms ?? row.messageCreatedAtMs ?? 0) || undefined,
+          guardCard: clientCardForTg,
         },
-        opts,
+        { ...opts, ingestSource: String(row.source ?? opts.ingestSource ?? "") },
       );
       if (tgResult.ok) {
         cardRow.telegram_sent_at = cardRow.telegramSentAt = new Date().toISOString();
@@ -1457,6 +1499,17 @@ export function signalCardToClient(row) {
     backtest: parseSignalCardJsonField(row.backtest_json ?? row.backtestJson),
     isManual,
     signalAt: resolveCardSignalAt(row),
+    messageCreatedAtMs:
+      Number(row.message_created_at_ms ?? row.messageCreatedAtMs ?? 0) > 0
+        ? Number(row.message_created_at_ms ?? row.messageCreatedAtMs)
+        : undefined,
+    sourceTextHash: String(row.source_text_hash ?? row.sourceTextHash ?? "").trim() || undefined,
+    displayNo:
+      row.display_no != null && Number(row.display_no) > 0
+        ? Number(row.display_no)
+        : row.displayNo != null && Number(row.displayNo) > 0
+          ? Number(row.displayNo)
+          : undefined,
     createdAt: mysqlDatetimeToArchiveIso(row.created_at ?? row.createdAt),
     updatedAt: mysqlDatetimeToArchiveIso(row.updated_at ?? row.updatedAt),
   };

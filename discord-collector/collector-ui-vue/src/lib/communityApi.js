@@ -94,6 +94,24 @@ export async function loginCommunityWithEmail(body) {
   return data;
 }
 
+/** @param {{ email: string }} body */
+export function requestCommunityPasswordResetCode(body) {
+  return communityFetch("/api/community/auth/forgot-password/request", {
+    method: "POST",
+    json: body,
+  });
+}
+
+/** @param {{ email: string, code: string, password: string }} body */
+export async function resetCommunityPasswordWithCode(body) {
+  const data = await communityFetch("/api/community/auth/forgot-password/reset", {
+    method: "POST",
+    json: body,
+  });
+  if (data.token) setCommunityToken(data.token);
+  return data;
+}
+
 /**
  * @param {string} idToken
  */

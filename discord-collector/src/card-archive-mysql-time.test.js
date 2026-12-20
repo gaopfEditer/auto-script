@@ -48,7 +48,9 @@ test("buildSignalCardArchiveRangeSql does not reference discord_messages", () =>
   const toMs = Date.parse("2026-11-23T12:00:00+08:00");
   const { sql, params } = buildSignalCardArchiveRangeSql(fromMs, toMs);
   assert.doesNotMatch(sql, /dm\./);
-  assert.equal(params.length, 4);
+  assert.match(sql, /COALESCE\(sc\.signal_at, sc\.created_at\)/);
+  assert.doesNotMatch(sql, /OR \(sc\.created_at/);
+  assert.equal(params.length, 2);
   assert.equal(params[0], "2026-11-23 00:00:00.000");
   assert.equal(params[1], "2026-11-23 12:00:00.000");
 });

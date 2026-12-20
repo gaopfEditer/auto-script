@@ -28,7 +28,11 @@ import { readJsonResponse, readOkJson } from "./httpJson.js";
 
 /** @param {Record<string, unknown> | null | undefined} card */
 export function formatCardTime(card) {
-  const raw = card?.signalAt ?? card?.createdAt;
+  const msgMs = Number(card?.messageCreatedAtMs ?? 0);
+  const raw =
+    Number.isFinite(msgMs) && msgMs > 0
+      ? new Date(msgMs).toISOString()
+      : card?.signalAt ?? card?.createdAt;
   if (!raw) return "";
   const d = new Date(String(raw));
   if (Number.isNaN(d.getTime())) return String(raw);
@@ -49,6 +53,8 @@ export function formatCardTime(card) {
  * @param {Record<string, unknown> | null | undefined} card
  */
 export function cardTimeMs(card) {
+  const msgMs = Number(card?.messageCreatedAtMs ?? 0);
+  if (Number.isFinite(msgMs) && msgMs > 0) return msgMs;
   const raw = card?.signalAt ?? card?.createdAt;
   if (raw) {
     const t = Date.parse(String(raw));

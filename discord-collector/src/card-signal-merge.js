@@ -1,5 +1,5 @@
 /**
- * 同频道 + 同作者 + 同币种、30 分钟内 → 合并为一张卡片（时间取最新，止盈止损取最全）。
+ * 同频道 + 同作者 + 同币种、30 分钟内 → 合并为一张卡片（时间保留最早 signalAt，止盈止损取最全）。
  */
 import { normalizeSymbol } from "./card-fields.js";
 import { isPlaceholderTradeSymbol } from "./symbol-aliases.js";
@@ -53,6 +53,16 @@ export function parseCardTimeMs(row) {
   const r = row && typeof row === "object" ? /** @type {Record<string, unknown>} */ (row) : {};
   const msgMs = Number(r.message_created_at_ms ?? r.messageCreatedAtMs ?? 0);
   if (Number.isFinite(msgMs) && msgMs > 0) return msgMs;
+  const parsedRaw = r.parsedJson ?? r.parsed_json;
+  if (parsedRaw && typeof parsedRaw === "object") {
+    const parsed = /** @type {Record<string, unknown>} */ (parsedRaw);
+    for (const k of ["messageAt", "message_at", "at_iso", "signalAt", "signal_at"]) {
+      const raw = parsed[k];
+      if (raw == null || raw === "") continue;
+      const d = new Date(String(raw));
+      if (!Number.isNaN(d.getTime())) return d.getTime();
+    }
+  }
   const sa = r.signal_at ?? r.signalAt;
   if (sa) {
     const d = new Date(String(sa));
@@ -64,6 +74,13 @@ export function parseCardTimeMs(row) {
     if (!Number.isNaN(d.getTime())) return d.getTime();
   }
   return 0;
+}
+
+/** 气泡/列表展示用的事件时间（优先真实消息时间）。 */
+/** @param {unknown} row */
+export function cardEventIsoFromRow(row) {
+  const ms = parseCardTimeMs(row);
+  return ms > 0 ? new Date(ms).toISOString() : "";
 }
 
 /** @param {string} s */
@@ -235,7 +252,18 @@ export function buildSignalCardMergePatch(input) {
     String(prevRow.raw_content ?? prevRow.rawContent ?? ""),
     String(input.rawContent ?? "")
   );
-  const signalAt = input.signalAt || new Date().toISOString();
+  const prevSa = prevRow.signal_at ?? prevRow.signalAt;
+  const nextSa = input.signalAt;
+  let signalAt = nextSa || new Date().toISOString();
+  if (prevSa && nextSa) {
+    const p = new Date(String(prevSa)).getTime();
+    const n = new Date(String(nextSa)).getTime();
+    if (Number.isFinite(p) && Number.isFinite(n) && p > 0 && p <= n) {
+      signalAt = String(prevSa);
+    }
+  } else if (prevSa) {
+    signalAt = String(prevSa);
+  }
 
   return {
     parsedJson: mergedParsed,

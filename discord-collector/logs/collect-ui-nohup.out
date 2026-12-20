@@ -4425,3 +4425,488 @@ Call log:
 2026-11-25T11:29:56.126+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 使用本地文件兜底（CDP 未取到）
 2026-11-25T11:29:56.367+08:00 INFO  [kolvip-cdp] 巨鲸 API 峰哥 ch=10 可见 40 条 (token=file)
 2026-11-25T11:29:57.197+08:00 INFO  [kolvip-cdp] 巨鲸 API 军长 ch=11 可见 40 条 (token=file)
+2026-12-20T11:46:48.237+08:00 INFO  [telegram-live-store] Telegram live SQLite: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/telegram-live.sqlite
+2026-12-20T11:46:48.264+08:00 INFO  [store] 连接 MySQL 127.0.0.1:3306 库=discord_collector …
+2026-12-20T11:46:48.340+08:00 INFO  [store] 表 frames / discord_* / community_* / twitter_seen_tweets / community_feed_* 就绪
+2026-12-20T11:46:48.346+08:00 INFO  [store] 社区 SQLite 就绪: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/community.sqlite
+2026-12-20T11:46:48.346+08:00 INFO  [telegram-push] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.346+08:00 INFO  [telegram-push] [telegram-push] 已启用 debounce=5000ms realtime=无
+2026-12-20T11:46:48.347+08:00 INFO  [webhook-forward] Webhook 转发代理(Node): http://127.0.0.1:7890
+2026-12-20T11:46:48.347+08:00 INFO  [webhook-forward] 已加载 3 条映射，监听频道: 1444964635068338270, 1444964660448198687
+2026-12-20T11:46:48.347+08:00 INFO  [system-telegram] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.349+08:00 INFO  [ui-server] Bitget 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890
+2026-12-20T11:46:48.349+08:00 INFO  [ui-server] WEEX 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890（参数与 Bitget 共用）
+2026-12-20T11:46:48.351+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.351+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.351+08:00 INFO  [signal] [kolvip-top10-tg] 信号卡片镜像 chat=-1004364826383 channels=kolvip-scan-39,1444962439471955989,kolvip-scan-31,kolvip-scan-27,kolvip-scan-43,kolvip-scan-29,kolvip-scan-32,1444962339743989843,kolvip-scan-33,kolvip-scan-13,kolvip-scan-9,1444967547169669160,kolvip-scan-14,1444963929393729686,1444963405185159238,1562351038277619783,kolvip-scan-35,kolvip-scan-30,kolvip-scan-44,kolvip-scan-59
+2026-12-20T11:46:48.351+08:00 INFO  [card-archive] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.351+08:00 INFO  [twitter-cdp] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T11:46:48.370+08:00 INFO  [yt-archives] YouTube 文稿：JSON 索引加载（列表不阻塞解析/backfill）
+2026-12-20T11:46:48.370+08:00 INFO  [paste-batch] paste-batch: 15s 后首次扫描，之后每 600s 探测新文件 · /Users/maotouying/frontend/code/1.operations/WhisprRT/output → /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/discord-collector/data/paste-parse
+2026-12-20T11:46:49.342+08:00 INFO  [binance-copy-operate-local] cards.db ← /Users/maotouying/frontend/code/1.operations/python-ai-operate/output/signals/cards.db · 12000 行带单卡片
+2026-12-20T11:46:49.388+08:00 INFO  [ui-server] Discord Collector UI  http://127.0.0.1:15178/  |  /cards  |  /fetch  |  /twitter  |  /archives  |  /debug  |  WS ws://127.0.0.1:15178/ws
+2026-12-20T11:46:49.389+08:00 INFO  [card-price] 卡片监控已启动 tick=300000ms | 接近 每5min±5% | 档位检查=每60min | 评估待结算=>16h 每4h | 自动评价=on | 盈利移损提醒=5/10/15/20% | TP1保本=30s | Binance 代理 http://127.0.0.1:7890
+2026-12-20T11:46:49.393+08:00 INFO  [range-entry] 区间入场待触发已恢复 3 笔（/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/range-entry-pending.json）
+2026-12-20T11:46:49.395+08:00 INFO  [kolvip-cdp] 模拟浏览已启动：日间 1–3 次/小时，夜间 0–1 次/小时（Asia/Hong_Kong 23:00–8:00），动作 top1、top2、channel1、channel2
+2026-12-20T11:46:49.396+08:00 INFO  [kolvip-cdp] 模拟浏览：下次约 2609s 后（日间，香港时区 Asia/Hong_Kong）
+2026-12-20T11:46:49.396+08:00 INFO  [kolvip-cdp] 巨鲸已启动 mode=api ws=on 列表兜底 3–10 次/小时随机 精选=8（启动不整表拉取，实时靠 WS）
+2026-12-20T11:46:49.397+08:00 INFO  [kolvip-backfill] 巨鲸回溯已启动 days=7 shadow=false allChannels=false
+2026-12-20T11:46:49.401+08:00 INFO  [ui-server] [api] /api/cards /api/v1/cards /api/discord/signal-cards（debugMode=true）
+2026-12-20T11:46:49.401+08:00 INFO  [ui-server] 跟单信号源=kolvip（SIGNAL_INGEST_SOURCE）；Discord 信号频道 11 个仅入库/Show，不建卡
+2026-12-20T11:46:49.401+08:00 INFO  [ui-server] CDP 附加: http://127.0.0.1:9222 — 保活/断页恢复频道 https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T11:46:49.401+08:00 INFO  [cdp] connectOverCDP: http://127.0.0.1:9222（监听你在该 Chrome 里打开/刷新的页面上的 WS；断线自动重连）
+2026-12-20T11:46:49.402+08:00 INFO  [telegram-supervisor] [telegram-supervisor] collect:ui 已启动，正在重启 listen.py（随主进程刷新 Telethon 连接）…
+2026-12-20T11:46:49.464+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已 SIGTERM listen.py pid=30511
+2026-12-20T11:46:49.468+08:00 INFO  [twitter-cdp] Twitter CDP 已启动 port=9222 enabled=true lists=0
+2026-12-20T11:46:49.474+08:00 INFO  [paste-batch] paste-batch: 已监听目录变更 /Users/maotouying/frontend/code/1.operations/WhisprRT/output
+2026-12-20T11:46:49.475+08:00 INFO  [card-sink] 卡片外送 WebSocket 已连接 ws://127.0.0.1:8765/ws/cards
+2026-12-20T11:46:49.479+08:00 WARN  [binance-copy-pnl-snapshot] 快照拉取 Operate 失败，仅本地库: HTTP 503
+2026-12-20T11:46:49.533+08:00 INFO  [cdp] CDP 已解析浏览器端点 ws://127.0.0.1:9222/devtools/browser/29b3e108-fbe3-428b-aa1b-beded8f13b14
+2026-12-20T11:46:51.619+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已拉起 listen.py (/Users/maotouying/frontend/code/1.operations/auto-script/telegram/venv/bin/python) | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/logs/telegram-listen.log
+2026-12-20T11:46:51.628+08:00 INFO  [oi-supervisor] [oi-supervisor] collect:ui 已启动，正在重启 oi_mornitor（随主进程加载最新代码）…
+2026-12-20T11:46:51.735+08:00 WARN  [oi-supervisor] [oi-supervisor] 已 SIGTERM 占用 :8765 的进程 pid=30512
+2026-12-20T11:46:52.090+08:00 INFO  [cdp] 已在 0 个标签页上启用监听。保活频道: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T11:46:52.092+08:00 INFO  [cdp] CDP 在已有标签打开频道 https://discord.com/channels/1444959079209504831/1444980855616573526 → https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T11:46:52.152+08:00 INFO  [cdp] CDP 保活静默刷新已启用：每 300s 在已有 Discord 标签上刷新 https://discord.com/channels/1444959079209504831/1444962339743989843（不会新开标签、不抢焦点）
+2026-12-20T11:46:52.152+08:00 INFO  [system-telegram] [system-telegram] CDP 已连接，已跳过 Telegram 成功通知
+2026-12-20T11:46:52.152+08:00 INFO  [webhook-forward] Webhook 转发已绑定 Playwright APIRequest（非页面 fetch，避免 50067）
+2026-12-20T11:46:52.152+08:00 INFO  [channel-rotate] [channel-rotate] 已启用：每次只切 1 个信号频道，间隔约 10 分钟（40s 后首次）
+2026-12-20T11:46:52.152+08:00 INFO  [ui-server] CDP 就绪（#1），已挂载  个标签页
+2026-12-20T11:46:52.964+08:00 INFO  [oi-supervisor] [oi-supervisor] 已拉起 oi_mornitor (/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/venv/bin/python run.py --backend-only) → http://127.0.0.1:8765 | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/data/oi-supervisor.log
+2026-12-20T11:46:53.733+08:00 WARN  [binance-copy-sig-sync] Operate by_lead last_7d: HTTP 503
+2026-12-20T11:46:54.118+08:00 INFO  [telegram-supervisor] [telegram-supervisor] listen.py 已由本进程托管
+2026-12-20T11:46:54.119+08:00 INFO  [telegram-supervisor] [telegram-supervisor] telegram listen 已在线（后台常驻，与 /telegram 页面无关）
+2026-12-20T11:46:54.569+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T11:46:54.590+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T11:46:54.681+08:00 INFO  [kolvip-cdp] 巨鲸 WS 已连接（token=cdp-localStorage）
+2026-12-20T11:46:55.020+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://rili.jin10.com/
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://rili.jin10.com/
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://rili.jin10.com/
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.binance.com/zh-CN/square/trends
+2026-12-20T11:46:55.021+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.binance.com/zh-CN/square/trends
+2026-12-20T11:46:55.022+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.binance.com/zh-CN/square/trends
+2026-12-20T11:46:55.025+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T11:46:55.025+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T11:46:55.025+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T11:46:55.205+08:00 INFO  [kolvip-cdp] 巨鲸频道目录已同步 108 个（精选 8）
+2026-12-20T11:46:56.187+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials
+2026-12-20T11:46:56.190+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/collectibles-marketing?platform=0
+2026-12-20T11:46:56.190+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers
+2026-12-20T11:46:56.190+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true
+2026-12-20T11:46:56.190+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/1158877933042143272
+2026-12-20T11:46:56.191+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356875988589740042
+2026-12-20T11:46:56.191+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356877880938070016
+2026-12-20T11:46:56.191+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/games/detectable/exclusions
+2026-12-20T11:46:56.191+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/partner-sdk/storefront-config
+2026-12-20T11:46:56.192+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/content-inventory/users/@me?for_game_profile=false&feature=inbox
+2026-12-20T11:46:56.269+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/games/detectable/exclusions {"executables":["brocrashreporter.exe","config.exe","crashreportclient.exe","crosshairx.exe","dxsetup.exe","eaanticheat.gameservicelauncher.exe","eaanticheat.installer.exe","easyanticheat_setup.exe","gamerangeroemsetup.exe","install.exe","launcher.exe","launcherpatcher.exe","modlauncher.exe","pbsetup.exe","proxyinstallshield.exe","radiant_modtools.exe","rockstar-games-launcher.exe","sharex.exe","start_protected_game.exe","ue4prereqsetup_x64.exe","ueprereqsetup_x64.exe","ui32.exe","unitycrashhandler64.exe","vrmonitor.exe","wallpaper64.exe"],"patterns":["vcredist.*\\.exe$"]}
+2026-12-20T11:46:56.476+08:00 INFO  [oi-supervisor] [oi-supervisor] 本仓库 oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T11:46:56.477+08:00 INFO  [oi-supervisor] [oi-supervisor] oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T11:46:56.501+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials []
+2026-12-20T11:46:56.502+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers {"collection_id":null,"starts_at":null,"ends_at":null,"promotions":[],"help_center_article_id":null}
+2026-12-20T11:46:56.502+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/collectibles-marketing?platform=0 {"marketings":{"0":{"type":4,"version":112,"title":"Avengers: Doomsday","body":"Doomsday is coming. Are you ready? © 2026 MARVEL.","asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/057047558201f77c4b18e8839a0cb8177c012588cab7ce291c262b6572fbeba2","dismissible_content":422,"ref_target_background":{"style":{"resting":{"light":null,"dark":null},"hovered":{"light":null,"dark":null}},"asset":{"resting":{"light":null,"dark":null},"hovered":{"light":"https://cdn.discordapp.com/media/v1/collectibles-shop/77d50e1cca9ed8832a1ad46e632fe06f39a5ecbd123848483f7271f1cbef268f","dark":"https://cdn.discordapp.com/media/v1/collectibles-shop/77d50e1cca9ed8832a1ad46e632fe06f39a5ecbd123848483f7271f1cbef268f"}}},"show_hover_gradient":true},"2":{"type":2,"version":112,"title":"Give your profile a fresh look","body":"Check out the latest Avatar Decorations, Nameplates, Profile Effects, and Profile Frames in the Shop.","asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/793148d58f5126ac9bfd6d13fcd2549470d9223173823ee5005968ddb89f25c8","popout_asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/02d7874003e7113ede42b2956f9ebb92f41055a9a3b37c823d56330fb97413ef","revert_text_color":true}}}
+2026-12-20T11:46:56.502+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/1158877933042143272 {"capabilities":7}
+2026-12-20T11:46:56.550+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true {"message":"Unknown Saved Messages","code":10133}
+2026-12-20T11:46:56.592+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/partner-sdk/storefront-config {"promotional_sku_ids":[],"promotion_end_datetime":null,"storefronts":[{"guild_id":"1193841000108531764","application_id":"1346069614634864772","game_id":"1314395942253756416","collectibles_shop_navigation_enabled":true,"excluded_platforms":["playstation"],"disable_mobile_account_linking":false,"promotion_end_datetime":"2026-09-18T18:00:00+00:00"},{"guild_id":"560127830160048128","application_id":"1288512934112264234","game_id":"1402418594532298837","collectibles_shop_navigation_enabled":true,"excluded_platforms":["playstation","xbox"],"disable_mobile_account_linking":true,"promotion_end_datetime":"2026-09-04T18:00:00+00:00"},{"guild_id":"187363008610041857","application_id":"614380482620293151","game_id":"1402418571715543120","collectibles_shop_navigation_enabled":true,"excluded_platforms":["amazon kids+","apple arcade","netflix","playstation","switch","xbox"],"disable_mobile_account_linking":false,"promotion_end_datetime":"2026-09-01T00:00:00+00:00"}],"announcement_modal_config":{"version":0,"application_id":0},"game_shop_template":null}
+2026-12-20T11:46:56.592+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/content-inventory/users/@me?for_game_profile=false&feature=inbox {"request_id":"bfd746011b3c4e5793db79a9cdc8b872","entries":[],"unranked_game_entries":[],"entries_hash":0,"expired_at":"2026-12-20T04:00:50.195000+00:00","refresh_stale_inbox_after_ms":30000,"refresh_token":"eyJjcmVhdGVkX2F0IjogIjIwMjYtMTItMjBUMDM6NDY6NTYuNDY3NjkyKzAwOjAwIiwgImNvbnRlbnRfaGFzaCI6ICI0N0RFUXBqOEhCU2ErL1RJbVcrNUpDZXVRZVJrbTVOTXBKV1pHM2hTdUZVPSJ9","wait_ms_until_next_fetch":833742}
+2026-12-20T19:24:37.262+08:00 INFO  [telegram-live-store] Telegram live SQLite: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/telegram-live.sqlite
+2026-12-20T19:24:37.286+08:00 INFO  [store] 连接 MySQL 127.0.0.1:3306 库=discord_collector …
+2026-12-20T19:24:37.348+08:00 INFO  [store] 表 frames / discord_* / community_* / twitter_seen_tweets / community_feed_* 就绪
+2026-12-20T19:24:37.351+08:00 INFO  [store] 社区 SQLite 就绪: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/community.sqlite
+2026-12-20T19:24:37.351+08:00 INFO  [telegram-push] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.351+08:00 INFO  [telegram-push] [telegram-push] 已启用 debounce=5000ms realtime=无
+2026-12-20T19:24:37.352+08:00 INFO  [webhook-forward] Webhook 转发代理(Node): http://127.0.0.1:7890
+2026-12-20T19:24:37.352+08:00 INFO  [webhook-forward] 已加载 3 条映射，监听频道: 1444964635068338270, 1444964660448198687
+2026-12-20T19:24:37.352+08:00 INFO  [system-telegram] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.354+08:00 INFO  [ui-server] Bitget 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890
+2026-12-20T19:24:37.354+08:00 INFO  [ui-server] WEEX 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890（参数与 Bitget 共用）
+2026-12-20T19:24:37.356+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.356+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.356+08:00 INFO  [signal] [kolvip-top10-tg] 信号卡片镜像 chat=-1004364826383 channels=kolvip-scan-39,1444962439471955989,kolvip-scan-31,kolvip-scan-27,kolvip-scan-43,kolvip-scan-29,kolvip-scan-32,1444962339743989843,kolvip-scan-33,kolvip-scan-13,kolvip-scan-9,1444967547169669160,kolvip-scan-14,1444963929393729686,1444963405185159238,1562351038277619783,kolvip-scan-35,kolvip-scan-30,kolvip-scan-44,kolvip-scan-59
+2026-12-20T19:24:37.356+08:00 INFO  [card-archive] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.356+08:00 INFO  [twitter-cdp] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:24:37.375+08:00 INFO  [yt-archives] YouTube 文稿：JSON 索引加载（列表不阻塞解析/backfill）
+2026-12-20T19:24:37.375+08:00 INFO  [paste-batch] paste-batch: 15s 后首次扫描，之后每 600s 探测新文件 · /Users/maotouying/frontend/code/1.operations/WhisprRT/output → /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/discord-collector/data/paste-parse
+2026-12-20T19:24:38.308+08:00 INFO  [binance-copy-operate-local] cards.db ← /Users/maotouying/frontend/code/1.operations/python-ai-operate/output/signals/cards.db · 12000 行带单卡片
+2026-12-20T19:24:38.348+08:00 INFO  [ui-server] Discord Collector UI  http://127.0.0.1:5178/  |  /cards  |  /fetch  |  /twitter  |  /archives  |  /debug  |  WS ws://127.0.0.1:5178/ws
+2026-12-20T19:24:38.349+08:00 INFO  [card-price] 卡片监控已启动 tick=300000ms | 接近 每5min±5% | 档位检查=每60min | 评估待结算=>16h 每4h | 自动评价=on | 盈利移损提醒=5/10/15/20% | TP1保本=30s | Binance 代理 http://127.0.0.1:7890
+2026-12-20T19:24:38.352+08:00 INFO  [range-entry] 区间入场待触发已恢复 3 笔（/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/range-entry-pending.json）
+2026-12-20T19:24:38.354+08:00 INFO  [kolvip-cdp] 模拟浏览已启动：日间 1–3 次/小时，夜间 0–1 次/小时（Asia/Hong_Kong 23:00–8:00），动作 top1、top2、channel1、channel2
+2026-12-20T19:24:38.355+08:00 INFO  [kolvip-cdp] 模拟浏览：下次约 2357s 后（日间，香港时区 Asia/Hong_Kong）
+2026-12-20T19:24:38.355+08:00 INFO  [kolvip-cdp] 巨鲸已启动 mode=api ws=on 列表兜底 3–10 次/小时随机 精选=8（启动不整表拉取，实时靠 WS）
+2026-12-20T19:24:38.355+08:00 INFO  [kolvip-backfill] 巨鲸回溯已启动 days=7 shadow=false allChannels=false
+2026-12-20T19:24:38.359+08:00 INFO  [ui-server] [api] /api/cards /api/v1/cards /api/discord/signal-cards（debugMode=true）
+2026-12-20T19:24:38.359+08:00 INFO  [ui-server] 跟单信号源=kolvip（SIGNAL_INGEST_SOURCE）；Discord 信号频道 11 个仅入库/Show，不建卡
+2026-12-20T19:24:38.359+08:00 INFO  [ui-server] CDP 附加: http://127.0.0.1:9222 — 保活/断页恢复频道 https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:24:38.359+08:00 INFO  [cdp] connectOverCDP: http://127.0.0.1:9222（监听你在该 Chrome 里打开/刷新的页面上的 WS；断线自动重连）
+2026-12-20T19:24:38.360+08:00 INFO  [telegram-supervisor] [telegram-supervisor] collect:ui 已启动，正在重启 listen.py（随主进程刷新 Telethon 连接）…
+2026-12-20T19:24:38.422+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已 SIGTERM listen.py pid=36051
+2026-12-20T19:24:38.426+08:00 INFO  [twitter-cdp] Twitter CDP 已启动 port=9222 enabled=true lists=0
+2026-12-20T19:24:38.432+08:00 INFO  [paste-batch] paste-batch: 已监听目录变更 /Users/maotouying/frontend/code/1.operations/WhisprRT/output
+2026-12-20T19:24:38.435+08:00 INFO  [card-sink] 卡片外送 WebSocket 已连接 ws://127.0.0.1:8765/ws/cards
+2026-12-20T19:24:38.440+08:00 WARN  [binance-copy-pnl-snapshot] 快照拉取 Operate 失败，仅本地库: HTTP 503
+2026-12-20T19:24:38.488+08:00 INFO  [cdp] CDP 已解析浏览器端点 ws://127.0.0.1:9222/devtools/browser/4e281d31-45ad-4a6c-997a-781a39aad69c
+2026-12-20T19:24:40.331+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已拉起 listen.py (/Users/maotouying/frontend/code/1.operations/auto-script/telegram/venv/bin/python) | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/logs/telegram-listen.log
+2026-12-20T19:24:40.338+08:00 INFO  [oi-supervisor] [oi-supervisor] collect:ui 已启动，正在重启 oi_mornitor（随主进程加载最新代码）…
+2026-12-20T19:24:40.432+08:00 WARN  [oi-supervisor] [oi-supervisor] 已 SIGTERM 占用 :8765 的进程 pid=7199
+2026-12-20T19:24:43.317+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=||||1797161080445|1797765880445|400… count=400 maxId=2009541
+2026-12-20T19:24:43.328+08:00 INFO  [oi-supervisor] [oi-supervisor] 已拉起 oi_mornitor (/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/venv/bin/python run.py --backend-only) → http://127.0.0.1:8765 | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/data/oi-supervisor.log
+2026-12-20T19:24:43.329+08:00 INFO  [telegram-supervisor] [telegram-supervisor] listen.py 已由本进程托管
+2026-12-20T19:24:43.329+08:00 INFO  [telegram-supervisor] [telegram-supervisor] telegram listen 已在线（后台常驻，与 /telegram 页面无关）
+2026-12-20T19:24:43.470+08:00 INFO  [cdp] 已在 0 个标签页上启用监听。保活频道: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:24:43.471+08:00 INFO  [cdp] CDP 在已有标签打开频道 https://discord.com/channels/1444959079209504831/1444980855616573526 → https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:24:43.493+08:00 INFO  [cdp] CDP 保活静默刷新已启用：每 300s 在已有 Discord 标签上刷新 https://discord.com/channels/1444959079209504831/1444962339743989843（不会新开标签、不抢焦点）
+2026-12-20T19:24:43.494+08:00 INFO  [system-telegram] [system-telegram] CDP 已连接，已跳过 Telegram 成功通知
+2026-12-20T19:24:43.494+08:00 INFO  [webhook-forward] Webhook 转发已绑定 Playwright APIRequest（非页面 fetch，避免 50067）
+2026-12-20T19:24:43.494+08:00 INFO  [channel-rotate] [channel-rotate] 已启用：每次只切 1 个信号频道，间隔约 10 分钟（40s 后首次）
+2026-12-20T19:24:43.494+08:00 INFO  [ui-server] CDP 就绪（#1），已挂载  个标签页
+2026-12-20T19:24:43.509+08:00 INFO  [cdp] CDP Visibility 保活已注入: chrome://new-tab-page/
+2026-12-20T19:24:43.509+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: chrome://new-tab-page/
+2026-12-20T19:24:43.509+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: chrome://new-tab-page/
+2026-12-20T19:24:43.509+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://rili.jin10.com/
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://rili.jin10.com/
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://rili.jin10.com/
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:24:43.510+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:24:44.956+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T19:24:44.966+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T19:25:13.791+08:00 INFO  [telegram-live-store] Telegram live SQLite: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/telegram-live.sqlite
+2026-12-20T19:25:13.801+08:00 INFO  [store] 连接 MySQL 127.0.0.1:3306 库=discord_collector …
+2026-12-20T19:25:13.882+08:00 INFO  [store] 表 frames / discord_* / community_* / twitter_seen_tweets / community_feed_* 就绪
+2026-12-20T19:25:13.884+08:00 INFO  [store] 社区 SQLite 就绪: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/community.sqlite
+2026-12-20T19:25:13.885+08:00 INFO  [telegram-push] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.885+08:00 INFO  [telegram-push] [telegram-push] 已启用 debounce=5000ms realtime=无
+2026-12-20T19:25:13.885+08:00 INFO  [webhook-forward] Webhook 转发代理(Node): http://127.0.0.1:7890
+2026-12-20T19:25:13.885+08:00 INFO  [webhook-forward] 已加载 3 条映射，监听频道: 1444964635068338270, 1444964660448198687
+2026-12-20T19:25:13.885+08:00 INFO  [system-telegram] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.887+08:00 INFO  [ui-server] Bitget 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890
+2026-12-20T19:25:13.887+08:00 INFO  [ui-server] WEEX 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890（参数与 Bitget 共用）
+2026-12-20T19:25:13.889+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.889+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.889+08:00 INFO  [signal] [kolvip-top10-tg] 信号卡片镜像 chat=-1004364826383 channels=kolvip-scan-39,1444962439471955989,kolvip-scan-31,kolvip-scan-27,kolvip-scan-43,kolvip-scan-29,kolvip-scan-32,1444962339743989843,kolvip-scan-33,kolvip-scan-13,kolvip-scan-9,1444967547169669160,kolvip-scan-14,1444963929393729686,1444963405185159238,1562351038277619783,kolvip-scan-35,kolvip-scan-30,kolvip-scan-44,kolvip-scan-59
+2026-12-20T19:25:13.889+08:00 INFO  [card-archive] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.889+08:00 INFO  [twitter-cdp] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T19:25:13.907+08:00 INFO  [yt-archives] YouTube 文稿：JSON 索引加载（列表不阻塞解析/backfill）
+2026-12-20T19:25:13.907+08:00 INFO  [paste-batch] paste-batch: 15s 后首次扫描，之后每 600s 探测新文件 · /Users/maotouying/frontend/code/1.operations/WhisprRT/output → /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/discord-collector/data/paste-parse
+2026-12-20T19:25:14.831+08:00 INFO  [binance-copy-operate-local] cards.db ← /Users/maotouying/frontend/code/1.operations/python-ai-operate/output/signals/cards.db · 12000 行带单卡片
+2026-12-20T19:25:14.873+08:00 INFO  [ui-server] Discord Collector UI  http://127.0.0.1:15178/  |  /cards  |  /fetch  |  /twitter  |  /archives  |  /debug  |  WS ws://127.0.0.1:15178/ws
+2026-12-20T19:25:14.898+08:00 INFO  [card-price] 卡片监控已启动 tick=300000ms | 接近 每5min±5% | 档位检查=每60min | 评估待结算=>16h 每4h | 自动评价=on | 盈利移损提醒=5/10/15/20% | TP1保本=30s | Binance 代理 http://127.0.0.1:7890
+2026-12-20T19:25:14.900+08:00 INFO  [range-entry] 区间入场待触发已恢复 3 笔（/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/range-entry-pending.json）
+2026-12-20T19:25:14.903+08:00 INFO  [kolvip-cdp] 模拟浏览已启动：日间 1–3 次/小时，夜间 0–1 次/小时（Asia/Hong_Kong 23:00–8:00），动作 top1、top2、channel1、channel2
+2026-12-20T19:25:14.903+08:00 INFO  [kolvip-cdp] 模拟浏览：下次约 1798s 后（日间，香港时区 Asia/Hong_Kong）
+2026-12-20T19:25:14.903+08:00 INFO  [kolvip-cdp] 巨鲸已启动 mode=api ws=on 列表兜底 3–10 次/小时随机 精选=8（启动不整表拉取，实时靠 WS）
+2026-12-20T19:25:14.903+08:00 INFO  [kolvip-backfill] 巨鲸回溯已启动 days=7 shadow=false allChannels=false
+2026-12-20T19:25:14.905+08:00 INFO  [ui-server] [api] /api/cards /api/v1/cards /api/discord/signal-cards（debugMode=true）
+2026-12-20T19:25:14.905+08:00 INFO  [ui-server] 跟单信号源=kolvip（SIGNAL_INGEST_SOURCE）；Discord 信号频道 11 个仅入库/Show，不建卡
+2026-12-20T19:25:14.905+08:00 INFO  [ui-server] CDP 附加: http://127.0.0.1:9222 — 保活/断页恢复频道 https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:25:14.905+08:00 INFO  [cdp] connectOverCDP: http://127.0.0.1:9222（监听你在该 Chrome 里打开/刷新的页面上的 WS；断线自动重连）
+2026-12-20T19:25:14.905+08:00 INFO  [telegram-supervisor] [telegram-supervisor] collect:ui 已启动，正在重启 listen.py（随主进程刷新 Telethon 连接）…
+2026-12-20T19:25:14.970+08:00 INFO  [twitter-cdp] Twitter CDP 已启动 port=9222 enabled=true lists=0
+2026-12-20T19:25:14.970+08:00 WARN  [card-sink] 卡片外送 WebSocket 错误: connect ECONNREFUSED 127.0.0.1:8765
+2026-12-20T19:25:14.978+08:00 INFO  [paste-batch] paste-batch: 已监听目录变更 /Users/maotouying/frontend/code/1.operations/WhisprRT/output
+2026-12-20T19:25:14.982+08:00 WARN  [binance-copy-sig-sync] 币安带单配置读取失败: HTTP 503
+2026-12-20T19:25:14.983+08:00 WARN  [binance-copy-pnl-snapshot] 快照拉取 Operate 失败，仅本地库: HTTP 503
+2026-12-20T19:25:15.006+08:00 WARN  [oi-supervisor] [oi-supervisor] http://127.0.0.1:8765 未响应，正在拉起…
+2026-12-20T19:25:15.006+08:00 INFO  [oi-supervisor] [oi-supervisor] 正在拉起 oi_mornitor…
+2026-12-20T19:25:15.098+08:00 INFO  [cdp] CDP 已解析浏览器端点 ws://127.0.0.1:9222/devtools/browser/4e281d31-45ad-4a6c-997a-781a39aad69c
+2026-12-20T19:25:16.928+08:00 WARN  [binance-copy-sig-sync] Operate cards last_180d: HTTP 503
+2026-12-20T19:25:16.931+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已拉起 listen.py (/Users/maotouying/frontend/code/1.operations/auto-script/telegram/venv/bin/python) | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/logs/telegram-listen.log
+2026-12-20T19:25:16.931+08:00 INFO  [oi-supervisor] [oi-supervisor] 已拉起 oi_mornitor (/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/venv/bin/python run.py --backend-only) → http://127.0.0.1:8765 | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/data/oi-supervisor.log
+2026-12-20T19:25:16.938+08:00 WARN  [binance-copy-sig-sync] Operate cards last_90d: HTTP 503
+2026-12-20T19:25:16.942+08:00 WARN  [binance-copy-sig-sync] Operate cards last_30d: HTTP 503
+2026-12-20T19:25:16.950+08:00 WARN  [binance-copy-sig-sync] Operate cards last_7d: HTTP 503
+2026-12-20T19:25:17.885+08:00 INFO  [binance-copy-operate-local] cards.db ← /Users/maotouying/frontend/code/1.operations/python-ai-operate/output/signals/cards.db · 12000 行带单卡片
+2026-12-20T19:25:17.986+08:00 INFO  [binance-copy-sig-sync] 币安带单合并池 · Operate 0 + 本地 12000 → 12000
+2026-12-20T19:25:18.819+08:00 INFO  [cdp] 已在 0 个标签页上启用监听。保活频道: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:25:18.834+08:00 INFO  [cdp] CDP 在已有标签打开频道 https://discord.com/channels/1444959079209504831/1444980855616573526 → https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:25:18.863+08:00 INFO  [cdp] CDP 保活静默刷新已启用：每 300s 在已有 Discord 标签上刷新 https://discord.com/channels/1444959079209504831/1444962339743989843（不会新开标签、不抢焦点）
+2026-12-20T19:25:18.864+08:00 INFO  [system-telegram] [system-telegram] CDP 已连接，已跳过 Telegram 成功通知
+2026-12-20T19:25:18.864+08:00 INFO  [webhook-forward] Webhook 转发已绑定 Playwright APIRequest（非页面 fetch，避免 50067）
+2026-12-20T19:25:18.864+08:00 INFO  [channel-rotate] [channel-rotate] 已启用：每次只切 1 个信号频道，间隔约 10 分钟（40s 后首次）
+2026-12-20T19:25:18.864+08:00 INFO  [ui-server] CDP 就绪（#1），已挂载  个标签页
+2026-12-20T19:25:18.870+08:00 INFO  [cdp] CDP Visibility 保活已注入: chrome://new-tab-page/
+2026-12-20T19:25:18.870+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: chrome://new-tab-page/
+2026-12-20T19:25:18.870+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: chrome://new-tab-page/
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://rili.jin10.com/
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://rili.jin10.com/
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://rili.jin10.com/
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.binance.com/zh-CN/square/trends
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:25:18.871+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T19:25:19.431+08:00 INFO  [telegram-supervisor] [telegram-supervisor] listen.py 已由本进程托管
+2026-12-20T19:25:19.434+08:00 INFO  [telegram-supervisor] [telegram-supervisor] telegram listen 已在线（后台常驻，与 /telegram 页面无关）
+2026-12-20T19:25:20.224+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T19:25:20.241+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T19:25:20.345+08:00 INFO  [kolvip-cdp] 巨鲸 WS 已连接（token=cdp-localStorage）
+2026-12-20T19:25:20.438+08:00 INFO  [oi-supervisor] [oi-supervisor] 本仓库 oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T19:25:20.438+08:00 INFO  [oi-supervisor] [oi-supervisor] oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T19:25:20.828+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T19:25:20.829+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T19:25:20.829+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T19:25:20.863+08:00 INFO  [kolvip-cdp] 巨鲸频道目录已同步 108 个（精选 8）
+2026-12-20T19:25:22.590+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials
+2026-12-20T19:25:22.592+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/collectibles-marketing?platform=0
+2026-12-20T19:25:22.592+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/1158877933042143272
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356875988589740042
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356877880938070016
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/games/detectable/exclusions
+2026-12-20T19:25:22.593+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/partner-sdk/storefront-config
+2026-12-20T19:25:22.594+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/content-inventory/users/@me?for_game_profile=false&feature=inbox
+2026-12-20T19:25:22.676+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/games/detectable/exclusions {"executables":["brocrashreporter.exe","config.exe","crashreportclient.exe","crosshairx.exe","dxsetup.exe","eaanticheat.gameservicelauncher.exe","eaanticheat.installer.exe","easyanticheat_setup.exe","gamerangeroemsetup.exe","install.exe","launcher.exe","launcherpatcher.exe","modlauncher.exe","pbsetup.exe","proxyinstallshield.exe","radiant_modtools.exe","rockstar-games-launcher.exe","sharex.exe","start_protected_game.exe","ue4prereqsetup_x64.exe","ueprereqsetup_x64.exe","ui32.exe","unitycrashhandler64.exe","vrmonitor.exe","wallpaper64.exe"],"patterns":["vcredist.*\\.exe$"]}
+2026-12-20T19:25:22.810+08:00 INFO  [system-telegram] [telegram] content:
+📈 盈利提醒 · 上移止损
+卡片 #1842754 · MMTUSDT 做空
+价格变动已达 10% 阶梯（当前 +11.52%，不含杠杆）
+入场 0.1641 · 现价 0.1452
+（20x 时保证金盈亏 +230.35% (@20x)，仅供参考）
+👉 建议止损上移至保本或小幅锁利
+标题: MMT short
+来源: python-ai-operate:binance
+2026-12-20T19:25:22.810+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_post cardId=? channelId=? detail=http://127.0.0.1:8000/api/telegram/send chatId=-1003553674177
+2026-12-20T19:25:22.905+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials []
+2026-12-20T19:25:22.906+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/collectibles-marketing?platform=0 {"marketings":{"0":{"type":4,"version":112,"title":"Avengers: Doomsday","body":"Doomsday is coming. Are you ready? © 2026 MARVEL.","asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/057047558201f77c4b18e8839a0cb8177c012588cab7ce291c262b6572fbeba2","dismissible_content":422,"ref_target_background":{"style":{"resting":{"light":null,"dark":null},"hovered":{"light":null,"dark":null}},"asset":{"resting":{"light":null,"dark":null},"hovered":{"light":"https://cdn.discordapp.com/media/v1/collectibles-shop/77d50e1cca9ed8832a1ad46e632fe06f39a5ecbd123848483f7271f1cbef268f","dark":"https://cdn.discordapp.com/media/v1/collectibles-shop/77d50e1cca9ed8832a1ad46e632fe06f39a5ecbd123848483f7271f1cbef268f"}}},"show_hover_gradient":true},"2":{"type":2,"version":112,"title":"Give your profile a fresh look","body":"Check out the latest Avatar Decorations, Nameplates, Profile Effects, and Profile Frames in the Shop.","asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/793148d58f5126ac9bfd6d13fcd2549470d9223173823ee5005968ddb89f25c8","popout_asset":"https://cdn.discordapp.com/media/v1/collectibles-shop/02d7874003e7113ede42b2956f9ebb92f41055a9a3b37c823d56330fb97413ef","revert_text_color":true}}}
+2026-12-20T19:25:22.906+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356877880938070016 {"capabilities":7}
+2026-12-20T19:25:22.906+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true {"message":"Unknown Saved Messages","code":10133}
+2026-12-20T19:25:22.906+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/partner-sdk/storefront-config {"promotional_sku_ids":[],"promotion_end_datetime":null,"storefronts":[{"guild_id":"1193841000108531764","application_id":"1346069614634864772","game_id":"1314395942253756416","collectibles_shop_navigation_enabled":true,"excluded_platforms":["playstation"],"disable_mobile_account_linking":false,"promotion_end_datetime":"2026-09-18T18:00:00+00:00"},{"guild_id":"560127830160048128","application_id":"1288512934112264234","game_id":"1402418594532298837","collectibles_shop_navigation_enabled":true,"excluded_platforms":["playstation","xbox"],"disable_mobile_account_linking":true,"promotion_end_datetime":"2026-09-04T18:00:00+00:00"},{"guild_id":"187363008610041857","application_id":"614380482620293151","game_id":"1402418571715543120","collectibles_shop_navigation_enabled":true,"excluded_platforms":["amazon kids+","apple arcade","netflix","playstation","switch","xbox"],"disable_mobile_account_linking":false,"promotion_end_datetime":"2026-09-01T00:00:00+00:00"}],"announcement_modal_config":{"version":0,"application_id":0},"game_shop_template":null}
+2026-12-20T19:25:22.915+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356875988589740042 {"capabilities":7}
+2026-12-20T19:25:22.935+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers {"collection_id":null,"starts_at":null,"ends_at":null,"promotions":[],"help_center_article_id":null}
+2026-12-20T19:25:22.982+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/content-inventory/users/@me?for_game_profile=false&feature=inbox {"request_id":"272b4bbd077a43569dd8d2c3b07f64f8","entries":[],"unranked_game_entries":[],"entries_hash":0,"expired_at":"2026-12-20T11:30:50.195000+00:00","refresh_stale_inbox_after_ms":30000,"refresh_token":"eyJjcmVhdGVkX2F0IjogIjIwMjYtMTItMjBUMTE6MjU6MjIuODU2NjIyKzAwOjAwIiwgImNvbnRlbnRfaGFzaCI6ICI0N0RFUXBqOEhCU2ErL1RJbVcrNUpDZXVRZVJrbTVOTXBKV1pHM2hTdUZVPSJ9","wait_ms_until_next_fetch":327340}
+2026-12-20T19:25:23.980+08:00 INFO  [card-sink] 卡片外送 WebSocket 已连接 ws://127.0.0.1:8765/ws/cards
+2026-12-20T19:25:27.283+08:00 WARN  [system-telegram] [telegram] HTTP 网关失败: HTTP 502: {"detail":"Telegram sendMessage 失败: 'Unauthorized'"}，尝试 Bot API
+2026-12-20T19:25:28.910+08:00 INFO  [paste-batch] paste-batch[startup]: 共 36 · 新解析 0 · 跳过 36 · 失败 0
+2026-12-20T19:25:29.074+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_ok cardId=? channelId=? detail=bot_api chatId=-1003553674177
+2026-12-20T19:25:29.074+08:00 INFO  [system-telegram] [system-telegram] 已推送 kind=card_profit_trail_10
+2026-12-20T19:25:29.074+08:00 INFO  [card-price] 盈利移损提醒 #1842754 MMTUSDT 阶梯10% 涨跌=+11.52%%
+2026-12-20T19:25:29.079+08:00 INFO  [card-price] 盈利移损提醒 #1842753 MMTUSDT 阶梯10% 涨跌=+11.89%%
+2026-12-20T19:25:29.085+08:00 INFO  [card-price] 盈利移损提醒 #1837021 MMTUSDT 阶梯10% 涨跌=+11.68%%
+2026-12-20T19:25:29.096+08:00 INFO  [card-price] 盈利移损提醒 #1825559 MMTUSDT 阶梯10% 涨跌=+11.84%%
+2026-12-20T19:25:29.107+08:00 INFO  [card-price] 盈利移损提醒 #1814115 MMTUSDT 阶梯10% 涨跌=+10.65%%
+2026-12-20T19:25:29.112+08:00 INFO  [card-price] 盈利移损提醒 #1814114 MMTUSDT 阶梯10% 涨跌=+11.84%%
+2026-12-20T19:25:29.116+08:00 INFO  [card-price] 盈利移损提醒 #1814113 MMTUSDT 阶梯10% 涨跌=+11.30%%
+2026-12-20T19:25:29.119+08:00 INFO  [card-price] 盈利移损提醒 #1808393 MMTUSDT 阶梯10% 涨跌=+11.08%%
+2026-12-20T19:25:29.123+08:00 INFO  [card-price] 盈利移损提醒 #1808392 MMTUSDT 阶梯10% 涨跌=+11.52%%
+2026-12-20T19:25:29.150+08:00 INFO  [system-telegram] [telegram] content:
+📈 盈利提醒 · 上移止损
+卡片 #1779798 · MMTUSDT 做空
+价格变动已达 15% 阶梯（当前 +17.03%，不含杠杆）
+入场 0.175 · 现价 0.1452
+（20x 时保证金盈亏 +340.57% (@20x)，仅供参考）
+👉 建议阶梯上移止损，锁定部分浮盈
+标题: MMT short
+来源: python-ai-operate:binance
+2026-12-20T19:25:29.150+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_post cardId=? channelId=? detail=http://127.0.0.1:8000/api/telegram/send chatId=-1003553674177
+2026-12-20T19:25:31.554+08:00 WARN  [system-telegram] [telegram] HTTP 网关失败: HTTP 502: {"detail":"Telegram sendMessage 失败: 'Unauthorized'"}，尝试 Bot API
+2026-12-20T19:25:32.536+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_ok cardId=? channelId=? detail=bot_api chatId=-1003553674177
+2026-12-20T19:25:32.536+08:00 INFO  [system-telegram] [system-telegram] 已推送 kind=card_profit_trail_15
+2026-12-20T19:25:32.536+08:00 INFO  [card-price] 盈利移损提醒 #1779798 MMTUSDT 阶梯15% 涨跌=+17.03%%
+2026-12-20T19:25:32.545+08:00 INFO  [card-price] 盈利移损提醒 #1779796 MMTUSDT 阶梯15% 涨跌=+16.26%%
+2026-12-20T19:25:32.559+08:00 INFO  [card-price] 盈利移损提醒 #1768373 MMTUSDT 阶梯15% 涨跌=+16.17%%
+2026-12-20T19:25:32.564+08:00 INFO  [card-price] 盈利移损提醒 #1768372 MMTUSDT 阶梯15% 涨跌=+16.21%%
+2026-12-20T19:25:32.567+08:00 INFO  [card-price] 盈利移损提醒 #1768371 MMTUSDT 阶梯15% 涨跌=+15.87%%
+2026-12-20T19:25:32.572+08:00 INFO  [card-price] 盈利移损提醒 #1768370 MMTUSDT 阶梯15% 涨跌=+16.36%%
+2026-12-20T19:25:32.601+08:00 INFO  [card-price] 盈利移损提醒 #1745569 MMTUSDT 阶梯15% 涨跌=+16.02%%
+2026-12-20T19:25:32.614+08:00 INFO  [card-price] 盈利移损提醒 #1739867 MMTUSDT 阶梯15% 涨跌=+16.70%%
+2026-12-20T19:25:32.619+08:00 INFO  [card-price] 盈利移损提醒 #1728495 MMTUSDT 阶梯10% 涨跌=+11.79%%
+2026-12-20T19:25:34.989+08:00 WARN  [card-price] 币安 K 线 Binance klines HTTP 418: {"code":-1003,"msg":"Way too many r（代理 http://127.0.0.1:7890），改走 Bybit/OKX 兜底
+2026-12-20T19:25:35.685+08:00 INFO  [card-price] K线兜底 bybit ETHUSDT 5m n=98
+2026-12-20T19:25:35.844+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=101
+2026-12-20T19:25:36.002+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=103
+2026-12-20T19:25:36.158+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=102
+2026-12-20T19:25:36.317+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=106
+2026-12-20T19:25:36.491+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=121
+2026-12-20T19:25:36.653+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=127
+2026-12-20T19:25:36.810+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=129
+2026-12-20T19:25:36.974+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=134
+2026-12-20T19:25:37.128+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=133
+2026-12-20T19:25:37.292+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=145
+2026-12-20T19:25:37.450+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:37.613+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:37.774+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:37.933+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:38.094+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:38.260+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T19:25:38.422+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=144
+2026-12-20T20:03:35.519+08:00 INFO  [telegram-live-store] Telegram live SQLite: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/telegram-live.sqlite
+2026-12-20T20:03:35.543+08:00 INFO  [store] 连接 MySQL 127.0.0.1:3306 库=discord_collector …
+2026-12-20T20:03:35.614+08:00 INFO  [store] 表 frames / discord_* / community_* / twitter_seen_tweets / community_feed_* 就绪
+2026-12-20T20:03:35.617+08:00 INFO  [store] 社区 SQLite 就绪: /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/community.sqlite
+2026-12-20T20:03:35.617+08:00 INFO  [telegram-push] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.617+08:00 INFO  [telegram-push] [telegram-push] 已启用 debounce=5000ms realtime=无
+2026-12-20T20:03:35.618+08:00 INFO  [webhook-forward] Webhook 转发代理(Node): http://127.0.0.1:7890
+2026-12-20T20:03:35.618+08:00 INFO  [webhook-forward] 已加载 3 条映射，监听频道: 1444964635068338270, 1444964660448198687
+2026-12-20T20:03:35.618+08:00 INFO  [system-telegram] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.620+08:00 INFO  [ui-server] Bitget 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890
+2026-12-20T20:03:35.620+08:00 INFO  [ui-server] WEEX 自动交易 enabled LIVE=实盘 proxy=http://127.0.0.1:7890（参数与 Bitget 共用）
+2026-12-20T20:03:35.622+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.622+08:00 INFO  [signal] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.622+08:00 INFO  [signal] [kolvip-top10-tg] 信号卡片镜像 chat=-1004364826383 channels=kolvip-scan-39,1444962439471955989,kolvip-scan-31,kolvip-scan-27,kolvip-scan-43,kolvip-scan-29,kolvip-scan-32,1444962339743989843,kolvip-scan-33,kolvip-scan-13,kolvip-scan-9,1444967547169669160,kolvip-scan-14,1444963929393729686,1444963405185159238,1562351038277619783,kolvip-scan-35,kolvip-scan-30,kolvip-scan-44,kolvip-scan-59
+2026-12-20T20:03:35.622+08:00 INFO  [card-archive] Discord 信号 Telegram 推送已启用 chat=-1004364826383 label=kolvip-top10-cards transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.622+08:00 INFO  [twitter-cdp] Discord 信号 Telegram 推送已启用 chat=-1003553674177 transport=gateway+bot_fallback bot_api_proxy=on
+2026-12-20T20:03:35.639+08:00 INFO  [yt-archives] YouTube 文稿：JSON 索引加载（列表不阻塞解析/backfill）
+2026-12-20T20:03:35.640+08:00 INFO  [paste-batch] paste-batch: 15s 后首次扫描，之后每 600s 探测新文件 · /Users/maotouying/frontend/code/1.operations/WhisprRT/output → /Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/discord-collector/data/paste-parse
+2026-12-20T20:03:36.574+08:00 INFO  [binance-copy-operate-local] cards.db ← /Users/maotouying/frontend/code/1.operations/python-ai-operate/output/signals/cards.db · 12000 行带单卡片
+2026-12-20T20:03:36.618+08:00 INFO  [ui-server] Discord Collector UI  http://127.0.0.1:15178/  |  /cards  |  /fetch  |  /twitter  |  /archives  |  /debug  |  WS ws://127.0.0.1:15178/ws
+2026-12-20T20:03:36.620+08:00 INFO  [card-price] 卡片监控已启动 tick=300000ms | 接近 每5min±5% | 档位检查=每60min | 评估待结算=>16h 每4h | 自动评价=on | 盈利移损提醒=5/10/15/20% | TP1保本=30s | Binance 代理 http://127.0.0.1:7890
+2026-12-20T20:03:36.623+08:00 INFO  [range-entry] 区间入场待触发已恢复 3 笔（/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/data/range-entry-pending.json）
+2026-12-20T20:03:36.626+08:00 INFO  [kolvip-cdp] 模拟浏览已启动：日间 1–3 次/小时，夜间 0–1 次/小时（Asia/Hong_Kong 23:00–8:00），动作 top1、top2、channel1、channel2
+2026-12-20T20:03:36.626+08:00 INFO  [kolvip-cdp] 模拟浏览：下次约 1742s 后（日间，香港时区 Asia/Hong_Kong）
+2026-12-20T20:03:36.626+08:00 INFO  [kolvip-cdp] 巨鲸已启动 mode=api ws=on 列表兜底 3–10 次/小时随机 精选=8（启动不整表拉取，实时靠 WS）
+2026-12-20T20:03:36.627+08:00 INFO  [kolvip-backfill] 巨鲸回溯已启动 days=7 shadow=false allChannels=false
+2026-12-20T20:03:36.628+08:00 INFO  [ui-server] [api] /api/cards /api/v1/cards /api/discord/signal-cards（debugMode=true）
+2026-12-20T20:03:36.628+08:00 INFO  [ui-server] 跟单信号源=kolvip（SIGNAL_INGEST_SOURCE）；Discord 信号频道 11 个仅入库/Show，不建卡
+2026-12-20T20:03:36.628+08:00 INFO  [ui-server] CDP 附加: http://127.0.0.1:9222 — 保活/断页恢复频道 https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T20:03:36.628+08:00 INFO  [cdp] connectOverCDP: http://127.0.0.1:9222（监听你在该 Chrome 里打开/刷新的页面上的 WS；断线自动重连）
+2026-12-20T20:03:36.629+08:00 INFO  [telegram-supervisor] [telegram-supervisor] collect:ui 已启动，正在重启 listen.py（随主进程刷新 Telethon 连接）…
+2026-12-20T20:03:36.695+08:00 INFO  [twitter-cdp] Twitter CDP 已启动 port=9222 enabled=true lists=0
+2026-12-20T20:03:36.701+08:00 INFO  [paste-batch] paste-batch: 已监听目录变更 /Users/maotouying/frontend/code/1.operations/WhisprRT/output
+2026-12-20T20:03:36.702+08:00 INFO  [card-sink] 卡片外送 WebSocket 已连接 ws://127.0.0.1:8765/ws/cards
+2026-12-20T20:03:36.707+08:00 WARN  [binance-copy-pnl-snapshot] 快照拉取 Operate 失败，仅本地库: HTTP 503
+2026-12-20T20:03:36.755+08:00 INFO  [cdp] CDP 已解析浏览器端点 ws://127.0.0.1:9222/devtools/browser/4e281d31-45ad-4a6c-997a-781a39aad69c
+2026-12-20T20:03:38.619+08:00 INFO  [telegram-supervisor] [telegram-supervisor] 已拉起 listen.py (/Users/maotouying/frontend/code/1.operations/auto-script/telegram/venv/bin/python) | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/logs/telegram-listen.log
+2026-12-20T20:03:38.631+08:00 INFO  [oi-supervisor] [oi-supervisor] collect:ui 已启动，正在重启 oi_mornitor（随主进程加载最新代码）…
+2026-12-20T20:03:38.725+08:00 WARN  [oi-supervisor] [oi-supervisor] 已 SIGTERM 占用 :8765 的进程 pid=36313
+2026-12-20T20:03:39.056+08:00 INFO  [cdp] 已在 0 个标签页上启用监听。保活频道: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T20:03:39.058+08:00 INFO  [cdp] CDP 在已有标签打开频道 https://discord.com/channels/1444959079209504831/1444980855616573526 → https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T20:03:39.092+08:00 INFO  [cdp] CDP 保活静默刷新已启用：每 300s 在已有 Discord 标签上刷新 https://discord.com/channels/1444959079209504831/1444962339743989843（不会新开标签、不抢焦点）
+2026-12-20T20:03:39.092+08:00 INFO  [system-telegram] [system-telegram] CDP 已连接，已跳过 Telegram 成功通知
+2026-12-20T20:03:39.092+08:00 INFO  [webhook-forward] Webhook 转发已绑定 Playwright APIRequest（非页面 fetch，避免 50067）
+2026-12-20T20:03:39.092+08:00 INFO  [channel-rotate] [channel-rotate] 已启用：每次只切 1 个信号频道，间隔约 10 分钟（40s 后首次）
+2026-12-20T20:03:39.092+08:00 INFO  [ui-server] CDP 就绪（#1），已挂载  个标签页
+2026-12-20T20:03:39.105+08:00 INFO  [cdp] CDP Visibility 保活已注入: chrome://new-tab-page/
+2026-12-20T20:03:39.106+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: chrome://new-tab-page/
+2026-12-20T20:03:39.106+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: chrome://new-tab-page/
+2026-12-20T20:03:39.106+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://rili.jin10.com/
+2026-12-20T20:03:39.107+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://rili.jin10.com/
+2026-12-20T20:03:39.107+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://rili.jin10.com/
+2026-12-20T20:03:39.107+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.binance.com/zh-CN/square/trends
+2026-12-20T20:03:39.107+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.binance.com/zh-CN/square/trends
+2026-12-20T20:03:39.107+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.binance.com/zh-CN/square/trends
+2026-12-20T20:03:39.109+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T20:03:39.109+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T20:03:39.109+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://www.okx.com/zh-hans/orbit/topics
+2026-12-20T20:03:39.928+08:00 INFO  [oi-supervisor] [oi-supervisor] 已拉起 oi_mornitor (/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/venv/bin/python run.py --backend-only) → http://127.0.0.1:8765 | log=/Users/maotouying/frontend/code/1.operations/auto-script/discord-collector/oi_mornitor/data/oi-supervisor.log
+2026-12-20T20:03:40.961+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T20:03:40.974+08:00 INFO  [kolvip-cdp] 巨鲸 wtoken 已从 CDP localStorage 读取（http://127.0.0.1:9223，未写入磁盘）
+2026-12-20T20:03:41.091+08:00 INFO  [kolvip-cdp] 巨鲸 WS 已连接（token=cdp-localStorage）
+2026-12-20T20:03:41.119+08:00 INFO  [telegram-supervisor] [telegram-supervisor] listen.py 已由本进程托管
+2026-12-20T20:03:41.119+08:00 INFO  [telegram-supervisor] [telegram-supervisor] telegram listen 已在线（后台常驻，与 /telegram 页面无关）
+2026-12-20T20:03:41.568+08:00 INFO  [cdp] CDP Visibility 保活已注入: https://discord.com/channels/1444959079209504831/1444962339743989843
+2026-12-20T20:03:41.568+08:00 INFO  [cdp] 已挂载页面/网络诊断（实时 sink）: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T20:03:41.568+08:00 INFO  [cdp] 已挂载 Network.webSocketFrameReceived: https://discord.com/channels/1444959079209504831/1444980855616573526
+2026-12-20T20:03:41.752+08:00 INFO  [kolvip-cdp] 巨鲸频道目录已同步 108 个（精选 8）
+2026-12-20T20:03:44.921+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=||||1797163422410|1797768222410|400… count=400 maxId=2009541
+2026-12-20T20:03:44.968+08:00 INFO  [oi-supervisor] [oi-supervisor] 本仓库 oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T20:03:44.968+08:00 INFO  [oi-supervisor] [oi-supervisor] oi_mornitor 已在线 http://127.0.0.1:8765
+2026-12-20T20:03:44.972+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials
+2026-12-20T20:03:44.973+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/collectibles-marketing?platform=0
+2026-12-20T20:03:44.973+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers
+2026-12-20T20:03:44.973+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true
+2026-12-20T20:03:44.973+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/1158877933042143272
+2026-12-20T20:03:44.973+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356875988589740042
+2026-12-20T20:03:44.974+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/clips/autoclips/game-capabilities/356877880938070016
+2026-12-20T20:03:44.974+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/games/detectable/exclusions
+2026-12-20T20:03:44.974+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/partner-sdk/storefront-config
+2026-12-20T20:03:44.974+08:00 INFO  [discord-ingest] [discord-api→] GET https://discord.com/api/v9/content-inventory/users/@me?for_game_profile=false&feature=inbox
+2026-12-20T20:03:44.994+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/games/detectable/exclusions {"executables":["brocrashreporter.exe","config.exe","crashreportclient.exe","crosshairx.exe","dxsetup.exe","eaanticheat.gameservicelauncher.exe","eaanticheat.installer.exe","easyanticheat_setup.exe","gamerangeroemsetup.exe","install.exe","launcher.exe","launcherpatcher.exe","modlauncher.exe","pbsetup.exe","proxyinstallshield.exe","radiant_modtools.exe","rockstar-games-launcher.exe","sharex.exe","start_protected_game.exe","ue4prereqsetup_x64.exe","ueprereqsetup_x64.exe","ui32.exe","unitycrashhandler64.exe","vrmonitor.exe","wallpaper64.exe"],"patterns":["vcredist.*\\.exe$"]}
+2026-12-20T20:03:44.994+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/saved-messages?bookmark_ids=true {"message":"Unknown Saved Messages","code":10133}
+2026-12-20T20:03:44.994+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/collectibles-collection-sequenced-offers {"collection_id":null,"starts_at":null,"ends_at":null,"promotions":[],"help_center_article_id":null}
+2026-12-20T20:03:44.995+08:00 INFO  [discord-ingest] [discord-api] GET https://discord.com/api/v9/users/@me/mfa/webauthn/credentials []
+2026-12-20T20:03:45.130+08:00 INFO  [system-telegram] [telegram] content:
+📈 盈利提醒 · 上移止损
+卡片 #1796958 · INITUSDT 做多
+价格变动已达 20% 阶梯（当前 +20.39%，不含杠杆）
+入场 0.2598711 · 现价 0.31285
+（20x 时保证金盈亏 +407.73% (@20x)，仅供参考）
+👉 可将止损大幅上移，锁定阶梯利润，防深度回吐
+标题: INIT long
+来源: python-ai-operate:binance
+2026-12-20T20:03:45.131+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_post cardId=? channelId=? detail=http://127.0.0.1:8000/api/telegram/send chatId=-1003553674177
+2026-12-20T20:03:45.650+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1006046756625|||1797163425645|1797768225645|80… count=48 maxId=1512201
+2026-12-20T20:03:45.759+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003790448483|||1797163425755|1797768225755|80… count=1 maxId=884572
+2026-12-20T20:03:45.786+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1002666021235|||1797163425783|1797768225783|80… count=17 maxId=1512192
+2026-12-20T20:03:45.822+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001720924085|||1797163425819|1797768225819|80… count=5 maxId=1586427
+2026-12-20T20:03:45.850+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001503727738|||1797163425848|1797768225848|80… count=13 maxId=1512199
+2026-12-20T20:03:45.886+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003938902957|||1797163425883|1797768225883|80… count=1 maxId=644537
+2026-12-20T20:03:45.925+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003962150986|||1797163425923|1797768225923|80… count=3 maxId=1506272
+2026-12-20T20:03:45.955+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001908181865|||1797163425953|1797768225953|80… count=9 maxId=1512194
+2026-12-20T20:03:45.984+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1002355647897|||1797163425982|1797768225982|80… count=7 maxId=1397203
+2026-12-20T20:03:46.016+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004301813730|||1797163426015|1797768226015|80… count=0 maxId=0
+2026-12-20T20:03:46.021+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004387143955|||1797163426020|1797768226020|80… count=0 maxId=0
+2026-12-20T20:03:46.025+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004431244373|||1797163426024|1797768226024|80… count=0 maxId=0
+2026-12-20T20:03:49.823+08:00 WARN  [system-telegram] [telegram] HTTP 网关失败: HTTP 502: {"detail":"Telegram sendMessage 失败: 'Unauthorized'"}，尝试 Bot API
+2026-12-20T20:03:50.643+08:00 INFO  [paste-batch] paste-batch[startup]: 共 36 · 新解析 0 · 跳过 36 · 失败 0
+2026-12-20T20:03:51.996+08:00 INFO  [system-telegram] [signal-pipeline] stage=tg_http_ok cardId=? channelId=? detail=bot_api chatId=-1003553674177
+2026-12-20T20:03:51.997+08:00 INFO  [system-telegram] [system-telegram] 已推送 kind=card_profit_trail_20
+2026-12-20T20:03:51.997+08:00 INFO  [card-price] 盈利移损提醒 #1796958 INITUSDT 阶梯20% 涨跌=+20.39%%
+2026-12-20T20:03:53.516+08:00 WARN  [card-price] 币安 K 线 Binance klines HTTP 418: {"code":-1003,"msg":"Way too many r（代理 http://127.0.0.1:7890），改走 Bybit/OKX 兜底
+2026-12-20T20:03:53.672+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:53.881+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.046+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.212+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.376+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.543+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.723+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=95
+2026-12-20T20:03:54.889+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=94
+2026-12-20T20:03:55.054+08:00 INFO  [card-price] K线兜底 bybit ETHUSDT 5m n=110
+2026-12-20T20:03:55.235+08:00 INFO  [card-price] K线兜底 bybit BTCUSDT 5m n=110
+2026-12-20T20:03:55.405+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=104
+2026-12-20T20:03:55.565+08:00 INFO  [card-price] K线兜底 bybit ETHUSDT 5m n=105
+2026-12-20T20:03:55.729+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=108
+2026-12-20T20:03:55.901+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=110
+2026-12-20T20:03:56.074+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=109
+2026-12-20T20:03:56.241+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=113
+2026-12-20T20:03:56.432+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=128
+2026-12-20T20:03:56.596+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=134
+2026-12-20T20:03:56.765+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=136
+2026-12-20T20:03:56.924+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=141
+2026-12-20T20:03:57.196+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=140
+2026-12-20T20:03:57.349+08:00 INFO  [card-price] K线兜底 bybit ETHUSDT 1m n=999
+2026-12-20T20:03:57.362+08:00 INFO  [card-price] K线兜底 bybit SNDKUSDT 1m n=80
+2026-12-20T20:03:57.362+08:00 INFO  [card-price] K线兜底 bybit CYSUSDT 1m n=40
+2026-12-20T20:03:57.448+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=152
+2026-12-20T20:03:57.450+08:00 INFO  [card-price] K线兜底 bybit EVAAUSDT 1m n=640
+2026-12-20T20:03:57.609+08:00 INFO  [card-price] K线兜底 bybit IDOLUSDT 1m n=10
+2026-12-20T20:03:57.616+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:57.617+08:00 INFO  [card-price] K线兜底 bybit ACEUSDT 1m n=10
+2026-12-20T20:03:57.894+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:58.254+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:58.424+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:58.599+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:58.774+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:58.946+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=151
+2026-12-20T20:03:59.118+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=150
+2026-12-20T20:03:59.390+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=150
+2026-12-20T20:03:59.788+08:00 INFO  [card-price] K线兜底 bybit ETHUSDT 5m n=155
+2026-12-20T20:04:00.377+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=155
+2026-12-20T20:04:00.684+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=158
+2026-12-20T20:04:01.032+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=159
+2026-12-20T20:04:01.410+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=159
+2026-12-20T20:04:01.734+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=158
+2026-12-20T20:04:02.070+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=156
+2026-12-20T20:04:02.391+08:00 INFO  [card-price] K线兜底 bybit INITUSDT 5m n=161
+2026-12-20T20:04:02.526+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=||||1797163442426|1797768242426|400… count=400 maxId=2009541
+2026-12-20T20:04:02.583+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1006046756625|||1797163442581|1797768242581|80… count=48 maxId=1512201
+2026-12-20T20:04:02.622+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003790448483|||1797163442621|1797768242621|80… count=1 maxId=884572
+2026-12-20T20:04:02.652+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1002666021235|||1797163442648|1797768242648|80… count=17 maxId=1512192
+2026-12-20T20:04:02.679+08:00 INFO  [card-price] K线兜底 bybit MMTUSDT 5m n=161
+2026-12-20T20:04:02.692+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001720924085|||1797163442690|1797768242690|80… count=5 maxId=1586427
+2026-12-20T20:04:02.713+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001503727738|||1797163442711|1797768242711|80… count=13 maxId=1512199
+2026-12-20T20:04:02.736+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003938902957|||1797163442734|1797768242734|80… count=1 maxId=644537
+2026-12-20T20:04:02.759+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1003962150986|||1797163442755|1797768242755|80… count=3 maxId=1506272
+2026-12-20T20:04:02.781+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1001908181865|||1797163442778|1797768242778|80… count=9 maxId=1512194
+2026-12-20T20:04:02.803+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1002355647897|||1797163442801|1797768242801|80… count=7 maxId=1397203
+2026-12-20T20:04:02.823+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004301813730|||1797163442822|1797768242822|80… count=0 maxId=0
+2026-12-20T20:04:02.827+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004387143955|||1797163442825|1797768242825|80… count=0 maxId=0
+2026-12-20T20:04:02.831+08:00 INFO  [card-list-cache] 卡片列表缓存重建 key=|-1004431244373|||1797163442829|1797768242829|80… count=0 maxId=0

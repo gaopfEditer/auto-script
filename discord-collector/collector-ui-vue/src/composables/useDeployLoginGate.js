@@ -3,11 +3,10 @@ import { isDeployUi } from "../lib/uiMode.js";
 import { useCommunitySession } from "./useCommunitySession.js";
 
 /**
- * 部署版（线上）登录门：
- * - 默认进入可看左侧频道列表和博主胜率榜单；
- * - 右上角提供登录入口；
- * - 查看频道 / 博主明细（频道详情）需先登录，未登录时提示登录。
- * 本地（local）构建不启用，保持本机免登录。
+ * Show 登录门：
+ * - 未登录时可浏览左侧频道列表与榜单；
+ * - 右侧未登录展示营销静态快照；点榜单/频道选博主时弹登录（deploy 顶栏亦有登录入口）。
+ * - 顶栏登录按钮仅 deploy 构建显示。
  */
 const gateEnabled = isDeployUi();
 const loginDialogOpen = ref(false);
@@ -27,10 +26,8 @@ export function useDeployLoginGate() {
   }
 
   const loggedIn = computed(() => Boolean(session.me.value?.id));
-  /** 部署版且（会话尚未确认 或 未登录）→ 详情需要登录 */
-  const detailLocked = computed(
-    () => gateEnabled && (!sessionReady.value || !loggedIn.value),
-  );
+  /** 会话尚未确认或未登录 → 右侧明细不可见 */
+  const detailLocked = computed(() => !sessionReady.value || !loggedIn.value);
 
   /** @param {string} [reason] */
   function openLoginDialog(reason = "") {
@@ -48,7 +45,6 @@ export function useDeployLoginGate() {
    * @param {string} [reason]
    */
   function requireLogin(reason = "查看频道详情需要先登录") {
-    if (!gateEnabled) return true;
     if (sessionReady.value && loggedIn.value) return true;
     openLoginDialog(reason);
     return false;

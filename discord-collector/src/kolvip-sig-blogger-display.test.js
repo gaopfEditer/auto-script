@@ -205,12 +205,57 @@ test("enrichBloggerDetailForDisplay copy lead cumulative is history + open", () 
   const detail = enrichBloggerDetailForDisplay({
     stat: { sourceTag: "实时带单", count: 2, r: 99, win_rate: 50 },
     history: [
-      { coin: "BTC", status: "done", pnl_pct: 10, r: 5, entry_px: 1, exit_px: 1.1 },
-      { coin: "ETH", status: "done", pnl_pct: -3, r: -2, entry_px: 1, exit_px: 1.03 },
+      {
+        coin: "BTC",
+        lead_id: "1",
+        status: "done",
+        pnl_pct: 10,
+        r: 5,
+        entry_px: 1,
+        exit_px: 1.1,
+        open_notional_u: 100,
+      },
+      {
+        coin: "ETH",
+        lead_id: "1",
+        status: "done",
+        pnl_pct: -3,
+        r: -2,
+        entry_px: 1,
+        exit_px: 1.03,
+        open_notional_u: 100,
+      },
     ],
-    open: [{ coin: "SOL", status: "open", pnl_pct: 5, entry_px: 1, mark_price: 1.05 }],
+    open: [
+      {
+        coin: "SOL",
+        lead_id: "1",
+        status: "open",
+        pnl_pct: 5,
+        entry_px: 1,
+        mark_price: 1.05,
+        open_notional_u: 50,
+      },
+    ],
+    open_notional_meta: { default_open_notional_u: 100 },
   });
-  assert.equal(detail.stat.total_pnl_pct, 12);
+  assert.equal(detail.stat.total_pnl_pct, 9.5);
+  assert.equal(detail.stat.count, 2);
+});
+
+test("copy leg yield uses notional multiple not raw ROE sum", () => {
+  const mean = 100;
+  const hist = [
+    { lead_id: "x", status: "done", pnl_pct: 20, open_notional_u: 5 },
+    { lead_id: "x", status: "done", pnl_pct: 20, open_notional_u: 5 },
+  ];
+  const raw = computeCumulativeReturnPct(hist);
+  const weighted = computeCumulativeReturnPct(hist, {
+    copyWeighted: true,
+    defaultOpenNotionalU: mean,
+  });
+  assert.equal(raw, 40);
+  assert.equal(weighted, 2);
 });
 
 test("reconcileBloggerRowYield fills r from prices when stored zero", () => {
@@ -435,6 +480,74 @@ test("alignPnlSnapshotLatestToOpenRows drops snapshot legs not in open table", (
   );
   assert.equal(aligned.rows.length, 2);
   assert.equal(aligned.total_unrealized_pnl_pct, 15);
+});
+
+test("merge copy small-notional legs within 2h into nearby same-side row", () => {
+  const base = Date.parse("2026-12-10T10:00:00+08:00");
+  const meanU = 1000;
+  const merged = mergeBloggerRowsBySymbolOpenWindow(
+    [
+      {
+        id: "big",
+        lead_id: "L1",
+        coin: "ETH",
+        side: "long",
+        status: "done",
+        pnl_pct: 5,
+        open_notional_u: 800,
+        entry_px: 3000,
+        exit_px: 3150,
+        open_time: new Date(base).toISOString(),
+        close_time: "2026-12-10T11:00:00+08:00",
+      },
+      {
+        id: "tiny",
+        lead_id: "L1",
+        coin: "ETH",
+        side: "long",
+        status: "done",
+        pnl_pct: 0.5,
+        open_notional_u: 150,
+        entry_px: 3010,
+        exit_px: 3025,
+        open_time: new Date(base + 90 * 60_000).toISOString(),
+        close_time: "2026-12-10T11:30:00+08:00",
+      },
+    ],
+    { copyLead: true, defaultOpenNotionalU: meanU },
+  );
+  assert.equal(merged.length, 1);
+  assert.equal(Number(merged[0].merged_leg_count), 2);
+});
+
+test("merge copy micro-scalp cluster to first open not sum of tiny ROEs", () => {
+  const base = Date.parse("2026-12-10T21:20:00+08:00");
+  const lead = "lead-buddy";
+  const shellLeg = (id, minOff, roe, exitPx, closeIso) => ({
+    id,
+    lead_id: lead,
+    coin: "SHELL",
+    side: "long",
+    status: "done",
+    pnl_pct: roe,
+    entry_px: 0.02816,
+    exit_px: exitPx,
+    open_time: new Date(base + minOff * 60_000).toISOString(),
+    close_time: closeIso,
+  });
+  const rows = [
+    shellLeg("m1", 4, 38.71, 0.03906, "2026-12-14T22:28:00+08:00"),
+    shellLeg("m2", 5, 0.69, 0.02922, "2026-12-10T21:51:00+08:00"),
+    shellLeg("m3", 6, 0.84, 0.02878, "2026-12-10T21:31:00+08:00"),
+    shellLeg("m4", 7, -0.64, 0.02849, "2026-12-10T21:25:00+08:00"),
+  ];
+  const merged = mergeBloggerRowsBySymbolOpenWindow(rows, { copyLead: true });
+  assert.equal(merged.length, 1, "micro-scalp legs should merge to one row");
+  assert.equal(Number(merged[0].merged_leg_count), 4);
+  const naiveSum = rows.reduce((s, r) => s + r.pnl_pct, 0);
+  const pnl = Number(merged[0].pnl_pct);
+  assert.ok(Math.abs(pnl - naiveSum) > 5, "must not sum each micro ROE");
+  assert.ok(Math.abs(pnl - 38.71) < 3, "one price-move from first open to last close");
 });
 
 test("applySnapshotPnlToOpenRows matches snapshot by id", () => {

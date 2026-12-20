@@ -36,7 +36,9 @@
     "card-eval:settle-sweep": "node src/card-eval-pending-settle-cli.js",
     "card-eval:settle-scheduled": "node src/card-eval-pending-settle-cli.js --scheduled",
     "card-eval:nightly-maintain": "node src/card-eval-pending-settle-cli.js --scheduled --maintain-stats",
-    "card-eval:settle-symbols": "node src/card-eval-pending-settle-batch.js"
+    "card-eval:settle-symbols": "node src/card-eval-pending-settle-batch.js",
+    "signal-channel:monthly-review": "node scripts/run-signal-channel-monthly-review.mjs",
+    "telegram:refresh-path-mfe-mae": "node scripts/telegram-refresh-path-mfe-mae.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.4",
@@ -48,6 +50,7 @@
     "express": "^4.21.2",
     "multer": "2.2.0",
     "mysql2": "^3.12.0",
+    "nodemailer": "^10.6.7",
     "playwright": "^1.49.0",
     "undici": "^8.5.0",
     "vue": "^3.5.16",

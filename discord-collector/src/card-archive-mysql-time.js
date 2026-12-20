@@ -117,7 +117,8 @@ export function mysqlDatetimeToArchiveIso(raw) {
 }
 
 /**
- * 归档列表 SQL：signal_at 或 created_at 落在上海墙钟时间窗内即命中（无需 join discord_messages）。
+ * 归档列表 SQL：按真实信号/消息时间（signal_at，缺省才用 created_at）落在上海墙钟时间窗。
+ * 回补写入会刷新 created_at，不能单凭入库时间把历史卡算进「今天」。
  * @param {number} fromMs
  * @param {number} toMs
  * @returns {{ sql: string, params: unknown[] } | null}
@@ -127,11 +128,8 @@ export function buildSignalCardArchiveRangeSql(fromMs, toMs) {
   const to = msToMysqlDatetimeShanghai(toMs);
   if (!from || !to) return null;
   return {
-    sql: `(
-      (sc.signal_at IS NOT NULL AND sc.signal_at >= ? AND sc.signal_at <= ?)
-      OR (sc.created_at IS NOT NULL AND sc.created_at >= ? AND sc.created_at <= ?)
-    )`,
-    params: [from, to, from, to],
+    sql: `(COALESCE(sc.signal_at, sc.created_at) >= ? AND COALESCE(sc.signal_at, sc.created_at) <= ?)`,
+    params: [from, to],
   };
 }
 

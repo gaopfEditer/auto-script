@@ -311,7 +311,9 @@ export function createCardArchiveListCache(store, log) {
           cached: true,
         };
       }
-      const newCards = rows.map((r) => archiveCardToClient(r));
+      const newCards = rows
+        .map((r) => archiveCardToClient(r))
+        .filter((c) => archiveCardMatchesListFilters(c, normalized));
       const existingIds = new Set(bucket.cards.map((c) => Number(c.id)));
       /** @type {ReturnType<typeof archiveCardToClient>[]} */
       const appended = [];
@@ -354,7 +356,9 @@ export function createCardArchiveListCache(store, log) {
     }
 
     const rows = (await store.listSignalCards(normalized)) ?? [];
-    const cards = rows.map((r) => archiveCardToClient(r));
+    const cards = rows
+      .map((r) => archiveCardToClient(r))
+      .filter((c) => archiveCardMatchesListFilters(c, normalized));
     const maxId = cards.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0);
     buckets.set(key, {
       filters: { ...normalized },

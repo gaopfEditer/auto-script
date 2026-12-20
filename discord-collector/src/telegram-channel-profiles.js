@@ -34,6 +34,16 @@ export function telegramChatIdsMatch(a, b) {
   return x.replace(/^-/, "") === y.replace(/^-/, "");
 }
 
+/** @param {unknown} sourceRef 如 tg:-1006046756625:355,353 */
+export function telegramChatIdFromSourceRef(sourceRef) {
+  const ref = String(sourceRef ?? "").trim();
+  if (!ref) return "";
+  const m = /^tg:(-?\d{5,22})/i.exec(ref);
+  if (!m) return "";
+  const id = normalizeTelegramChatIdKey(m[1]);
+  return isTelegramGroupChatId(id) ? id : "";
+}
+
 /**
  * 保留调用方写下的 id 文本（含前导 `-100`）。不把负号或 `100` 前缀剥掉。
  * @param {unknown} raw
@@ -134,13 +144,17 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
       "exact"
     );
 
+    let profileOrder = 0;
     for (const [chatId, meta] of Object.entries(raw)) {
       if (CHANNEL_PROFILE_RESERVED_KEYS.has(chatId)) continue;
       if (chatId.startsWith("_comment")) continue;
       if (!isChannelProfileEntry(meta)) continue;
+      const m = /** @type {Record<string, unknown>} */ (meta);
+      if (m.notSet === true) continue;
       const id = normalizeTelegramChatIdKey(chatId);
       if (!id || !/^-?\d{5,22}$/.test(id)) continue;
-      const m = /** @type {Record<string, unknown>} */ (meta);
+      const favorite =
+        m.favorite === true || m.favorite === 1 || m.favorite === "true";
       channels.push({
         chatId: id,
         name: String(m.name ?? m.channelName ?? id).trim() || id,
@@ -148,7 +162,10 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
         main: String(m.main ?? m.mainSenders ?? "").trim(),
         evalSideDefault: String(m.evalSideDefault ?? "").trim() || null,
         evalMessageTpslOnly: m.evalMessageTpslOnly === true,
+        favorite,
+        profileOrder,
       });
+      profileOrder += 1;
     }
 
     return {
@@ -163,6 +180,25 @@ export function readTelegramChannelProfiles(profilesFile = CHANNEL_PROFILES_FILE
   } catch (e) {
     return fail(String(/** @type {Error} */ (e).message ?? e));
   }
+}
+
+/** Show/rank 榜单行：Seven 主群与 VIP 分拆明细 */
+export const TELEGRAM_SEVEN_VIP_BLOGGER_NAME = "Seven-加密貨幣社區-VIP";
+
+/**
+ * @param {string} name Show/rank 博主名
+ * @param {string} [profilesFile]
+ */
+export function findTelegramChannelProfileByBloggerName(name, profilesFile) {
+  const n = String(name ?? "").trim();
+  if (!n) return null;
+  const { channels } = readTelegramChannelProfiles(profilesFile);
+  const hit = channels.find((c) => String(c.name || "").trim() === n);
+  if (hit) return hit;
+  if (n === TELEGRAM_SEVEN_VIP_BLOGGER_NAME) {
+    return channels.find((c) => String(c.name || "").trim() === "Seven-加密貨幣社區") ?? null;
+  }
+  return null;
 }
 
 /**

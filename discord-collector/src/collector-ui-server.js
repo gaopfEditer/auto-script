@@ -38,7 +38,7 @@ import {
   isForwardableFramePayload,
 } from "./ws-noise-filter.js";
 import { createLogger, setLogLevel } from "./logger.js";
-import { hashBuffer, tryOpenStore } from "./store.js";
+import { hashBuffer, tryOpenStore, tryOpenStoreWithRetry } from "./store.js";
 import { findFreePortNear, killListenersOnPort } from "../scripts/kill-port.mjs";
 import { startOiSupervisor } from "../scripts/oi-supervisor.mjs";
 import { startContentSupervisor } from "../scripts/content-supervisor.mjs";
@@ -78,6 +78,7 @@ import { createKolvipCdpService } from "./kolvip-cdp-service.js";
 import { createKolvipBackfillService } from "./kolvip-cdp-backfill.js";
 import { registerKolvipCdpRoutes } from "./kolvip-cdp-api.js";
 import { registerKolvipSigRoutes } from "./kolvip-sig-api.js";
+import { registerSignalChannelProfileRoutes } from "./signal-channel-profile-api.js";
 import { registerCopyAutotradeRoutes } from "./binance-copy-autotrade.js";
 import {
   bindCopyCardsArchiveService,
@@ -244,7 +245,32 @@ async function main() {
   }
 
   const storeLog = createLogger("store");
-  const { store, offline: mysqlOffline, hint: mysqlHint } = await tryOpenStore(config.mysql, storeLog);
+  const opened = await tryOpenStoreWithRetry(config.mysql, storeLog, { attempts: 20, delayMs: 2000 });
+  let activeStore = opened.store;
+  let mysqlOffline = opened.offline;
+  let mysqlHint = opened.hint;
+  const store = new Proxy(Object.create(null), {
+    get(_target, prop) {
+      if (prop === "offline") return mysqlOffline || Boolean(activeStore?.offline);
+      const value = activeStore?.[prop];
+      return typeof value === "function" ? value.bind(activeStore) : value;
+    },
+    has(_target, prop) {
+      return prop === "offline" || (activeStore != null && prop in activeStore);
+    },
+    ownKeys() {
+      return activeStore ? Reflect.ownKeys(activeStore) : [];
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      if (prop === "offline") {
+        return { configurable: true, enumerable: true, value: mysqlOffline || Boolean(activeStore?.offline) };
+      }
+      if (!activeStore) return undefined;
+      const desc = Object.getOwnPropertyDescriptor(activeStore, prop);
+      if (desc) desc.configurable = true;
+      return desc;
+    },
+  });
   const telegramPush = createDiscordTelegramMessagePush(createLogger("telegram-push"));
   const webhookForward = createDiscordWebhookForward(createLogger("webhook-forward"));
   const systemTelegram = createSystemTelegramAlert(createLogger("system-telegram"), {
@@ -350,6 +376,7 @@ async function main() {
   registerTwitterCdpRoutes(app, twitterCdp);
   registerKolvipCdpRoutes(app, kolvipCdp, store, kolvipBackfill);
   registerKolvipSigRoutes(app, store);
+  registerSignalChannelProfileRoutes(app, store);
   bindCopyCardsArchiveService(cardArchive, store);
   registerCopyCardsArchiveRoutes(app);
   registerCopyAutotradeRoutes(app, { bitgetOrder, weexOrder });
@@ -1843,11 +1870,10 @@ async function main() {
   log.info(
     `Discord Collector UI  http://127.0.0.1:${PORT}/  |  /cards  |  /fetch  |  /twitter  |  /archives  |  /debug  |  WS ws://127.0.0.1:${PORT}/ws`
   );
-  if (mysqlOffline) {
-    log.warn(
-      "MySQL 离线 — 信号卡不入库、卡片页/评估不可用；识别成功的 Discord 信号仍会尝试推 TELEGRAM_PUSH_CHAT_ID（无 cardId）。请修复 MYSQL_* 后重启 collect:ui"
-    );
-  } else {
+  let mysqlRuntimeStarted = false;
+  const startMysqlRuntime = () => {
+    if (mysqlRuntimeStarted || mysqlOffline) return;
+    mysqlRuntimeStarted = true;
     cardPriceMonitor.start();
     rangeEntry.start();
     if (store.migrateCoinActionPasteCards) {
@@ -1858,13 +1884,42 @@ async function main() {
         })
         .catch((e) => log.warn(`coin-action 迁移: ${/** @type {Error} */ (e).message}`));
     }
+    void syncKolvipMappedDiscordMessageVisibility(store, log);
+  };
+  if (mysqlOffline) {
+    log.warn(
+      "MySQL 离线 — 信号卡不入库、卡片页/评估不可用；识别成功的 Discord 信号仍会尝试推 TELEGRAM_PUSH_CHAT_ID（无 cardId）。MySQL 恢复后将自动重连"
+    );
+    let reconnecting = false;
+    const reconnectTimer = setInterval(() => {
+      if (!mysqlOffline || reconnecting) return;
+      reconnecting = true;
+      void tryOpenStore(config.mysql, storeLog, { quiet: true })
+        .then((next) => {
+          if (next.offline) return;
+          const prev = activeStore;
+          activeStore = next.store;
+          mysqlOffline = false;
+          mysqlHint = null;
+          log.info("MySQL 已恢复，卡片归档与信号入库已重新接通");
+          startMysqlRuntime();
+          clearInterval(reconnectTimer);
+          if (prev && prev !== next.store && typeof prev.close === "function") {
+            void Promise.resolve(prev.close()).catch(() => {});
+          }
+        })
+        .catch((e) => log.warn(`MySQL 重连失败: ${/** @type {Error} */ (e).message}`))
+        .finally(() => {
+          reconnecting = false;
+        });
+    }, 8000);
+    reconnectTimer.unref?.();
+  } else {
+    startMysqlRuntime();
   }
   void twitterCdp.start().catch((e) =>
     log.warn(`Twitter CDP 启动: ${/** @type {Error} */ (e).message}`)
   );
-  if (!mysqlOffline) {
-    void syncKolvipMappedDiscordMessageVisibility(store, log);
-  }
   void kolvipCdp.start().catch((e) =>
     log.warn(`Kolvip CDP 启动: ${/** @type {Error} */ (e).message}`)
   );

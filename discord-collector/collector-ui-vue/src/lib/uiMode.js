@@ -36,6 +36,7 @@ export const ALL_UI_PAGES = [
   { path: "/show/rank", name: "show", label: "Show", nav: true, module: "discord" },
   { path: "/cards", name: "cards", label: "卡片", nav: true, module: "discord" },
   { path: "/eval", name: "eval", label: "评估", nav: true, module: "discord" },
+  { path: "/profiles", name: "profiles", label: "频道画像", nav: false, module: "discord" },
   { path: "/community", name: "community", label: "社区", nav: true, module: "discord" },
   { path: "/local/manual-stats", name: "manual-stats", label: "手动统计", nav: true, module: "local" },
   { path: "/local/membership", name: "membership", label: "会员中心", nav: true, module: "local" },
@@ -59,7 +60,7 @@ export const UI_MODULES = [
   { id: "local", label: "本地", to: "/local/manual-stats" },
 ];
 
-const DEFAULT_DEPLOY_PAGES = ["show", "cards", "eval", "community", "oi", "news", "telegram"];
+const DEFAULT_DEPLOY_PAGES = ["show", "cards", "eval", "profiles", "community", "oi", "news", "telegram"];
 
 /**
  * @returns {"local" | "deploy"}

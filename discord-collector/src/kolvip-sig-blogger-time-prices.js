@@ -21,6 +21,11 @@ import {
   adjustHistoricalStockPrice,
   entryNeedsSplitAdjust,
 } from "./stock-split-adjust.js";
+import {
+  PATH_MFE_MAE_BASIS,
+  PATH_MFE_MAE_KLINE_INTERVAL,
+  pathFirstTouchFromKlines,
+} from "./path-mfe-mae-first.js";
 
 const MS_MIN = 60_000;
 const CONTRACT_SCALE_FACTORS = [1, 8, 10, 100, 1000, 10000, 0.1, 0.01, 0.001];
@@ -28,7 +33,7 @@ const LITE_KLINE_TIMEOUT_MS = 6_000;
 const LITE_KLINE_MAX_SYMBOLS = 10;
 
 /**
- * MFE/MAE 专用：只走合约 1m，限时，避免 Alpha/多后缀兜底把请求拖到几分钟。
+ * MFE/MAE 专用：合约 5m，限时，避免 Alpha/多后缀兜底把请求拖到几分钟。
  * @param {string} symbol
  * @param {number} startMs
  * @param {number} endMs
@@ -38,7 +43,7 @@ async function fetchLiteHoldKlines(symbol, startMs, endMs) {
   if (!sym) return [];
   try {
     const rows = await Promise.race([
-      fetchFuturesKlines(sym, startMs, endMs, "1m"),
+      fetchFuturesKlines(sym, startMs, endMs, PATH_MFE_MAE_KLINE_INTERVAL),
       new Promise((_, rej) =>
         setTimeout(() => rej(new Error("kline_lite_timeout")), LITE_KLINE_TIMEOUT_MS),
       ),
@@ -230,19 +235,35 @@ export function computeHoldPathExcursionPct(row, klines, openMs, closeMs) {
     Number.isFinite(mfe) && mfe > 0.05 && finalPnl != null && Number.isFinite(finalPnl)
       ? Math.round((finalPnl / mfe) * 1000) / 1000
       : null;
+  const first = pathFirstTouchFromKlines(entry, isLong, klines, lo, hi);
   return {
     ok: true,
     mfe_pct: Math.round(mfe * 100) / 100,
     mae_pct: Math.round(mae * 100) / 100,
     capture_ratio: capture,
-    path_accurate: true,
+    path_accurate: first.mfe_before_mae === true,
+    mfe_before_mae: first.mfe_before_mae,
+    path_mfe_mae_basis: PATH_MFE_MAE_BASIS,
   };
 }
 
 /** @param {Record<string, unknown>} row */
 export function rowNeedsPathExcursion(row) {
   if (!row || typeof row !== "object") return false;
-  if (row.mfe_pct != null && Number.isFinite(Number(row.mfe_pct))) return false;
+  if (row.mfe_pct != null && Number.isFinite(Number(row.mfe_pct))) {
+    const basisOk = row.path_mfe_mae_basis === PATH_MFE_MAE_BASIS;
+    if (
+      basisOk &&
+      (row.mfe_before_mae === true || row.mfe_before_mae === false)
+    ) {
+      return false;
+    }
+    if (basisOk && row.mfe_before_mae == null) {
+      // 5m 路径下仍未形成先后 — 不再重拉
+      return false;
+    }
+    // 旧口径（1m 或无 basis）— 按 5m 重算
+  }
   const st = String(row.status ?? "");
   if (st !== "done" && row.settled !== true) return false;
   const openMs = rowOpenMs(row);
@@ -427,6 +448,8 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
 
   /** @type {Map<string, Array<{ ts?: number, open?: number, close?: number }>>} */
   const klinesBySym = new Map();
+  /** @type {Map<string, Array<{ ts?: number, open?: number, close?: number }>>} */
+  const klinesPathBySym = new Map();
   let symEntries = [...bySym.entries()];
   if (liteKlines && symEntries.length > LITE_KLINE_MAX_SYMBOLS) {
     symEntries = symEntries
@@ -440,12 +463,29 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
     await Promise.all(
       chunk.map(async ([sym, bucket]) => {
         try {
-          const klines = liteKlines
-            ? await fetchLiteHoldKlines(sym, bucket.min, bucket.max)
-            : await fetchKlinesForCard(sym, "crypto", bucket.min, bucket.max, "1m");
-          klinesBySym.set(sym, klines);
+          if (liteKlines) {
+            const k5 = await fetchLiteHoldKlines(sym, bucket.min, bucket.max);
+            klinesBySym.set(sym, k5);
+            klinesPathBySym.set(sym, k5);
+          } else {
+            const [k1, k5] = await Promise.all([
+              fetchKlinesForCard(sym, "crypto", bucket.min, bucket.max, "1m"),
+              pathExcursion
+                ? fetchKlinesForCard(
+                    sym,
+                    "crypto",
+                    bucket.min,
+                    bucket.max,
+                    PATH_MFE_MAE_KLINE_INTERVAL,
+                  )
+                : Promise.resolve([]),
+            ]);
+            klinesBySym.set(sym, k1);
+            klinesPathBySym.set(sym, Array.isArray(k5) && k5.length ? k5 : k1);
+          }
         } catch {
           klinesBySym.set(sym, []);
+          klinesPathBySym.set(sym, []);
         }
       }),
     );
@@ -468,6 +508,10 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
   const patchRow = (row) => {
     const sym = rowSymbolKey(row);
     const klines = sym ? klinesBySym.get(sym) ?? [] : [];
+    const pathKlines =
+      sym && (klinesPathBySym.get(sym)?.length ?? 0) > 0
+        ? klinesPathBySym.get(sym) ?? []
+        : klines;
     const openMs = rowOpenMs(row);
     if (!sym || !Number.isFinite(openMs) || !klines.length) return row;
 
@@ -512,12 +556,12 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
       openPx = null;
     }
     if (openPx == null && closePx == null) {
-      if (pathExcursion && rowNeedsPathExcursion(row) && klines.length) {
+      if (pathExcursion && rowNeedsPathExcursion(row) && pathKlines.length) {
         const oMs = rowOpenMs(row);
         const cMs = rowCloseMs(row, oMs);
         const ex =
           Number.isFinite(oMs) && Number.isFinite(cMs)
-            ? computeHoldPathExcursionPct(row, klines, oMs, cMs)
+            ? computeHoldPathExcursionPct(row, pathKlines, oMs, cMs)
             : null;
         if (ex) {
           return {
@@ -526,6 +570,8 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
             mae_pct: ex.mae_pct,
             capture_ratio: ex.capture_ratio,
             path_accurate: ex.path_accurate,
+            mfe_before_mae: ex.mfe_before_mae,
+            path_mfe_mae_basis: ex.path_mfe_mae_basis,
           };
         }
       }
@@ -541,7 +587,7 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
       const cMs = rowCloseMs(next, oMs);
       const ex =
         Number.isFinite(oMs) && Number.isFinite(cMs)
-          ? computeHoldPathExcursionPct(next, klines, oMs, cMs)
+          ? computeHoldPathExcursionPct(next, pathKlines, oMs, cMs)
           : null;
       if (ex) {
         next = {
@@ -550,6 +596,8 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
           mae_pct: ex.mae_pct,
           capture_ratio: ex.capture_ratio,
           path_accurate: ex.path_accurate,
+          mfe_before_mae: ex.mfe_before_mae,
+          path_mfe_mae_basis: ex.path_mfe_mae_basis,
         };
       }
     }
@@ -559,13 +607,18 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
   const applyPathOnly = (row) => {
     if (!pathExcursion || !rowNeedsPathExcursion(row)) return row;
     const sym = rowSymbolKey(row);
-    const klines = sym ? klinesBySym.get(sym) ?? [] : [];
+    const pathKlines =
+      sym && (klinesPathBySym.get(sym)?.length ?? 0) > 0
+        ? klinesPathBySym.get(sym) ?? []
+        : sym
+          ? klinesBySym.get(sym) ?? []
+          : [];
     const openMs = rowOpenMs(row);
     const closeMs = rowCloseMs(row, openMs);
-    if (!sym || !klines.length || !Number.isFinite(openMs) || !Number.isFinite(closeMs)) {
+    if (!sym || !pathKlines.length || !Number.isFinite(openMs) || !Number.isFinite(closeMs)) {
       return row;
     }
-    const ex = computeHoldPathExcursionPct(row, klines, openMs, closeMs);
+    const ex = computeHoldPathExcursionPct(row, pathKlines, openMs, closeMs);
     if (!ex) return row;
     return {
       ...row,
@@ -573,6 +626,8 @@ export async function enrichBloggerDetailTimePrices(detail, opts = {}) {
       mae_pct: ex.mae_pct,
       capture_ratio: ex.capture_ratio,
       path_accurate: ex.path_accurate,
+      mfe_before_mae: ex.mfe_before_mae,
+      path_mfe_mae_basis: ex.path_mfe_mae_basis,
     };
   };
 

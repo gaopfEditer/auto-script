@@ -403,15 +403,15 @@ class CardEngine:
             session, base_url=base_url, symbols=all_syms, prices=prices
         )
         now = time.time()
-        updated = 0
+        pending: list[dict[str, Any]] = []
         for order in orders:
             sym = str(order.get("symbol") or "").upper()
             px = prices.get(sym)
             if not px:
                 continue
             annotated = self._annotate_card_order_price(order, px, ts=now)
-            self.tracker.upsert_card_order(annotated)
-            updated += 1
+            pending.append(annotated)
+        updated = self.tracker.upsert_card_orders(pending) if pending else 0
         self._last_card_price_ts = now
         return {
             "ok": True,
@@ -436,6 +436,7 @@ class CardEngine:
             session, base_url=base_url, symbols=syms, prices=prices
         )
         now = time.time()
+        pending: list[dict[str, Any]] = []
         for order in active:
             card = self._card_from_order(order)
             if not card:
@@ -486,7 +487,7 @@ class CardEngine:
                         else:
                             order["status"] = "rejected"
                             order["reject_reason"] = lv_err
-                self.tracker.upsert_card_order(order)
+                pending.append(order)
                 continue
 
             if st == "filled":
@@ -515,6 +516,8 @@ class CardEngine:
                         exit_price=px,
                     )
                 else:
-                    self.tracker.upsert_card_order(order)
+                    pending.append(order)
 
+        if pending:
+            self.tracker.upsert_card_orders(pending)
         self._last_scan_ts = now

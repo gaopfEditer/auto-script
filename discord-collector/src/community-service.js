@@ -32,6 +32,7 @@ import {
 } from "./community-auth-telegram.js";
 import { config } from "./config.js";
 import { extractFirstHttpUrl, fetchLinkPreview } from "./community-link-preview.js";
+import { createCommunityPasswordResetService } from "./community-password-reset.js";
 
 /** @type {{ username: string, at: number }} */
 let telegramLoginBotCache = { username: "", at: 0 };
@@ -145,6 +146,8 @@ function memberPublic(row, opts = {}) {
  * @param {(channel: string, payload: Record<string, unknown>) => void} [broadcast]
  */
 export function createCommunityService(store, log, broadcast) {
+  const passwordReset = createCommunityPasswordResetService(store, log);
+
   function assertDb() {
     if (store?.communityDbActive) return;
     if (store?.offline || !store?.communityEnsureSchema) {
@@ -225,6 +228,24 @@ export function createCommunityService(store, log, broadcast) {
       registerMethods,
       loginMethods,
       requireGoogleMail: config.communityEmailRequireGoogleMail,
+      passwordResetEnabled: passwordReset.isEnabled(),
+      passwordResetCodeTtlMin: config.communityPasswordResetCodeTtlMin,
+      passwordResetResendSec: config.communityPasswordResetResendSec,
+    };
+  }
+
+  /** @param {{ email: string }} body */
+  async function requestPasswordResetCode(body) {
+    return passwordReset.requestCode(body);
+  }
+
+  /** @param {{ email: string, code: string, password: string }} body */
+  async function resetPasswordWithCode(body) {
+    const { token, memberId } = await passwordReset.resetWithCode(body);
+    const row = await store.communityGetMemberById(memberId);
+    return {
+      token,
+      member: memberPublic(row, { self: true }),
     };
   }
 
@@ -932,6 +953,8 @@ export function createCommunityService(store, log, broadcast) {
     loginWithEmail,
     loginWithGoogle,
     loginWithTelegram,
+    requestPasswordResetCode,
+    resetPasswordWithCode,
     authConfig,
     me,
     updateProfile,

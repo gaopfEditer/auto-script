@@ -1,9 +1,9 @@
 /**
  * 信号卡片 → WEEX 自动下单（分阶段市价策略，参数与 Bitget 一致）。
  */
-import { config } from "./config.js";
 import { createWeexClient } from "./weex-api.js";
 import { getWeexTradeStatus, loadWeexTradeConfig, resolveChannelWeexTrade } from "./weex-trade-config.js";
+import { loadWeexAccount, weexClientCredentialsFromAccount } from "./weex-accounts.js";
 import {
   executeWeexStagedMarketOpen,
   executeWeexStagedReverse,
@@ -34,18 +34,15 @@ export function createWeexOrderService(store, log, deps = {}) {
     return tradeCfg;
   }
 
-  function credentials() {
-    const key = config.weexApiKey;
-    const secret = config.weexApiSecret;
-    const passphrase = config.weexPassphrase;
-    if (!key || !secret || !passphrase) return null;
-    return {
-      apiKey: key,
-      apiSecret: secret,
-      passphrase,
-      baseUrl: config.weexBaseUrl,
-      timeoutMs: config.weexRequestTimeoutMs,
-    };
+  /** @param {{ weexAccount?: ReturnType<typeof loadWeexAccount>; weexAccountKey?: string } | null | undefined} resolved @param {Record<string, unknown> | null | undefined} [prevOrder] */
+  function credentials(resolved, prevOrder) {
+    const fromPrev = String(prevOrder?.weexAccount ?? "").trim();
+    const key =
+      resolved?.weexAccount?.key ??
+      (resolved?.weexAccountKey && String(resolved.weexAccountKey)) ??
+      (fromPrev === "seven" || fromPrev === "hexin" ? fromPrev : "default");
+    const account = resolved?.weexAccount ?? loadWeexAccount(/** @type {"default"|"seven"|"hexin"} */ (key));
+    return weexClientCredentialsFromAccount(account);
   }
 
   /**
@@ -95,9 +92,10 @@ export function createWeexOrderService(store, log, deps = {}) {
   }
 
   async function runStagedTrade(input) {
-    const creds = credentials();
+    const creds = credentials(input.resolved, input.prevWeexOrder ?? null);
     if (!creds) {
-      log.warn(`WEEX 未配置 API 密钥，跳过 card=#${input.cardId}`);
+      const acc = input.resolved?.weexAccountKey ?? "default";
+      log.warn(`WEEX 未配置 API 密钥（账户 ${acc}），跳过 card=#${input.cardId}`);
       return { skipped: "credentials_missing" };
     }
 
@@ -169,6 +167,7 @@ export function createWeexOrderService(store, log, deps = {}) {
       ...result.record,
       channelId: input.channelId,
       channelName: input.channelName ?? input.resolved.channel.name,
+      weexAccount: input.resolved.weexAccountKey ?? input.resolved.weexAccount?.key ?? "default",
     };
     await persistOrderResult(input.cardId, input.parsed, record);
     log.info(
@@ -299,8 +298,8 @@ export function createWeexOrderService(store, log, deps = {}) {
     });
   }
 
-  async function testConnection() {
-    const creds = credentials();
+  async function testConnection(accountKey = "default") {
+    const creds = credentials({ weexAccountKey: accountKey }, null);
     if (!creds) return { ok: false, error: "credentials_missing" };
     try {
       const client = createWeexClient(creds);
@@ -324,9 +323,13 @@ export function createWeexOrderService(store, log, deps = {}) {
         ? /** @type {Record<string, unknown>} */ (input.parsed.weexOrder)
         : null;
     if (!prev) return { skipped: "no_weex_order" };
+    const accKey = String(prev.weexAccount ?? "default");
+    const accountCfg = loadWeexAccount(
+      accKey === "seven" || accKey === "hexin" ? accKey : "default"
+    );
     const dryRun =
-      input.dryRun === true || String(prev.status) === "dry_run" || loadWeexTradeConfig().dryRun === true;
-    const creds = credentials();
+      input.dryRun === true || String(prev.status) === "dry_run" || accountCfg.dryRun === true;
+    const creds = credentials({ weexAccountKey: accKey }, prev);
     if (!creds && !dryRun) return { skipped: "credentials_missing" };
     const client = creds ? createWeexClient(creds) : null;
     const result = await runFixedLadderStep("weex", client, {
@@ -356,13 +359,17 @@ export function createWeexOrderService(store, log, deps = {}) {
         : null;
     if (!prev) return { skipped: "no_weex_order" };
 
-    const creds = credentials();
+    const accKey = String(prev.weexAccount ?? "default");
+    const creds = credentials({ weexAccountKey: accKey }, prev);
     if (!creds) return { skipped: "credentials_missing" };
 
+    const accountCfg = loadWeexAccount(
+      accKey === "seven" || accKey === "hexin" ? accKey : "default"
+    );
     const dryRun =
       input.dryRun === true ||
       String(prev.status) === "dry_run" ||
-      loadWeexTradeConfig().dryRun === true;
+      accountCfg.dryRun === true;
 
     const client = createWeexClient(creds);
     const result = await executeWeexMoveSlToEntry(client, {
@@ -406,7 +413,7 @@ export function createWeexOrderService(store, log, deps = {}) {
       );
       return { closed: true, dryRun: true };
     }
-    const creds = credentials();
+    const creds = credentials(resolved, null);
     if (!creds) return { skipped: "credentials_missing" };
     const client = createWeexClient(creds);
     try {
@@ -466,7 +473,7 @@ export function createWeexOrderService(store, log, deps = {}) {
   if (deps.rangeEntry && typeof deps.rangeEntry.registerExchange === "function") {
     deps.rangeEntry.registerExchange("weex", {
       hasExposure: async (symbol, direction) => {
-        const creds = credentials();
+        const creds = credentials({ weexAccountKey: "default" }, null);
         if (!creds || !symbol) return false;
         const client = createWeexClient(creds);
         return hasWeexSymbolExposure(client, {

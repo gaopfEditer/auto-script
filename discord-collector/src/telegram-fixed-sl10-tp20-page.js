@@ -5,7 +5,8 @@
  *   多：止损 = 开仓价 ×0.90，止盈 = 开仓价 ×1.20；空：止损 = 开仓价 ×1.10，止盈 = 开仓价 ×0.80。
  *   单档止盈，全仓一次平掉；不再使用默认 5% 止损与 5/8/12% 分批止盈。
  *   用 1m K 线从开仓走到现在；同一根 K 线同时触及止盈与止损时按止损计（保守）。
- *   到最新 K 线仍未触及的单子记为未结束，不计入已结统计。
+ *   开仓后超过 TELEGRAM_SHOW_RANK_MAX_HOLD_HOURS（默认 48h）仍未触及 → 按该时刻 1m 末价强制结案（与卡片 eval 待结算一致）。
+ *   未超时的单子仍未触及则记未结束。
  *   不含杠杆，收益为 1x 价格涨跌幅 %。
  * MFE/MAE：开仓到该笔平仓（未结束则到最新 K 线）之间 1m K 线的最大有利 / 最大不利波动 %。
  * 「核動力鈔級玩家」不在此处处理，仍按频道止盈止损（telegram-channel-tpsl-page.js）。
@@ -15,11 +16,38 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isChannelTpslPageChat, isChannelTpslPageName } from "./telegram-channel-tpsl-page.js";
-import { normalizeTelegramChatIdKey, readTelegramChannelProfiles } from "./telegram-channel-profiles.js";
+import {
+  findTelegramChannelProfileByBloggerName,
+  normalizeTelegramChatIdKey,
+} from "./telegram-channel-profiles.js";
 import {
   enrichBloggerPayloadForClient,
   rowDisplayYieldPct,
 } from "../collector-ui-vue/src/lib/kolvipSigBloggerRows.js";
+import {
+  isTelegramShowRankHoldExpired,
+  telegramShowRankMaxHoldMs,
+  telegramShowRankPathEndMs,
+} from "./telegram-show-rank-hold.js";
+import {
+  PATH_MFE_MAE_BASIS,
+  aggregateKlinesToBarMs,
+  pathFirstTouchFromKlines,
+} from "./path-mfe-mae-first.js";
+
+/** @param {unknown[]} history */
+export function fixedSl10HistoryNeedsPathRebuild(history) {
+  if (!Array.isArray(history) || !history.length) return true;
+  const sl10 = history.filter((r) => r && typeof r === "object" && r.settle_method === SETTLE_METHOD);
+  if (!sl10.length) return true;
+  return sl10.some((r) => {
+    if (r.path_mfe_mae_basis !== PATH_MFE_MAE_BASIS) return true;
+    if (r.mfe_pct != null && !Object.prototype.hasOwnProperty.call(r, "mfe_before_mae")) {
+      return true;
+    }
+    return false;
+  });
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KLINE_DIR = path.join(__dirname, "..", "data", "telegram-sig", "fixed-sl10-tp20", "_kline_cache");
@@ -134,12 +162,15 @@ function simulateRow(row) {
   const isShort = side === "空";
   const sl = isShort ? entry * (1 + FIXED_SL_PCT / 100) : entry * (1 - FIXED_SL_PCT / 100);
   const tp = isShort ? entry * (1 - FIXED_TP_PCT / 100) : entry * (1 + FIXED_TP_PCT / 100);
+  const pathEndMs = telegramShowRankPathEndMs(openMs, rows[rows.length - 1][0] + 60_000);
+  const holdExpired = isTelegramShowRankHoldExpired(openMs);
   let status = "open";
   let closeIdx = -1;
   let hi = -Infinity;
   let lo = Infinity;
   for (; i < rows.length; i++) {
     const k = rows[i];
+    if (k[0] > pathEndMs) break;
     if (k[2] > hi) hi = k[2];
     if (k[3] < lo) lo = k[3];
     const slTouch = isShort ? k[2] >= sl : k[3] <= sl;
@@ -155,21 +186,60 @@ function simulateRow(row) {
       break;
     }
   }
-  const mfeRaw = Number.isFinite(hi) ? (isShort ? ((entry - lo) / entry) * 100 : ((hi - entry) / entry) * 100) : null;
-  const maeRaw = Number.isFinite(lo) ? (isShort ? ((entry - hi) / entry) * 100 : ((lo - entry) / entry) * 100) : null;
-  const settled = closeIdx >= 0;
-  const pnl = settled ? (status === "closed_tp" ? FIXED_TP_PCT : -FIXED_SL_PCT) : null;
-  const lastClose = rows[rows.length - 1][4];
-  const mark = isShort ? ((entry - lastClose) / entry) * 100 : ((lastClose - entry) / entry) * 100;
+  const pathSlice = [];
+  for (let j = pick.idx; j < rows.length; j++) {
+    const k = rows[j];
+    if (k[0] > pathEndMs) break;
+    pathSlice.push(k);
+  }
+  const bars5 = aggregateKlinesToBarMs(pathSlice);
+  let hi5 = -Infinity;
+  let lo5 = Infinity;
+  for (const k of bars5) {
+    if (k[2] > hi5) hi5 = k[2];
+    if (k[3] < lo5) lo5 = k[3];
+  }
+  const pathOpenMs = rows[pick.idx][0];
+  const pathFirst = pathFirstTouchFromKlines(entry, !isShort, bars5, pathOpenMs, pathEndMs);
+  const mfeRaw = Number.isFinite(hi5)
+    ? isShort
+      ? ((entry - lo5) / entry) * 100
+      : ((hi5 - entry) / entry) * 100
+    : null;
+  const maeRaw = Number.isFinite(lo5)
+    ? isShort
+      ? ((entry - hi5) / entry) * 100
+      : ((lo5 - entry) / entry) * 100
+    : null;
+  let settled = closeIdx >= 0;
+  const barIdx = closeIdx >= 0 ? closeIdx : Math.max(pick.idx, Math.min(i, rows.length - 1));
+  const markClose = rows[barIdx][4];
+  const mark = isShort ? ((entry - markClose) / entry) * 100 : ((markClose - entry) / entry) * 100;
+  let pnl = settled ? (status === "closed_tp" ? FIXED_TP_PCT : -FIXED_SL_PCT) : null;
+  if (!settled && holdExpired) {
+    settled = true;
+    status = "closed_window";
+    pnl = r2(mark);
+  }
   return {
     settled,
     status,
     pnl_pct: pnl,
     mark_pnl_pct: settled ? null : r2(mark),
-    exit_px: settled ? (status === "closed_tp" ? tp : sl) / scale : null,
-    close_ms: settled ? rows[closeIdx][0] + 60_000 : null,
+    exit_px: settled
+      ? status === "closed_tp"
+        ? tp / scale
+        : status === "closed_sl"
+          ? sl / scale
+          : markClose / scale
+      : null,
+    close_ms: settled ? rows[barIdx][0] + 60_000 : null,
+    window_settle: status === "closed_window",
+    window_hold_h: Math.round(telegramShowRankMaxHoldMs() / 3_600_000),
     mfe_pct: r2(mfeRaw == null ? null : Math.max(0, mfeRaw)),
     mae_pct: r2(maeRaw == null ? null : Math.min(0, maeRaw)),
+    mfe_before_mae: pathFirst.mfe_before_mae,
+    path_mfe_mae_basis: PATH_MFE_MAE_BASIS,
     price_scale: scale,
     time_shift_h: pick.shiftH,
     entry_used: entry / scale,
@@ -207,10 +277,29 @@ export function buildFixedSl10Tp20Payload(payload) {
   const history = [];
   const open = [];
   const skipped = [];
-  for (const row of Array.isArray(payload?.history) ? payload.history : []) {
+  const sourceRows = [
+    ...(Array.isArray(payload?.history) ? payload.history : []),
+    ...(Array.isArray(payload?.open) ? payload.open : []),
+  ];
+  const seenIds = new Set();
+  for (const row of sourceRows) {
+    const rid = String(row?.id ?? "");
+    if (rid) {
+      if (seenIds.has(rid)) continue;
+      seenIds.add(rid);
+    }
+    const openMs = Date.parse(String(row?.open_time || row?.at || ""));
     const sim = simulateRow(row);
     const base = stripOldYield(row);
     if (sim.skip) {
+      if (Number.isFinite(openMs) && isTelegramShowRankHoldExpired(openMs)) {
+        skipped.push({
+          id: row.id,
+          symbol: row.symbol,
+          reason: `${sim.skip};超过${Math.round(telegramShowRankMaxHoldMs() / 3_600_000)}h已移出未结`,
+        });
+        continue;
+      }
       skipped.push({ id: row.id, symbol: row.symbol, reason: sim.skip });
       open.push({
         ...base,
@@ -235,6 +324,8 @@ export function buildFixedSl10Tp20Payload(payload) {
       fixed_tp_px: sim.tp_px,
       mfe_pct: sim.mfe_pct,
       mae_pct: sim.mae_pct,
+      mfe_before_mae: sim.mfe_before_mae ?? null,
+      path_mfe_mae_basis: sim.path_mfe_mae_basis ?? null,
       side_locked: true,
       entry_used: sim.entry_used,
       entry_adjusted: sim.entry_adjusted || undefined,
@@ -275,9 +366,17 @@ export function buildFixedSl10Tp20Payload(payload) {
       });
     }
   }
+  const openWithinHold = open.filter((r) => {
+    const ms = Date.parse(String(r?.open_time || r?.at || ""));
+    return !Number.isFinite(ms) || !isTelegramShowRankHoldExpired(ms);
+  });
   history.sort((a, b) => Date.parse(b.open_time || 0) - Date.parse(a.open_time || 0));
   // 与明细接口同一套展示合并/统计口径，保证榜单行与明细 KPI 一致
-  const shown = enrichBloggerPayloadForClient({ stat: { sourceTag: "Telegram" }, history, open });
+  const shown = enrichBloggerPayloadForClient({
+    stat: { sourceTag: "Telegram" },
+    history,
+    open: openWithinHold,
+  });
   const shownHistory = (Array.isArray(shown?.history) ? shown.history : history).filter(
     (h) => String(h?.status ?? "") === "done",
   );
@@ -304,21 +403,20 @@ export function buildFixedSl10Tp20Payload(payload) {
       avg_mae_pct: avg(shownHistory.map((h) => h.mae_pct).filter((x) => x != null)),
       settle_method: SETTLE_METHOD,
       settle_method_label: SETTLE_LABEL,
-      unsettled: open.length,
+      unsettled: openWithinHold.length,
       skipped,
       prev_settle: payload?.stat
         ? { count: payload.stat.count, win_rate: payload.stat.win_rate, r: payload.stat.r }
         : null,
     },
     history,
-    open,
+    open: openWithinHold,
   };
 }
 
 function chatIdForName(name) {
   try {
-    const profiles = readTelegramChannelProfiles();
-    const ch = (profiles.channels || []).find((c) => String(c.name || "").trim() === String(name).trim());
+    const ch = findTelegramChannelProfileByBloggerName(name);
     return normalizeTelegramChatIdKey(ch?.chatId);
   } catch {
     return "";
@@ -338,7 +436,7 @@ export function applyFixedSl10Tp20Blogger(data, name) {
   if (!data || typeof data !== "object") return data;
   if (!isFixedSl10Tp20TelegramTarget(name)) return data;
   if (!Array.isArray(data.history) || !data.history.length) return data;
-  if (data.history.some((r) => r?.settle_method === SETTLE_METHOD)) return data;
+  if (!fixedSl10HistoryNeedsPathRebuild(data.history)) return data;
   try {
     return buildFixedSl10Tp20Payload(data);
   } catch {
@@ -370,10 +468,9 @@ export async function applyFixedSl10Tp20Rank(data, loadOriginalBlogger) {
         list.push(row);
         continue;
       }
-      const p =
-        orig?.stat?.settle_method === SETTLE_METHOD
-          ? { stat: orig.stat }
-          : buildFixedSl10Tp20Payload(orig);
+      const p = fixedSl10HistoryNeedsPathRebuild(orig?.history)
+        ? buildFixedSl10Tp20Payload(orig)
+        : { stat: orig.stat };
       list.push({
         ...row,
         count: p.stat.count,

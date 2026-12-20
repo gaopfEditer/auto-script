@@ -153,9 +153,41 @@ def load_only_names_chat_ids() -> list[int]:
     return out
 
 
+def load_favorite_signal_chat_ids() -> list[int]:
+    """favorite 且非 only_names 的独立信号频道（与 task-os Telegram 页签占位对齐，如核動力鈔級玩家）。"""
+    path = channel_profiles_path()
+    if not path.is_file():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(raw, dict):
+        return []
+    out: list[int] = []
+    for k, v in raw.items():
+        if k in _PROFILE_RESERVED_KEYS or not isinstance(v, dict):
+            continue
+        if not v.get("favorite"):
+            continue
+        if parse_only_names_patterns(v.get("only_names")):
+            continue
+        try:
+            out.append(int(str(k).strip()))
+        except ValueError:
+            continue
+    return out
+
+
 def load_card_route_chat_ids() -> list[int]:
-    """send 白名单 + 配置了 only_names 的群（建卡并推 TG；CDP 仍仅 send）。"""
-    return _dedupe_ids([*load_cdp_send_chat_ids(), *load_only_names_chat_ids()])
+    """send ∪ only_names ∪ favorite 独立信号频道（建卡 + UI 实时；CDP 仍仅 send）。"""
+    return _dedupe_ids(
+        [
+            *load_cdp_send_chat_ids(),
+            *load_only_names_chat_ids(),
+            *load_favorite_signal_chat_ids(),
+        ]
+    )
 
 
 def sender_filter_patterns(profile: dict[str, Any]) -> list[str]:

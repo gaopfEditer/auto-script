@@ -10,12 +10,15 @@ import {
   patchCommunityMe,
   postCheckin,
   registerCommunityWithEmail,
+  requestCommunityPasswordResetCode,
+  resetCommunityPasswordWithCode,
   SHOW_COMMUNITY_TIPS,
   updateMyAvatar,
 } from "../lib/communityApi.js";
 import { mountTelegramLoginWidget } from "../lib/telegramLoginWidget.js";
 import CommunityLevelBadges from "./CommunityLevelBadges.vue";
 import CommunityHoverCard from "./CommunityHoverCard.vue";
+import CommunityForgotPasswordForm from "./CommunityForgotPasswordForm.vue";
 
 const props = defineProps({
   me: { type: Object, default: null },
@@ -29,6 +32,7 @@ const emit = defineEmits(["update:me", "logout", "tip-member", "goto", "refresh"
 const showTips = SHOW_COMMUNITY_TIPS;
 
 const authMode = ref("login"); // login | register
+const showForgot = ref(false);
 const authBusy = ref(false);
 const authError = ref("");
 const email = ref("");
@@ -333,12 +337,34 @@ onUnmounted(() => {
 <template>
   <aside class="rail">
     <!-- 未登录：邮箱 / Google -->
-    <section v-if="!me" class="card join-card">
+    <section v-if="!me && showForgot" class="card join-card">
+      <CommunityForgotPasswordForm
+        :auth-cfg="authCfg"
+        :initial-email="email"
+        :on-request-code="requestCommunityPasswordResetCode"
+        :on-reset="
+          async (b) => {
+            const data = await resetCommunityPasswordWithCode(b);
+            emit('update:me', data.member);
+            emit('refresh');
+            return data;
+          }
+        "
+        @back="showForgot = false"
+        @done="
+          showForgot = false;
+          emit('refresh');
+        "
+      />
+    </section>
+
+    <section v-else-if="!me" class="card join-card">
       <div class="join-avatar" aria-hidden="true">✉</div>
       <h3>{{ authMode === "login" ? "登录社区" : "注册账号" }}</h3>
       <p class="muted">
         账号信息保存在后台。支持邮箱密码
-        <template v-if="authCfg.requireGoogleMail">（Gmail / QQ 邮箱）</template>
+        <template v-if="authCfg.requireGoogleMail">（仅限 Gmail / QQ）</template>
+        <template v-else>（Gmail、QQ、163 等常用邮箱均可）</template>
         <template v-if="authCfg.telegramEnabled">、Telegram 一键</template>
         <template v-if="authCfg.googleEnabled">、Google 一键</template>。
         <template v-if="showTips">注册赠 {{ welcomeTip }} 打赏币。</template>
@@ -371,7 +397,9 @@ onUnmounted(() => {
           type="email"
           maxlength="255"
           :placeholder="
-            authCfg.requireGoogleMail ? '123456789@qq.com 或 you@gmail.com' : 'you@qq.com'
+            authCfg.requireGoogleMail
+              ? '123456789@qq.com 或 you@gmail.com'
+              : 'you@gmail.com 或 name@163.com'
           "
           autocomplete="username"
           @keyup.enter="onAuthSubmit"
@@ -404,6 +432,14 @@ onUnmounted(() => {
               ? "登录"
               : "注册并加入"
         }}
+      </button>
+      <button
+        v-if="authMode === 'login' && authCfg.passwordResetEnabled"
+        type="button"
+        class="forgot-link"
+        @click="showForgot = true"
+      >
+        忘记密码？
       </button>
     </section>
 
@@ -676,6 +712,16 @@ onUnmounted(() => {
   padding: 0.55rem 0.85rem;
   font-weight: 700;
   cursor: pointer;
+}
+.forgot-link {
+  width: 100%;
+  margin-top: 0.45rem;
+  border: none;
+  background: none;
+  color: #8a8376;
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .primary:disabled {
   opacity: 0.5;

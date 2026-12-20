@@ -3,14 +3,36 @@
  * @see https://www.weex.com/api-doc/contract/Transaction_API/PlaceOrder
  */
 import crypto from "node:crypto";
-import { ProxyAgent, request } from "undici";
+import { Agent, ProxyAgent, request } from "undici";
 
 import { config } from "./config.js";
+import {
+  createWeexConnectLookup,
+  prefetchWeexDns,
+  resolveWeexApiIpv4,
+  weexDohEnabled,
+} from "./weex-dns-resolve.js";
 
 /** @typedef {{ apiKey: string; apiSecret: string; passphrase: string; baseUrl?: string; timeoutMs?: number; proxy?: string }} WeexCredentials */
 
 /** @type {Map<string, import("undici").Dispatcher>} */
 const dispatcherCache = new Map();
+
+function envTruthy(v, defaultVal) {
+  if (v == null || v === "") return defaultVal;
+  const s = String(v).trim().toLowerCase();
+  if (["0", "false", "no", "off"].includes(s)) return false;
+  return true;
+}
+
+/** @param {string} baseUrl */
+function weexHostnameFromBase(baseUrl) {
+  try {
+    return new URL(baseUrl).hostname;
+  } catch {
+    return "api-contract.weex.com";
+  }
+}
 
 /** @param {string} [proxyUrl] */
 function resolveWeexProxyUrl(proxyUrl) {
@@ -19,22 +41,44 @@ function resolveWeexProxyUrl(proxyUrl) {
   );
 }
 
-/** @param {string} [proxyUrl] */
-function getWeexDispatcher(proxyUrl) {
+/**
+ * WEEX：默认 DoH 直连（绕过本地 DNS 污染）；仅 WEEX_FORCE_PROXY=1 时走 HTTP 代理。
+ * @param {string} [proxyUrl] @param {string} [apiHost]
+ */
+function getWeexDispatcher(proxyUrl, apiHost) {
+  const host = apiHost ?? "api-contract.weex.com";
+  const forceProxy = envTruthy(process.env.WEEX_FORCE_PROXY, false);
   const proxy = resolveWeexProxyUrl(proxyUrl);
-  if (!proxy) return undefined;
-  let d = dispatcherCache.get(proxy);
+
+  if (forceProxy && proxy) {
+    let d = dispatcherCache.get(`proxy:${proxy}`);
+    if (!d) {
+      d = new ProxyAgent(proxy);
+      dispatcherCache.set(`proxy:${proxy}`, d);
+    }
+    return d;
+  }
+
+  const key = `doh:${host}`;
+  let d = dispatcherCache.get(key);
   if (!d) {
-    d = new ProxyAgent(proxy);
-    dispatcherCache.set(proxy, d);
+    d = new Agent({
+      connect: {
+        lookup: createWeexConnectLookup(host),
+        servername: host,
+      },
+    });
+    dispatcherCache.set(key, d);
   }
   return d;
 }
 
 /** @param {string} [proxyUrl] */
-function invalidateWeexDispatcher(proxyUrl) {
+function invalidateWeexDispatcher(proxyUrl, apiHost) {
+  const host = apiHost ?? "api-contract.weex.com";
   const proxy = resolveWeexProxyUrl(proxyUrl);
-  if (proxy) dispatcherCache.delete(proxy);
+  dispatcherCache.delete(`doh:${host}`);
+  if (proxy) dispatcherCache.delete(`proxy:${proxy}`);
 }
 
 /** @param {unknown} err @param {string} [proxyUrl] */
@@ -42,9 +86,11 @@ function wrapWeexNetworkError(err, proxyUrl) {
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
   if (code === "ECONNRESET" || code === "ETIMEDOUT" || code === "ECONNREFUSED") {
     const proxy = proxyUrl || resolveWeexProxyUrl();
-    const hint = proxy
-      ? `（经代理 ${proxy}，连接被重置/超时；请确认 Clash/V2Ray 等代理端口可用，或检查 COMMON_PROXY / WEEX_PROXY）`
-      : "，请在 .env 设置 COMMON_PROXY 或 WEEX_PROXY（如 http://127.0.0.1:7890）";
+    const hint = weexDohEnabled()
+      ? "（已为 WEEX 启用 DoH 直连；若仍失败可设 WEEX_DOH=0 并 WEEX_FORCE_PROXY=1 走代理，或检查网络）"
+      : proxy
+        ? `（经代理 ${proxy}，连接被重置/超时；可设 WEEX_DOH=1 绕过 DNS 污染）`
+        : "，请在 .env 设置 WEEX_DOH=1（默认）或 COMMON_PROXY + WEEX_FORCE_PROXY=1";
     return new Error(`WEEX 网络连接失败 (${code})${hint}`);
   }
   return err instanceof Error ? err : new Error(String(err));
@@ -125,8 +171,11 @@ function readWeexActualLeverage(cfg, marginType, holdSide) {
 /** @param {WeexCredentials} creds */
 export function createWeexClient(creds) {
   const baseUrl = (creds.baseUrl ?? config.weexBaseUrl ?? "https://api-contract.weex.com").replace(/\/$/, "");
+  const apiHost = weexHostnameFromBase(baseUrl);
   const timeoutMs = creds.timeoutMs ?? config.weexRequestTimeoutMs ?? 15_000;
   const proxyUrl = resolveWeexProxyUrl(creds.proxy);
+
+  if (weexDohEnabled()) prefetchWeexDns(apiHost);
 
   /** @param {string} url @param {import("undici").Dispatcher.RequestOptions} opts */
   async function httpRequest(url, opts) {
@@ -135,14 +184,17 @@ export function createWeexClient(creds) {
     let lastErr = null;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        const dispatcher = getWeexDispatcher(creds.proxy);
+        if (weexDohEnabled() && attempt === 1) {
+          await resolveWeexApiIpv4(apiHost).catch(() => {});
+        }
+        const dispatcher = getWeexDispatcher(creds.proxy, apiHost);
         return await request(url, { ...opts, dispatcher, headersTimeout: timeoutMs, bodyTimeout: timeoutMs });
       } catch (e) {
         lastErr = e;
         const code = e && typeof e === "object" && "code" in e ? String(e.code) : "";
         const retryable = ["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(code);
         if (attempt < maxAttempts && retryable) {
-          if (code === "ECONNRESET") invalidateWeexDispatcher(creds.proxy);
+          if (code === "ECONNRESET") invalidateWeexDispatcher(creds.proxy, apiHost);
           await new Promise((r) => setTimeout(r, 400 * attempt));
           continue;
         }

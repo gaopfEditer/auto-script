@@ -2,6 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useCommunitySession } from "../composables/useCommunitySession.js";
 import { mountTelegramLoginWidget } from "../lib/telegramLoginWidget.js";
+import CommunityForgotPasswordForm from "./CommunityForgotPasswordForm.vue";
 
 defineOptions({ name: "MembershipAuthPanel" });
 
@@ -9,6 +10,7 @@ const emit = defineEmits(["logged-in", "logged-out"]);
 
 const session = useCommunitySession();
 const authMode = ref("login");
+const showForgot = ref(false);
 const email = ref("");
 const password = ref("");
 const displayName = ref("");
@@ -166,10 +168,23 @@ onUnmounted(() => {
       <button type="button" class="ms-auth-out" @click="onLogout">退出登录</button>
     </template>
 
+    <CommunityForgotPasswordForm
+      v-else-if="showForgot"
+      :auth-cfg="session.authCfg"
+      :initial-email="email"
+      :on-request-code="(b) => session.requestPasswordResetCode(b)"
+      :on-reset="(b) => session.resetPasswordWithCode(b)"
+      @back="showForgot = false"
+      @done="
+        showForgot = false;
+        emit('logged-in', session.me);
+      "
+    />
+
     <template v-else>
       <h3 class="ms-auth-title">{{ authMode === "login" ? "邮箱登录" : "邮箱注册" }}</h3>
       <p class="muted tiny">
-        支持 Telegram 一键、QQ/Gmail 邮箱；登录后会员与 TG 账号绑定，便于对喊单身份。
+        支持 Telegram / Google 一键，或 Gmail、QQ、163 等常用邮箱注册；登录后便于绑定 TG 与会员。
       </p>
 
       <div v-if="session.authCfg.telegramEnabled" class="tg-wrap">
@@ -202,7 +217,9 @@ onUnmounted(() => {
           type="email"
           maxlength="255"
           :placeholder="
-            session.authCfg.requireGoogleMail ? '123456789@qq.com 或 you@gmail.com' : 'you@qq.com'
+            session.authCfg.requireGoogleMail
+              ? '123456789@qq.com 或 you@gmail.com'
+              : 'you@gmail.com 或 name@163.com'
           "
           autocomplete="username"
           @keyup.enter="onAuthSubmit"
@@ -227,6 +244,14 @@ onUnmounted(() => {
         @click="onAuthSubmit"
       >
         {{ authBusy ? "提交中…" : authMode === "login" ? "登录" : "注册" }}
+      </button>
+      <button
+        v-if="authMode === 'login' && session.authCfg.passwordResetEnabled"
+        type="button"
+        class="ms-auth-forgot"
+        @click="showForgot = true"
+      >
+        忘记密码？
       </button>
     </template>
   </section>
@@ -339,6 +364,16 @@ onUnmounted(() => {
   color: #f23f43;
   font-size: 0.78rem;
   margin: 0 0 0.5rem;
+}
+.ms-auth-forgot {
+  width: 100%;
+  margin-top: 0.45rem;
+  border: none;
+  background: none;
+  color: #8a8376;
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .ms-auth-submit {
   width: 100%;

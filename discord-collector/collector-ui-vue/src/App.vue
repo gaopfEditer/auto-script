@@ -51,6 +51,7 @@ const isOi = computed(() => activeModule.value === "oi");
 const isNews = computed(() => activeModule.value === "news");
 const isTelegram = computed(() => activeModule.value === "telegram");
 const isLocal = computed(() => activeModule.value === "local");
+const isShowRoute = computed(() => route.path.startsWith("/show"));
 /** Discord / Local 二级导航；OI / 平台热点 / Telegram 顶栏模块用 spacer */
 const showSubNav = computed(() => !isOi.value && !isNews.value && !isTelegram.value);
 const showAreaNav = computed(() => {
@@ -255,7 +256,10 @@ function onModuleNav(m, ev) {
       >
         客服留言<span v-if="memberInboxCount" class="member-inbox-count">{{ memberInboxCount }}</span>
       </button>
-      <DeployLoginControl v-if="isDeployUi()" />
+      <DeployLoginControl
+        v-if="isDeployUi() || isShowRoute"
+        :show-header="isDeployUi()"
+      />
       <button
         type="button"
         class="guide-btn"
