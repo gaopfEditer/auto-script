@@ -9,7 +9,11 @@ import { config } from "./config.js";
 import { isTelegramGroupChatId } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel } from "./telegram-auto-trade.js";
 import { loadBitgetTradeConfig, resolveChannelBitgetTrade } from "./bitget-trade-config.js";
-import { listKolvipAutotradeChannelIds, loadKolvipBitgetAutotrade } from "./kolvip-bitget-autotrade.js";
+import {
+  isKolvipAutotradeChannelBlocked,
+  listKolvipAutotradeChannelIds,
+  loadKolvipBitgetAutotrade,
+} from "./kolvip-bitget-autotrade.js";
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 import {
   isWeexEnabledForChannel,
@@ -58,6 +62,7 @@ export function loadWeexTradeConfig(filePath = config.bitgetTradeConfigFile) {
 export function classifyWeexAutoTradeChannel(channelId, envList, profilesFile) {
   const cid = String(channelId ?? "").trim();
   if (!cid) return "reject";
+  if (isKolvipAutotradeChannelBlocked(cid)) return "reject";
   if (cid.startsWith("copy_lead_")) {
     return isCopyLeadAutotradeEnabled(cid.slice("copy_lead_".length)) ? "discord" : "reject";
   }
