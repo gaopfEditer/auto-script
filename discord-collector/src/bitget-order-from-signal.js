@@ -88,7 +88,8 @@ function safeVolumePlace(volumePlace) {
 function formatSizeString(size, volumePlace = 8) {
   if (!Number.isFinite(size) || size <= 0) return "";
   const fixed = size.toFixed(safeVolumePlace(volumePlace));
-  return fixed.replace(/\.?0+$/, "") || fixed;
+  if (!fixed.includes(".")) return fixed;
+  return fixed.replace(/\.0+$/, "").replace(/\.$/, "") || fixed;
 }
 
 /** @param {number} amount USDT 金额，严格两位小数 */
@@ -178,7 +179,10 @@ export function calcBaseSize(usdtNotional, price, contract) {
   }
   if (size <= 0) return "";
   if (contract?.sizeMultiplier) {
-    size = alignSizeToStep(size, contract.sizeMultiplier, volumePlace);
+    const step = contract.sizeMultiplier;
+    size = floorSizeToStep(size, step, volumePlace);
+    const minNum = contract.minTradeNum > 0 ? contract.minTradeNum : step;
+    if (minNum > 0 && size < minNum) size = minNum;
   }
   return formatSizeString(size, volumePlace);
 }

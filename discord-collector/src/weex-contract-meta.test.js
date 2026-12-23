@@ -70,6 +70,16 @@ describe("resolveBitgetOrderSize 离线回放", () => {
     assert.equal(r.size, "0.328");
   });
 
+  it("步长合约向下取整，避免 ceil 放大仓位", () => {
+    const meta = metaFromExchangeInfo({ pricePrecision: 4, quantityPrecision: -1, minOrderSize: 10 });
+  const exact = resolveBitgetOrderSize(5, 2.5, meta, { leverage: 10, dryRun: true });
+    assert.equal(exact.ok, true);
+    assert.equal(exact.size, "20");
+    const floored = resolveBitgetOrderSize(5, 2.8, meta, { leverage: 10, dryRun: true });
+    assert.equal(floored.ok, true);
+    assert.equal(floored.size, "10");
+  });
+
   it("GRASS/ALGO/HOME 不因负数 precision 抛错", () => {
     for (const sym of [
       { quantityPrecision: -1, minOrderSize: 10, price: 2.5 },
