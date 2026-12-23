@@ -11,6 +11,7 @@ import {
   resolveEntryRaw,
 } from "./range-entry-policy.js";
 import { createRangeEntryPendingStore, defaultRangeEntryPendingPath } from "./range-entry-pending-store.js";
+import { isKolvipAutotradeChannelBlocked } from "./kolvip-bitget-autotrade.js";
 
 export { defaultRangeEntryPendingPath };
 
@@ -79,6 +80,9 @@ export function createRangeEntryService(opts = {}) {
    * }} input
    */
   async function handleArrival(input) {
+    if (isKolvipAutotradeChannelBlocked(String(input.channelId ?? ""))) {
+      return { action: "skipped", reason: "kolvip_autotrade_disabled", persist: false };
+    }
     const exchange = String(input.exchange || "").toLowerCase();
     const cardId = Number(input.cardId);
     const parsed = input.parsed ?? {};
@@ -168,8 +172,31 @@ export function createRangeEntryService(opts = {}) {
     return { action: "waiting", key, item, range: decision.range, mark: decision.mark, reason: "awaiting_range_entry" };
   }
 
+  function cancelKolvipBlockedWaiting() {
+    let n = 0;
+    for (const item of store.listWaiting()) {
+      const cid = String(item.channelId ?? "");
+      if (!isKolvipAutotradeChannelBlocked(cid)) continue;
+      store.complete(String(item.key), "skipped_autotrade_disabled", {
+        reason: "kolvip_autotrade_disabled",
+        channelId: cid,
+      });
+      n += 1;
+    }
+    if (n) log.info?.(`区间入场：已取消 ${n} 笔巨鲸榜待触发（自动下单已关闭）`);
+    return n;
+  }
+
   /** @param {Record<string, unknown>} item */
   async function tickItem(item) {
+    const channelId = String(item.channelId ?? "");
+    if (isKolvipAutotradeChannelBlocked(channelId)) {
+      store.complete(String(item.key), "skipped_autotrade_disabled", {
+        reason: "kolvip_autotrade_disabled",
+        channelId,
+      });
+      return { action: "skipped", reason: "kolvip_autotrade_disabled" };
+    }
     const exchange = String(item.exchange ?? "");
     const symbol = String(item.symbol ?? "");
     const h = handlers[exchange];
@@ -237,8 +264,13 @@ export function createRangeEntryService(opts = {}) {
           /** @type {Record<string, unknown>} */ (opened).skipped ??
           "open_failed"
       );
-      if (why === "duplicate_position" || why === "major_symbol_excluded") {
-        store.complete(String(item.key), "skipped_duplicate", { reason: why, lastMark: mark });
+      if (
+        why === "duplicate_position" ||
+        why === "major_symbol_excluded" ||
+        why === "channel_not_configured"
+      ) {
+        const status = why === "channel_not_configured" ? "skipped_autotrade_disabled" : "skipped_duplicate";
+        store.complete(String(item.key), status, { reason: why, lastMark: mark });
         return { action: "skipped", reason: why, mark };
       }
       store.update(String(item.key), { lastError: why, lastMark: mark });
@@ -271,6 +303,7 @@ export function createRangeEntryService(opts = {}) {
 
   function start() {
     if (timer) return;
+    cancelKolvipBlockedWaiting();
     timer = setInterval(() => {
       void tick().catch((e) => log.warn?.(`区间入场轮询失败: ${/** @type {Error} */ (e).message ?? e}`));
     }, intervalMs);

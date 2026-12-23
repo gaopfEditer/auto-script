@@ -33,8 +33,8 @@ function tempService() {
   }
   const base = {
     cardId: 9100,
-    channelId: "kolvip-scan-39",
-    channelName: "华尔街女王",
+    channelId: "1444963372134301827",
+    channelName: "seven",
     parsed: {
       parser: "kolvip_brief",
       symbol: "XAUUSDT",
@@ -104,6 +104,61 @@ describe("range-entry-service", () => {
     });
     assert.equal(r.action, "pass");
     assert.equal(svc.listWaiting().length, 0);
+  });
+
+  it("巨鲸榜自动下单关闭时不登记新区间单，并清掉历史 waiting", async () => {
+    const { svc, marks, base, file } = tempService();
+    marks.bitget = 3605;
+    const blocked = await svc.handleArrival({
+      ...base,
+      channelId: "kolvip-scan-39",
+      channelName: "华尔街女王",
+      exchange: "bitget",
+    });
+    assert.equal(blocked.action, "skipped");
+    assert.equal(blocked.reason, "kolvip_autotrade_disabled");
+    assert.equal(svc.listWaiting().length, 0);
+
+    fs.writeFileSync(
+      file,
+      JSON.stringify(
+        {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          items: {
+            "bitget:9100": {
+              key: "bitget:9100",
+              status: "waiting",
+              cardId: 9100,
+              exchange: "bitget",
+              channelId: "kolvip-scan-39",
+              symbol: "XAUUSDT",
+              direction: "做空",
+              entryRaw: "3568$ - 3590$",
+            },
+          },
+        },
+        null,
+        2
+      )
+    );
+
+    const opened = [];
+    const resumed = createRangeEntryService({
+      filePath: file,
+      intervalMs: 60_000,
+      fetchMarkByExchange: { bitget: async () => 3580 },
+    });
+    resumed.registerExchange("bitget", {
+      openPending: async (item) => {
+        opened.push(`bitget:${item.cardId}`);
+        return { ok: true };
+      },
+    });
+    resumed.start();
+    assert.equal(resumed.listWaiting().length, 0);
+    assert.deepEqual(opened, []);
+    resumed.stop();
   });
 
   it("重启后恢复待触发且不双开；同币种已有仓位则跳过", async () => {

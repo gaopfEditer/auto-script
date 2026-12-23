@@ -52,7 +52,7 @@ export function defaultKolvipBitgetAutotradePath() {
 export function isKolvipAutotradeIngestChannel(channelId, kolvipChannelId) {
   const cfg = loadKolvipBitgetAutotrade();
   if (!cfg.enabled) return false;
-  const want = new Set(listKolvipAutotradeChannelIds().map(String));
+  const want = collectKolvipAutotradeChannelIdsFromConfig(cfg);
   const cid = String(channelId ?? "").trim();
   if (cid && want.has(cid)) return true;
   const kid = String(kolvipChannelId ?? "").trim();
@@ -60,17 +60,57 @@ export function isKolvipAutotradeIngestChannel(channelId, kolvipChannelId) {
   return false;
 }
 
+/** @param {{ policies: KolvipBitgetPolicy[]; autoTradeChannelIds?: string[] }} cfg */
+function collectKolvipAutotradeChannelIdsFromConfig(cfg) {
+  const ids = new Set();
+  if (Array.isArray(cfg.autoTradeChannelIds)) {
+    for (const id of cfg.autoTradeChannelIds) {
+      const s = String(id ?? "").trim();
+      if (s) ids.add(s);
+    }
+  }
+  for (const p of cfg.policies) {
+    for (const id of p.channelIds ?? []) {
+      const s = String(id ?? "").trim();
+      if (s) ids.add(s);
+    }
+    const kid = String(/** @type {Record<string, unknown>} */ (p).kolvipChannelId ?? "").trim();
+    if (kid) ids.add(kolvipScanVirtualChannelId(kid));
+  }
+  return ids;
+}
+
+/**
+ * enabled=false 时仍用于拒单：合并 autoTradeChannelIds 与 channels[].channelIds（含 kolvip-scan 虚拟 id）。
+ * 避免仅清空 autoTradeChannelIds 后 listKolvipAutotradeChannelIds 回落到 channels 又误开。
+ * @returns {string[]}
+ */
+export function listKolvipAutotradeDenyChannelIds(filePath = defaultKolvipBitgetAutotradePath()) {
+  const cfg = loadKolvipBitgetAutotrade(filePath);
+  return [...collectKolvipAutotradeChannelIdsFromConfig(cfg)];
+}
+
+/**
+ * 巨鲸榜自动下单总开关关闭时，配置内的频道（含 Discord 雪花 id）一律不得走 Bitget/WEEX 自动单。
+ * @param {string} channelId
+ * @param {string} [configPath]
+ */
+export function isKolvipAutotradeChannelBlocked(channelId, configPath = defaultKolvipBitgetAutotradePath()) {
+  const cfg = loadKolvipBitgetAutotrade(configPath);
+  if (cfg.enabled) return false;
+  const cid = String(channelId ?? "").trim();
+  if (!cid) return false;
+  return collectKolvipAutotradeChannelIdsFromConfig(cfg).has(cid);
+}
+
 /** @returns {string[]} Bitget/WEEX 白名单（可由 JSON 一键复制到 .env） */
 export function listKolvipAutotradeChannelIds() {
   const cfg = loadKolvipBitgetAutotrade();
+  if (!cfg.enabled) return [];
   if (Array.isArray(cfg.autoTradeChannelIds) && cfg.autoTradeChannelIds.length) {
     return [...cfg.autoTradeChannelIds];
   }
-  const ids = new Set();
-  for (const p of cfg.policies) {
-    for (const id of p.channelIds ?? []) ids.add(String(id));
-  }
-  return [...ids];
+  return [...collectKolvipAutotradeChannelIdsFromConfig(cfg)];
 }
 
 /** @returns {{ enabled: boolean; policies: KolvipBitgetPolicy[]; autoTradeChannelIds?: string[]; marginDefaultUsdt?: { queen?: number; others?: number } }} */
@@ -114,8 +154,8 @@ function normName(s) {
  * @param {string} [channelName]
  * @returns {KolvipBitgetPolicy | null}
  */
-export function resolveKolvipBitgetPolicy(channelId, channelName) {
-  const cfg = loadKolvipBitgetAutotrade();
+export function resolveKolvipBitgetPolicy(channelId, channelName, configPath) {
+  const cfg = loadKolvipBitgetAutotrade(configPath ?? defaultKolvipBitgetAutotradePath());
   if (!cfg.enabled || !cfg.policies.length) return null;
   const cid = String(channelId ?? "").trim();
   const cname = normName(channelName);

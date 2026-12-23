@@ -12,7 +12,7 @@ import { isTelegramGroupChatId } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel, TELEGRAM_TRADE_INITIAL_SL_PCT, TELEGRAM_TRADE_LEVERAGE } from "./telegram-auto-trade.js";
 import { FIXED_LADDER_MARGIN_USDT } from "./fixed-ladder-exit.js";
 import { resolveTelegramChannelOrderSizeUsdt } from "./telegram-channel-trade.js";
-import { resolveKolvipBitgetPolicy } from "./kolvip-bitget-autotrade.js";
+import { isKolvipAutotradeChannelBlocked, resolveKolvipBitgetPolicy } from "./kolvip-bitget-autotrade.js";
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 
 const _dir = path.dirname(fileURLToPath(import.meta.url));
@@ -164,6 +164,7 @@ export function loadBitgetTradeConfig(filePath = config.bitgetTradeConfigFile) {
 export function resolveChannelBitgetTrade(channelId, cfg, profilesFile, channelName) {
   const cid = String(channelId ?? "").trim();
   if (!cid || !cfg?.enabled) return null;
+  if (isKolvipAutotradeChannelBlocked(cid)) return null;
 
   if (cid.startsWith("copy_lead_")) {
     const leadId = cid.slice("copy_lead_".length);

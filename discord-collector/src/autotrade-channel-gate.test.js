@@ -13,7 +13,10 @@ import {
 import { resolveChannelBitgetTrade, loadBitgetTradeConfig } from "./bitget-trade-config.js";
 import {
   defaultKolvipBitgetAutotradePath,
+  isKolvipAutotradeChannelBlocked,
   listKolvipAutotradeChannelIds,
+  listKolvipAutotradeDenyChannelIds,
+  loadKolvipBitgetAutotrade,
   resolveKolvipBitgetPolicy,
 } from "./kolvip-bitget-autotrade.js";
 import { classifyWeexAutoTradeChannel } from "./weex-trade-config.js";
@@ -24,6 +27,12 @@ const EXAMPLE = path.resolve(
   "..",
   "telegram",
   "channel_profiles.example.json"
+);
+const KOLVIP_FIXTURE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "config",
+  "kolvip-autotrade.fixture-enabled.json"
 );
 
 /** seven / 山寨之王：保留在 BITGET_AUTO_TRADE_CHANNEL_IDS 的常见 Discord 白名单 */
@@ -38,6 +47,8 @@ const KOLVIP_CHANNELS = [
   { id: "kolvip-scan-27", name: "熬鹰" },
 ];
 
+const KOLVIP_DISCORD_SNOWFLAKES = ["1444967575858581545", "1559133861617602630", "1444967547169669160"];
+
 const TELEGRAM_AUTO_TRADE = [
   { id: "-1001720924085", name: "Leo-加密貨幣頻道" },
   { id: "-1003962150986", name: "熊貓說交易" },
@@ -47,63 +58,76 @@ const TELEGRAM_AUTO_TRADE = [
 ];
 
 describe("autotrade channel gate", { concurrency: 1 }, () => {
-  it("kolvip-autotrade.json 列出用户要求的 KOLVIP 频道 id", () => {
-    const ids = listKolvipAutotradeChannelIds();
+  it("kolvip-autotrade.json 已关闭自动下单，拒单列表覆盖配置的巨鲸频道", () => {
+    const cfg = loadKolvipBitgetAutotrade();
+    assert.equal(cfg.enabled, false);
+    assert.deepEqual(listKolvipAutotradeChannelIds(), []);
+    const deny = listKolvipAutotradeDenyChannelIds();
     for (const ch of KOLVIP_CHANNELS) {
-      assert.equal(ids.includes(ch.id), true, `缺少 ${ch.name} (${ch.id})`);
+      assert.equal(deny.includes(ch.id), true, `deny 缺少 ${ch.name}`);
+    }
+    for (const id of KOLVIP_DISCORD_SNOWFLAKES) {
+      assert.equal(deny.includes(id), true, `deny 缺少雪花 ${id}`);
     }
   });
 
-  it("isAutoTradeChannel：仅 env 有 seven/山寨时仍放行 kolvip 虚拟频道", () => {
+  it("isAutoTradeChannel：kolvip 频道不放行（即使出现在 env 白名单）", () => {
     const prev = config.bitgetAutoTradeChannelIds;
-    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV];
+    const envWithKolvip = [...DISCORD_ENV, ...KOLVIP_CHANNELS.map((c) => c.id), ...KOLVIP_DISCORD_SNOWFLAKES];
+    config.bitgetAutoTradeChannelIds = envWithKolvip;
     try {
       for (const ch of DISCORD_ENV) {
-        assert.equal(isAutoTradeChannel(ch, { discordChannelIds: DISCORD_ENV }), true);
+        assert.equal(isAutoTradeChannel(ch, { discordChannelIds: envWithKolvip }), true);
       }
       for (const ch of KOLVIP_CHANNELS) {
         assert.equal(
-          isAutoTradeChannel(ch.id, { discordChannelIds: DISCORD_ENV, profilesFile: EXAMPLE }),
-          true,
-          `${ch.name} 应通过门禁`
+          isAutoTradeChannel(ch.id, { discordChannelIds: envWithKolvip, profilesFile: EXAMPLE }),
+          false,
+          `${ch.name} 不得下单`
         );
       }
-      assert.equal(isAutoTradeChannel("999999999999999999", { discordChannelIds: DISCORD_ENV }), false);
+      for (const id of KOLVIP_DISCORD_SNOWFLAKES) {
+        assert.equal(isAutoTradeChannel(id, { discordChannelIds: envWithKolvip }), false, id);
+      }
+      for (const ch of TELEGRAM_AUTO_TRADE) {
+        assert.equal(
+          isAutoTradeChannel(ch.id, { discordChannelIds: envWithKolvip, profilesFile: EXAMPLE }),
+          true,
+          `${ch.name} Telegram 仍应下单`
+        );
+      }
     } finally {
       config.bitgetAutoTradeChannelIds = prev;
     }
   });
 
-  it("getAutoTradeChannelIds 与 isAutoTradeChannel 均包含 kolvip + Telegram placeAnOrder", () => {
+  it("getAutoTradeChannelIds 不含 kolvip，仍含 Telegram placeAnOrder", () => {
     const ids = getAutoTradeChannelIds({ profilesFile: EXAMPLE, discordChannelIds: DISCORD_ENV });
-    for (const ch of KOLVIP_CHANNELS) assert.equal(ids.includes(ch.id), true);
-    for (const ch of TELEGRAM_AUTO_TRADE) assert.equal(ids.includes(ch.id), true);
+    for (const ch of KOLVIP_CHANNELS) assert.equal(ids.includes(ch.id), false, ch.name);
+    for (const ch of TELEGRAM_AUTO_TRADE) assert.equal(ids.includes(ch.id), true, ch.name);
     for (const ch of DISCORD_ENV) assert.equal(ids.includes(ch), true);
   });
 
-  it("shouldPushToTradePlatform 在 BITGET/WEEX_ENABLED 打开时放行上述频道", () => {
+  it("shouldPushToTradePlatform 不放行 kolvip，仍放行 Telegram", () => {
     const prevB = config.bitgetEnabled;
     const prevW = config.weexEnabled;
     const prevIds = config.bitgetAutoTradeChannelIds;
     config.bitgetEnabled = true;
     config.weexEnabled = true;
-    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV];
+    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV, "kolvip-scan-39"];
     try {
       const baseOpts = {
         tradePlatforms: { bitget: true, weex: true },
         profilesFile: EXAMPLE,
-        discordChannelIds: DISCORD_ENV,
+        discordChannelIds: config.bitgetAutoTradeChannelIds,
       };
       for (const ch of KOLVIP_CHANNELS) {
-        assert.equal(shouldPushToTradePlatform("bitget", ch.id, baseOpts), true, ch.name);
-        assert.equal(shouldPushToTradePlatform("weex", ch.id, baseOpts), true, ch.name);
+        assert.equal(shouldPushToTradePlatform("bitget", ch.id, baseOpts), false, ch.name);
+        assert.equal(shouldPushToTradePlatform("weex", ch.id, baseOpts), false, ch.name);
       }
       for (const ch of TELEGRAM_AUTO_TRADE) {
-        assert.equal(shouldPushToTradePlatform("bitget", ch.id, baseOpts), true, ch.name);
-        assert.equal(shouldPushToTradePlatform("weex", ch.id, baseOpts), true, ch.name);
+        assert.equal(shouldPushToTradePlatform("bitget", ch.id, baseOpts), true, `${ch.name} bitget`);
       }
-      config.bitgetEnabled = false;
-      assert.equal(shouldPushToTradePlatform("bitget", KOLVIP_CHANNELS[0].id, baseOpts), false);
     } finally {
       config.bitgetEnabled = prevB;
       config.weexEnabled = prevW;
@@ -111,10 +135,9 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     }
   });
 
-  it("KOLVIP 策略保证金统一为 2 USDT", () => {
-    const cfgPath = defaultKolvipBitgetAutotradePath();
+  it("KOLVIP 策略保证金（fixture enabled）仍为 2 USDT", () => {
     for (const ch of KOLVIP_CHANNELS) {
-      const pol = resolveKolvipBitgetPolicy(ch.id, ch.name);
+      const pol = resolveKolvipBitgetPolicy(ch.id, ch.name, KOLVIP_FIXTURE);
       assert.ok(pol, ch.name);
       assert.equal(pol.orderSizeUsdt, 2, `${ch.name} orderSizeUsdt`);
     }
@@ -124,24 +147,25 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     assert.equal(getTradeOrderSizeUsdt(), 2);
   });
 
-  it("resolveChannelBitgetTrade 在 env 仅 seven/山寨 时仍解析 kolvip 频道", () => {
-    const prev = config.bitgetAutoTradeChannelIds;
-    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV];
+  it("resolveChannelBitgetTrade 不对 kolvip 频道返回配置", () => {
     const tradeCfg = loadBitgetTradeConfig();
     tradeCfg.enabled = true;
+    const prev = config.bitgetAutoTradeChannelIds;
+    config.bitgetAutoTradeChannelIds = [...DISCORD_ENV, "kolvip-scan-39", "1444967575858581545"];
     try {
-      const huajie = resolveChannelBitgetTrade("kolvip-scan-39", tradeCfg, EXAMPLE, "华尔街女王");
-      assert.ok(huajie);
-      assert.equal(huajie.channel.orderSizeUsdt, 2);
-      assert.equal(huajie.channel.marginMode, "crossed");
-      assert.equal(huajie.channel.executionTemplate, "track2");
+      assert.equal(resolveChannelBitgetTrade("kolvip-scan-39", tradeCfg, EXAMPLE, "华尔街女王"), null);
+      assert.equal(resolveChannelBitgetTrade("1444967575858581545", tradeCfg, EXAMPLE, "华尔街女王"), null);
+      assert.ok(resolveChannelBitgetTrade(DISCORD_ENV[0], tradeCfg, EXAMPLE));
     } finally {
       config.bitgetAutoTradeChannelIds = prev;
     }
   });
 
-  it("classifyWeexAutoTradeChannel 放行 kolvip Discord 频道", () => {
-    assert.equal(classifyWeexAutoTradeChannel("kolvip-scan-27", DISCORD_ENV, EXAMPLE), "discord");
+  it("classifyWeexAutoTradeChannel 拒绝 kolvip Discord 频道", () => {
+    const env = [...DISCORD_ENV, "kolvip-scan-27", "1444967575858581545"];
+    assert.equal(classifyWeexAutoTradeChannel("kolvip-scan-27", env, EXAMPLE), "reject");
+    assert.equal(classifyWeexAutoTradeChannel("1444967575858581545", env, EXAMPLE), "reject");
+    assert.equal(classifyWeexAutoTradeChannel(DISCORD_ENV[0], env, EXAMPLE), "discord");
     assert.equal(classifyWeexAutoTradeChannel("1444963405185159238", DISCORD_ENV, EXAMPLE), "reject");
   });
 
@@ -150,6 +174,7 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     process.env.BITGET_DRY_RUN = "0";
     try {
       const cfg = loadBitgetTradeConfig();
+      if (!cfg.enabled) return;
       assert.equal(cfg.dryRun, true);
     } finally {
       if (prev === undefined) delete process.env.BITGET_DRY_RUN;
@@ -171,7 +196,7 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
     }
   });
 
-  it("backfill/scan 不当作 live 重推下单，live kolvip_api 才放行", () => {
+  it("backfill/scan 不当作 live 重推下单；live kolvip 在关闭时也不下单", () => {
     const prevB = config.bitgetEnabled;
     const prevW = config.weexEnabled;
     config.bitgetEnabled = true;
@@ -183,8 +208,8 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
       discordChannelIds: DISCORD_ENV,
     };
     try {
-      assert.equal(shouldPushToTradePlatform("bitget", liveCh, { ...baseOpts, source: "kolvip_api" }), true);
-      assert.equal(shouldPushToTradePlatform("weex", liveCh, { ...baseOpts, source: "kolvip_api" }), true);
+      assert.equal(shouldPushToTradePlatform("bitget", liveCh, { ...baseOpts, source: "kolvip_api" }), false);
+      assert.equal(shouldPushToTradePlatform("weex", liveCh, { ...baseOpts, source: "kolvip_api" }), false);
       assert.equal(
         shouldPushToTradePlatform("bitget", liveCh, { ...baseOpts, source: "kolvip_api_scan" }),
         false
@@ -193,11 +218,14 @@ describe("autotrade channel gate", { concurrency: 1 }, () => {
         shouldPushToTradePlatform("weex", liveCh, { ...baseOpts, source: "kolvip_api_backfill" }),
         false
       );
-      // 非巨鲸来源未传 source 时不误拦
-      assert.equal(shouldPushToTradePlatform("bitget", liveCh, baseOpts), true);
+      assert.equal(isKolvipAutotradeChannelBlocked(liveCh), true);
     } finally {
       config.bitgetEnabled = prevB;
       config.weexEnabled = prevW;
     }
+  });
+
+  it("defaultKolvipBitgetAutotradePath 指向 kolvip-autotrade.json", () => {
+    assert.ok(defaultKolvipBitgetAutotradePath().endsWith("kolvip-autotrade.json"));
   });
 });

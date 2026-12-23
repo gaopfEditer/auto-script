@@ -14,6 +14,7 @@ import {
 } from "./telegram-channel-profiles.js";
 import { isTelegramAutoTradeChannel } from "./telegram-auto-trade.js";
 import {
+  isKolvipAutotradeChannelBlocked,
   listKolvipAutotradeChannelIds,
   loadKolvipBitgetAutotrade,
 } from "./kolvip-bitget-autotrade.js";
@@ -89,6 +90,7 @@ export function getAutoTradeChannelIds(override) {
  * @param {AutoTradeChannelOverride} [override]
  */
 function isDiscordAutoTradeChannel(cid, override) {
+  if (isKolvipAutotradeChannelBlocked(cid)) return false;
   const ids = override?.discordChannelIds ?? config.bitgetAutoTradeChannelIds;
   if (ids.some((id) => String(id ?? "").trim() === cid)) return true;
   const kolvip = loadKolvipBitgetAutotrade();

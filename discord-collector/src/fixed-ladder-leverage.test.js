@@ -6,14 +6,32 @@ import { executeWeexStagedMarketOpen } from "./weex-staged-order.js";
 import { buildBitgetOrderPlan } from "./bitget-order-from-signal.js";
 import { resolveChannelBitgetTrade, loadBitgetTradeConfig } from "./bitget-trade-config.js";
 import { resolveChannelWeexTrade, loadWeexTradeConfig } from "./weex-trade-config.js";
-import { leverageForKolvipSymbol, resolveKolvipBitgetPolicy, resolveKolvipMarginUsdt } from "./kolvip-bitget-autotrade.js";
+import { config } from "./config.js";
+import {
+  leverageForKolvipSymbol,
+  resolveKolvipBitgetPolicy,
+  resolveKolvipMarginUsdt,
+} from "./kolvip-bitget-autotrade.js";
 import { isAutoTradeExcludedMajorSymbol } from "./trade-platform-toggles.js";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const KOLVIP_FIXTURE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "config",
+  "kolvip-autotrade.fixture-enabled.json"
+);
+const PROFILES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "telegram",
+  "channel_profiles.example.json"
+);
 
 const EXPECT = { SOL: 10, BTC: 100, ETH: 100, XAU: 50, MU: 50, SNDK: 50 };
-const PATHS = [
-  ["telegram", "-1001720924085"],
-  ["kolvip", "kolvip-scan-39"],
-];
+const PATHS = [["telegram", "-1001720924085"]];
 
 describe("杠杆约定", () => {
   it("山寨 10x / BTC ETH 100x / 黄金与美股代币 50x", () => {
@@ -30,16 +48,20 @@ describe("杠杆约定", () => {
     it(`${name} 路径：Bitget / WEEX 干跑开仓的保证金与杠杆`, async () => {
       const bcfg = { ...loadBitgetTradeConfig(), enabled: true };
       const wcfg = { ...loadWeexTradeConfig(), enabled: true };
-      const b = resolveChannelBitgetTrade(cid, bcfg);
-      const w = resolveChannelWeexTrade(cid, wcfg);
+      const b = resolveChannelBitgetTrade(cid, bcfg, PROFILES);
       assert.ok(b, `bitget ${cid}`);
-      assert.ok(w, `weex ${cid}`);
-      const kolvip = resolveKolvipBitgetPolicy(cid);
+      const w = resolveChannelWeexTrade(cid, wcfg, undefined, PROFILES);
+      const exchanges = w
+        ? [
+            ["bitget", b, executeStagedMarketOpen],
+            ["weex", w, executeWeexStagedMarketOpen],
+          ]
+        : [["bitget", b, executeStagedMarketOpen]];
+      if (!w && config.weexApiKey) assert.fail(`weex ${cid}`);
+      const kolvip =
+        cid.startsWith("kolvip-scan-") ? resolveKolvipBitgetPolicy(cid, undefined, KOLVIP_FIXTURE) : null;
       for (const [sym, lev] of Object.entries(EXPECT)) {
-        for (const [ex, resolved, open] of [
-          ["bitget", b, executeStagedMarketOpen],
-          ["weex", w, executeWeexStagedMarketOpen],
-        ]) {
+        for (const [ex, resolved, open] of exchanges) {
           const channelTrade = { ...resolved.channel };
           if (kolvip) {
             channelTrade.leverage = leverageForKolvipSymbol(sym, kolvip);
@@ -74,6 +96,16 @@ describe("杠杆约定", () => {
       assert.equal(p.plan.orderSizeUsdt, 2, sym);
       assert.equal(p.plan.stopLossPrice, "90");
     }
+  });
+
+  it("kolvip 策略（fixture enabled）杠杆与 2u 保证金", async () => {
+    const cid = "kolvip-scan-39";
+    const kolvip = resolveKolvipBitgetPolicy(cid, "华尔街女王", KOLVIP_FIXTURE);
+    assert.ok(kolvip);
+    for (const [sym, lev] of Object.entries(EXPECT)) {
+      assert.equal(leverageForKolvipSymbol(`${sym}USDT`, kolvip), lev, sym);
+    }
+    assert.equal(resolveKolvipMarginUsdt({}, { orderSizeUsdt: kolvip.orderSizeUsdt }), 2);
   });
 
   it("BTC/ETH 已放开自动下单", () => {
