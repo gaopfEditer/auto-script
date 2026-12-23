@@ -103,52 +103,70 @@ export function createWeexOrderService(store, log, deps = {}) {
     const channelTrade = /** @type {Record<string, unknown>} */ ({ ...input.resolved.channel });
     const dryRun = input.resolved.dryRun;
 
+    /** @type {Awaited<ReturnType<typeof executeWeexStagedMarketOpen>>} */
     let result;
-    if (input.isReverse && input.prevWeexOrder) {
-      result = await executeWeexStagedReverse(client, {
-        prevOrder: input.prevWeexOrder,
-        parsed: input.parsed,
-        channelTrade,
-        cardId: input.cardId,
-        dryRun,
-      });
-    } else if (input.parsed.signalPhase === "open" || input.parsed.awaitingTpsl) {
-      result = await executeWeexStagedMarketOpen(client, {
-        parsed: input.parsed,
-        channelTrade,
-        cardId: input.cardId,
-        dryRun,
-      });
-    } else if (
-      (input.parsed.signalPhase === "full" || input.parsed.signalPhase === "tpsl") &&
-      input.prevWeexOrder
-    ) {
-      result = await executeWeexStagedTpslUpdate(client, {
-        prevOrder: input.prevWeexOrder,
-        parsed: input.parsed,
-        channelTrade,
-        cardId: input.cardId,
-        dryRun,
-      });
-    } else if (input.parsed.signalPhase === "full") {
-      result = await executeWeexStagedMarketOpen(client, {
-        parsed: input.parsed,
-        channelTrade,
-        cardId: input.cardId,
-        dryRun,
-      });
-      if (result.ok && result.record) {
-        const tpsl = await executeWeexStagedTpslUpdate(client, {
-          prevOrder: result.record,
+    try {
+      if (input.isReverse && input.prevWeexOrder) {
+        result = await executeWeexStagedReverse(client, {
+          prevOrder: input.prevWeexOrder,
           parsed: input.parsed,
           channelTrade,
           cardId: input.cardId,
           dryRun,
         });
-        if (tpsl.ok && tpsl.record) result.record = tpsl.record;
+      } else if (input.parsed.signalPhase === "open" || input.parsed.awaitingTpsl) {
+        result = await executeWeexStagedMarketOpen(client, {
+          parsed: input.parsed,
+          channelTrade,
+          cardId: input.cardId,
+          dryRun,
+          log,
+        });
+      } else if (
+        (input.parsed.signalPhase === "full" || input.parsed.signalPhase === "tpsl") &&
+        input.prevWeexOrder
+      ) {
+        result = await executeWeexStagedTpslUpdate(client, {
+          prevOrder: input.prevWeexOrder,
+          parsed: input.parsed,
+          channelTrade,
+          cardId: input.cardId,
+          dryRun,
+        });
+      } else if (input.parsed.signalPhase === "full") {
+        result = await executeWeexStagedMarketOpen(client, {
+          parsed: input.parsed,
+          channelTrade,
+          cardId: input.cardId,
+          dryRun,
+          log,
+        });
+        if (result.ok && result.record) {
+          const tpsl = await executeWeexStagedTpslUpdate(client, {
+            prevOrder: result.record,
+            parsed: input.parsed,
+            channelTrade,
+            cardId: input.cardId,
+            dryRun,
+          });
+          if (tpsl.ok && tpsl.record) result.record = tpsl.record;
+        }
+      } else {
+        return { skipped: "staged_phase_unknown" };
       }
-    } else {
-      return { skipped: "staged_phase_unknown" };
+    } catch (e) {
+      const error = String(/** @type {Error} */ (e).message ?? e);
+      log.warn(`WEEX 分阶段下单异常 card=#${input.cardId}: ${error}`);
+      await persistOrderResult(input.cardId, input.parsed, {
+        status: "failed",
+        reason: "exception",
+        error,
+        staged: true,
+        exchange: "weex",
+        symbol: String(input.parsed?.symbol ?? ""),
+        at: new Date().toISOString(),
+      });
+      return { failed: true, reason: "exception", error };
     }
 
     if (!result.ok) {

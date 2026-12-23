@@ -108,6 +108,19 @@ function unwrapWeexRows(raw) {
   return [];
 }
 
+/**
+ * WEEX quantityPrecision：非负为小数位数；负数为整数量步长 10^(-n)（如 -1 → 10 张）。
+ * @param {unknown} raw
+ * @returns {{ volumePlace: number; sizeMultiplier: number }}
+ */
+export function resolveWeexQuantityPrecision(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return { volumePlace: 3, sizeMultiplier: 0 };
+  if (n >= 0) return { volumePlace: n, sizeMultiplier: 0 };
+  const step = 10 ** -n;
+  return { volumePlace: 0, sizeMultiplier: step > 0 ? step : 0 };
+}
+
 /** @param {unknown} raw */
 export function parseWeexContractMeta(raw) {
   if (!raw || typeof raw !== "object") {
@@ -127,11 +140,20 @@ export function parseWeexContractMeta(raw) {
   const tickSize = Number(o.tick_size ?? 0);
   const priceStep =
     tickSize > 0 ? tickSize : 10 ** -(Number.isFinite(pricePrecision) && pricePrecision >= 0 ? pricePrecision : 2);
+  const qty = resolveWeexQuantityPrecision(o.quantityPrecision);
+  let sizeMultiplier = qty.sizeMultiplier;
+  const minOrderSize = Number(o.minOrderSize ?? 0) || 0;
+  if (sizeMultiplier > 0 && minOrderSize > sizeMultiplier) {
+    sizeMultiplier = minOrderSize;
+  } else if (sizeMultiplier <= 0 && minOrderSize > 0 && qty.volumePlace === 0) {
+    /* 整数精度合约：minOrderSize 即最小步长（如 SOXS 为 1） */
+    sizeMultiplier = minOrderSize;
+  }
   return {
-    minTradeNum: Number(o.minOrderSize ?? 0) || 0,
+    minTradeNum: minOrderSize,
     minTradeUsdt: 0,
-    volumePlace: Number(o.quantityPrecision ?? 3) || 3,
-    sizeMultiplier: 0,
+    volumePlace: qty.volumePlace,
+    sizeMultiplier,
     maxLeverage: Number(o.maxLeverage ?? 0) || 0,
     minLeverage: Number(o.minLeverage ?? 1) || 1,
     pricePrecision: Number.isFinite(pricePrecision) && pricePrecision >= 0 ? pricePrecision : 2,

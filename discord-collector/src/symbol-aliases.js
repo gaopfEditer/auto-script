@@ -37,7 +37,13 @@ export function humanUsdtSymbol(symbol) {
 
 /** @param {string} symbol @returns {string} 规范为 *USDT */
 export function toUsdtSymbol(symbol) {
-  const s = String(symbol ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const raw = String(symbol ?? "").trim();
+  if (!raw) return "";
+  const asciiCore = raw.replace(/[^A-Za-z0-9]/g, "");
+  const hasCjk = /[\u4e00-\u9fff]/.test(raw);
+  // 中文币名（如 龍蝦）：保留标签本身，不剥成空串、不臆造 USDT 后缀
+  if (!asciiCore && hasCjk) return raw.replace(/\s+/g, "");
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!s) return "";
   if (/USDT$|USDC$|BUSD$/.test(s)) return s.replace(/USDC$|BUSD$/, "USDT");
   return `${s}USDT`;

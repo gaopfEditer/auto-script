@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeExecution } from "./discord-signal-execution.js";
 import {
+  extractTelegramTradeFields,
   extractTelegramTradeFieldsLatest,
   prepareAutoTradeForOrder,
   telegramTradeRequiresStopLoss,
@@ -64,6 +65,21 @@ describe("prepareAutoTradeForOrder", () => {
     assert.notEqual(out.parsed.tradeTpslFromMark, true);
     assert.equal(String(out.parsed.stopLoss), "0.0394");
     assert.equal(telegramTradeRequiresStopLoss(out.execution), true);
+  });
+});
+
+describe("extractTelegramTradeFields 币种", () => {
+  it("单字母 #O 与進場价", () => {
+    const f = extractTelegramTradeFields("#O 市價空 進場：0.2169");
+    assert.equal(f.symbol, "O");
+    assert.equal(f.direction, "short");
+    assert.match(f.entry, /0\.2169/);
+  });
+  it("中文 #龍蝦 市价空", () => {
+    const f = extractTelegramTradeFields("#龍蝦 市價空 0.015073");
+    assert.equal(f.symbol, "龍蝦");
+    assert.equal(f.direction, "short");
+    assert.equal(f.entry, "0.015073");
   });
 });
 

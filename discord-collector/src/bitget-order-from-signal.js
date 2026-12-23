@@ -77,11 +77,19 @@ export function parseEntryPriceForOrder(entryRaw, direction) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** @param {number} volumePlace */
+function safeVolumePlace(volumePlace) {
+  const n = Number(volumePlace);
+  if (!Number.isFinite(n)) return 8;
+  return Math.min(8, Math.max(0, n));
+}
+
 /** @param {number} size @param {number} [volumePlace] */
 function formatSizeString(size, volumePlace = 8) {
   if (!Number.isFinite(size) || size <= 0) return "";
-  const fixed = size.toFixed(Math.min(8, Math.max(0, volumePlace)));
-  return fixed.replace(/\.?0+$/, "") || fixed;
+  const fixed = size.toFixed(safeVolumePlace(volumePlace));
+  if (!fixed.includes(".")) return fixed;
+  return fixed.replace(/\.0+$/, "").replace(/\.$/, "") || fixed;
 }
 
 /** @param {number} amount USDT 金额，严格两位小数 */
@@ -128,7 +136,7 @@ function floorSizeToStep(size, step, volumePlace) {
  */
 export function formatOrderSize(sizeInput, contract, opts = {}) {
   const meta = contract ?? parseBitgetContractMeta(null);
-  const volumePlace = meta.volumePlace ?? 3;
+  const volumePlace = safeVolumePlace(meta.volumePlace ?? 3);
   const mode = opts.mode ?? "round";
   let n = Number(sizeInput);
   if (!Number.isFinite(n) || n <= 0) return "";
@@ -152,7 +160,16 @@ export function calcBaseSize(usdtNotional, price, contract) {
     return "";
   }
   const raw = usdtNotional / price;
-  const volumePlace = contract?.volumePlace ?? (raw < 0.0001 ? 8 : raw < 0.01 ? 6 : raw < 1 ? 4 : 2);
+  const volumePlace =
+    contract && Number.isFinite(Number(contract.volumePlace))
+      ? safeVolumePlace(contract.volumePlace)
+      : raw < 0.0001
+        ? 8
+        : raw < 0.01
+          ? 6
+          : raw < 1
+            ? 4
+            : 2;
   let size = Number(raw.toFixed(volumePlace));
   if (size <= 0) {
     for (let p = volumePlace + 1; p <= 8; p++) {
@@ -162,7 +179,10 @@ export function calcBaseSize(usdtNotional, price, contract) {
   }
   if (size <= 0) return "";
   if (contract?.sizeMultiplier) {
-    size = alignSizeToStep(size, contract.sizeMultiplier, volumePlace);
+    const step = contract.sizeMultiplier;
+    size = floorSizeToStep(size, step, volumePlace);
+    const minNum = contract.minTradeNum > 0 ? contract.minTradeNum : step;
+    if (minNum > 0 && size < minNum) size = minNum;
   }
   return formatSizeString(size, volumePlace);
 }

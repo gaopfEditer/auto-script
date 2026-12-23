@@ -288,12 +288,65 @@ export function buildSignalCardMergePatch(input) {
  * }} opts
  */
 /** @param {unknown} row */
+export function resolveCardRowSymbol(row) {
+  const col = normalizeSymbol(String(row?.symbol ?? ""));
+  const parsedSym = normalizeSymbol(String(cardRowParsed(row)?.symbol ?? ""));
+  return col || parsedSym || "";
+}
+
+/** @param {unknown} row */
 function rowLooksLikeSymbolPlaceholder(row) {
-  const col = String(row?.symbol ?? "").trim();
-  const parsedSym = String(cardRowParsed(row)?.symbol ?? "").trim();
-  const sym = col || parsedSym;
+  const sym = resolveCardRowSymbol(row);
   if (!sym) return true;
   return isPlaceholderTradeSymbol(sym);
+}
+
+/**
+ * 两方都有真实币种时不允许跨币种合并（避免龍蝦止盈止损并进 ALGO 卡）。
+ * @param {unknown} prevRow
+ * @param {string} incomingSymbol
+ */
+export function symbolsAllowMerge(prevRow, incomingSymbol) {
+  const prevSym = resolveCardRowSymbol(prevRow);
+  const nextSym = normalizeSymbol(incomingSymbol ?? "");
+  const prevReal = prevSym && !isPlaceholderTradeSymbol(prevSym);
+  const nextReal = nextSym && !isPlaceholderTradeSymbol(nextSym);
+  if (prevReal && nextReal && prevSym !== nextSym) return false;
+  return true;
+}
+
+/**
+ * 同频道、同作者、同方向最近一张有币种的待成交卡（补全丢失币种的止盈止损）。
+ * @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} store
+ * @param {{ channelId: string; authorKey: string; direction?: string; fromMs: number }} opts
+ */
+export async function recoverSymbolFromRecentChannelOpen(store, opts) {
+  if (typeof store.listRecentSignalCardsByChannel !== "function") return "";
+  const ch = String(opts.channelId ?? "").trim();
+  const authorKey = String(opts.authorKey ?? "").trim().toLowerCase();
+  if (!ch || !authorKey) return "";
+  const rows = await store.listRecentSignalCardsByChannel({
+    channelId: ch,
+    fromMs: opts.fromMs,
+    limit: 25,
+  });
+  for (const row of rows) {
+    if (!canMergeIntoCard(row)) continue;
+    const sym = resolveCardRowSymbol(row);
+    if (!sym || isPlaceholderTradeSymbol(sym)) continue;
+    const prevKey = resolveAuthorKey({ parsedJson: cardRowParsed(row), note: row?.note });
+    if (!authorKeysMatch(prevKey, authorKey)) continue;
+    if (
+      !directionsAllowMerge(row, {
+        parsedJson: { direction: opts.direction },
+        direction: opts.direction,
+      })
+    ) {
+      continue;
+    }
+    return sym;
+  }
+  return "";
 }
 
 /**
@@ -306,6 +359,7 @@ function pickMergeRow(rows, opts, newMs, withinMs) {
   for (const row of rows) {
     if (!canMergeIntoCard(row)) continue;
     if (!isWithinMergeWindow(row, newMs, withinMs)) continue;
+    if (!symbolsAllowMerge(row, opts.symbol ?? "")) continue;
     const prevKey = resolveAuthorKey({
       parsedJson: cardRowParsed(row),
       note: row?.note,
@@ -321,7 +375,7 @@ function pickMergeRow(rows, opts, newMs, withinMs) {
 
 export async function findMergeTargetCard(store, opts) {
   const ch = String(opts.channelId ?? "").trim();
-  const sym = normalizeSymbol(opts.symbol);
+  let sym = normalizeSymbol(opts.symbol);
   const authorKey = String(opts.authorKey ?? "").trim().toLowerCase();
   if (!ch || !authorKey) return null;
   if (!store.listRecentSignalCardsBySymbolChannel) return null;
@@ -330,9 +384,18 @@ export async function findMergeTargetCard(store, opts) {
   const newMs = Number.isFinite(signalAtMs) && signalAtMs > 0 ? signalAtMs : Date.now();
   const withinMs = Number(opts.withinMs) > 0 ? Number(opts.withinMs) : SIGNAL_CARD_MERGE_WINDOW_MS;
   const fromMs = newMs - withinMs;
-  const pickOpts = { direction: opts.direction, authorKey };
+  if ((!sym || isPlaceholderTradeSymbol(opts.symbol)) && typeof store.listRecentSignalCardsByChannel === "function") {
+    const recovered = await recoverSymbolFromRecentChannelOpen(store, {
+      channelId: ch,
+      authorKey,
+      direction: opts.direction,
+      fromMs,
+    });
+    if (recovered) sym = recovered;
+  }
+  const pickOpts = { direction: opts.direction, authorKey, symbol: sym || opts.symbol || "" };
 
-  if (sym && !isPlaceholderTradeSymbol(opts.symbol)) {
+  if (sym && !isPlaceholderTradeSymbol(sym)) {
     const rows = await store.listRecentSignalCardsBySymbolChannel({
       channelId: ch,
       symbol: sym,
@@ -341,8 +404,6 @@ export async function findMergeTargetCard(store, opts) {
     });
     const direct = pickMergeRow(rows, pickOpts, newMs, withinMs);
     if (direct) return direct;
-  } else if (!sym || isPlaceholderTradeSymbol(opts.symbol)) {
-    return null;
   }
 
   if (typeof store.listRecentSignalCardsByChannel !== "function") return null;

@@ -63,6 +63,7 @@ import {
 import {
   isTelegramAutoTradeChannel,
   prepareAutoTradeForOrder,
+  persistTelegramAutoTradeFailure,
   TELEGRAM_TRADE_INITIAL_SL_PCT,
   telegramTradeRequiresStopLoss,
 } from "./telegram-auto-trade.js";
@@ -573,7 +574,19 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
           `Telegram Bitget 开单 card=#${cardId} symbol=${tradeSymbol} channel=${channelId} result=${JSON.stringify(results.bitget)?.slice(0, 200)}`
         );
       } catch (e) {
-        log.warn(`Telegram Bitget 自动下单异常 card=#${cardId}: ${String(/** @type {Error} */ (e).message ?? e)}`);
+        const errMsg = String(/** @type {Error} */ (e).message ?? e);
+        log.warn(`Telegram Bitget 自动下单异常 card=#${cardId}: ${errMsg}`);
+        results.bitget = { failed: true, reason: "exception", error: errMsg };
+        await persistTelegramAutoTradeFailure(store, {
+          cardId,
+          channelId,
+          channelName: String(clientCard.channelName ?? ""),
+          symbol: tradeSymbol,
+          direction: tradeDir,
+          parsed,
+          exchange: "bitget",
+          error: errMsg,
+        });
       }
     } else if (bitgetOrder && !shouldPushToTradePlatform("bitget", channelId, tradeOpts)) {
       results.bitget = { skipped: "platform_toggle_off", platform: "bitget" };
@@ -593,7 +606,19 @@ export function createCardArchiveService(store, log, broadcast, deps = {}) {
           `Telegram WEEX 开单 card=#${cardId} symbol=${tradeSymbol} channel=${channelId} result=${JSON.stringify(results.weex)?.slice(0, 200)}`
         );
       } catch (e) {
-        log.warn(`Telegram WEEX 自动下单异常 card=#${cardId}: ${String(/** @type {Error} */ (e).message ?? e)}`);
+        const errMsg = String(/** @type {Error} */ (e).message ?? e);
+        log.warn(`Telegram WEEX 自动下单异常 card=#${cardId}: ${errMsg}`);
+        results.weex = { failed: true, reason: "exception", error: errMsg };
+        await persistTelegramAutoTradeFailure(store, {
+          cardId,
+          channelId,
+          channelName: String(clientCard.channelName ?? ""),
+          symbol: tradeSymbol,
+          direction: tradeDir,
+          parsed,
+          exchange: "weex",
+          error: errMsg,
+        });
       }
     } else if (weexOrder && !shouldPushToTradePlatform("weex", channelId, tradeOpts)) {
       results.weex = { skipped: "platform_toggle_off", platform: "weex" };

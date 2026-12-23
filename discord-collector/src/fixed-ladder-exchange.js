@@ -4,6 +4,7 @@
  * 轮询后：必要时补平一半、把剩余仓位止损改到成本价、或在已回到成本价时平掉剩余仓位。
  */
 import { formatOrderSize } from "./bitget-order-from-signal.js";
+import { formatWeexPrice } from "./weex-api.js";
 import {
   buildFixedLadderPlan,
   decideFixedLadderStep,
@@ -15,6 +16,16 @@ export { decideFixedLadderStep, isFixedLadderOrder };
 
 function errMsg(e) {
   return String(/** @type {Error} */ (e)?.message ?? e);
+}
+
+/** @param {unknown} price @param {Record<string, unknown>} record @param {{ pricePrecision?: number; priceStep?: number }} [contractMeta] */
+function formatLadderTriggerPrice(exchange, price, record, contractMeta) {
+  if (exchange !== "weex") return String(price);
+  const meta = contractMeta ?? {
+    pricePrecision: Number(record.pricePrecision) >= 0 ? Number(record.pricePrecision) : 2,
+    priceStep: Number(record.priceStep) > 0 ? Number(record.priceStep) : undefined,
+  };
+  return formatWeexPrice(price, meta) || String(price);
 }
 
 /**
@@ -76,11 +87,12 @@ export async function attachFixedLadderAfterOpen(exchange, client, record, opts)
           holdSide
         );
       } else {
+        const tpPrice = formatLadderTriggerPrice(exchange, leg.price, record, opts.contractMeta);
         resp = await client.placeTpSlOrder({
           symbol,
           holdSide,
           planType: "TAKE_PROFIT",
-          triggerPrice: String(leg.price),
+          triggerPrice: tpPrice,
           quantity: String(leg.size),
           clientOid: `wx-${leg.tag}-${opts.cardId}-${Date.now()}`,
         });
@@ -217,11 +229,12 @@ async function retryMissingLadderTakeProfits(exchange, client, record, cardId, l
           holdSide
         );
       } else {
+        const tpPrice = formatLadderTriggerPrice(exchange, leg.price, record, undefined);
         await client.placeTpSlOrder({
           symbol,
           holdSide,
           planType: "TAKE_PROFIT",
-          triggerPrice: String(leg.price),
+          triggerPrice: tpPrice,
           quantity: String(leg.size),
           clientOid: `wx-${leg.tag}-r-${cardId}-${Date.now()}`,
         });
