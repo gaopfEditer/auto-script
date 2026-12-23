@@ -240,7 +240,7 @@ export async function executeWeexStagedTpslUpdate(client, input) {
 
   const volumePlace = Number(prev.volumePlace);
   const contractMeta =
-    Number.isFinite(volumePlace) && volumePlace > 0
+    Number.isFinite(volumePlace) && volumePlace >= 0
       ? {
           minTradeNum: 0,
           minTradeUsdt: 0,
@@ -405,7 +405,7 @@ export async function executeWeexMoveSlToEntry(client, input) {
 
   const volumePlace = Number(prev.volumePlace);
   const contractMeta =
-    Number.isFinite(volumePlace) && volumePlace > 0
+    Number.isFinite(volumePlace) && volumePlace >= 0
       ? {
           minTradeNum: 0,
           minTradeUsdt: 0,

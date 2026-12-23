@@ -1,6 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { findMergeTargetCard, buildSignalCardMergePatch } from "./card-signal-merge.js";
+import {
+  findMergeTargetCard,
+  buildSignalCardMergePatch,
+  symbolsAllowMerge,
+} from "./card-signal-merge.js";
 
 describe("findMergeTargetCard placeholder", () => {
   it("补全币种后合并到待补充卡并保留止损", async () => {
@@ -39,6 +43,16 @@ describe("findMergeTargetCard placeholder", () => {
     });
     assert.match(String(patch.symbol), /RUNE/);
     assert.equal(patch.parsedJson.stopLoss, "0.0394");
+  });
+
+  it("不同币种不合并", () => {
+    const algo = {
+      id: 1,
+      symbol: "ALGOUSDT",
+      parsed_json: JSON.stringify({ symbol: "ALGO", direction: "short", authorKey: "bob" }),
+    };
+    assert.equal(symbolsAllowMerge(algo, "LOBSTER"), false);
+    assert.equal(symbolsAllowMerge(algo, "ALGO"), true);
   });
 
   it("合并时 signalAt 保留较早的频道信号时间", () => {

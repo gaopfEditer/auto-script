@@ -59,14 +59,14 @@ _DIR_SHORT = re.compile(
 )
 # 「#SYMBOL 后紧接单个 空/多」(允许中间夹 emoji/换行/空格)，用于识别 #IOST\n📉空 这种格式
 _DIR_SHORT_LOOSE = re.compile(
-    r"#[A-Za-z]{2,12}\s*(?:📉|🔽|↘|⬇)?\s*空",
+    r"#[A-Za-z0-9\u4e00-\u9fff]{1,12}\s*(?:📉|🔽|↘|⬇)?\s*空",
 )
 _DIR_LONG_LOOSE = re.compile(
-    r"#[A-Za-z]{2,12}\s*(?:📈|🔼|↗|⬆)?\s*多",
+    r"#[A-Za-z0-9\u4e00-\u9fff]{1,12}\s*(?:📈|🔼|↗|⬆)?\s*多",
 )
 _MARKET_DIR_LONG = re.compile(r"市[价價]\s*多|市[价價]多", re.I)
 _MARKET_DIR_SHORT = re.compile(r"市[价價]\s*空|市[价價]空", re.I)
-_SYM_HASH = re.compile(r"#([A-Za-z]{2,12})(?![A-Za-z0-9])")
+_SYM_HASH = re.compile(r"#([A-Za-z0-9\u4e00-\u9fff]{1,12})(?![A-Za-z0-9\u4e00-\u9fff])")
 # 买了点 movr / 买了点MOVR
 _SYM_AFTER_BUY = re.compile(
     r"(?:买了点?|买点|入(?:了)?点|补(?:了)?点|加(?:了)?点)\s*([A-Za-z]{2,12})(?![A-Za-z0-9])",
@@ -170,7 +170,7 @@ _STRUCTURE_LINE = re.compile(
     r"止盈|止損|止损|"
     r"止损位置|止損位置|"
     r"#prom\b|"
-    r"#[A-Za-z]{2,12}|"
+    r"#[A-Za-z0-9\u4e00-\u9fff]{1,12}|"
     r"市[价價]\s*[多空]|"
     r"\bENTRY\b|\bTP\s*\d|\bSL\b|"
     r"轻[仓倉](?:入)?[多空]|重[仓倉](?:入)?[多空]|"
@@ -515,8 +515,9 @@ def _pick_symbol(text: str) -> str:
             return cand
     hm = _SYM_HASH.search(text)
     if hm:
-        cand = _norm_sym(hm.group(1))
-        if cand and cand not in _SYM_BLOCK and len(cand) >= 2:
+        raw_tag = (hm.group(1) or "").strip()
+        cand = _norm_sym(raw_tag) if re.match(r"^[A-Za-z0-9]+$", raw_tag) else raw_tag
+        if cand and cand not in _SYM_BLOCK and cand.upper() != "PROM" and len(cand) >= 1:
             return cand
     cn = _SYM_CN.search(text)
     if cn:
@@ -547,10 +548,10 @@ def _pick_direction(text: str) -> str:
         return "多"
     if re.search(r"轻[仓倉](?:入)?空|重[仓倉](?:入)?空|入空(?![A-Za-z0-9])", text):
         return "空"
-    hm = re.search(r"#[A-Za-z]{2,12}.{0,24}?多(?![A-Za-z0-9])", text)
+    hm = re.search(r"#[A-Za-z0-9\u4e00-\u9fff]{1,12}.{0,24}?多(?![A-Za-z0-9\u4e00-\u9fff])", text)
     if hm and not re.search(r"空", hm.group(0)):
         return "多"
-    hm = re.search(r"#[A-Za-z]{2,12}.{0,24}?空(?![A-Za-z0-9])", text)
+    hm = re.search(r"#[A-Za-z0-9\u4e00-\u9fff]{1,12}.{0,24}?空(?![A-Za-z0-9\u4e00-\u9fff])", text)
     if hm:
         return "空"
     dl = _DIR_LINE.search(text)

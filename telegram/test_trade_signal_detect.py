@@ -232,6 +232,24 @@ class TradeSignalFilterTest(unittest.TestCase):
         self.assertTrue(is_question_or_result_update(raw))
         self.assertFalse(looks_like_trade_message(raw))
 
+    def test_single_letter_hash_o_market_short(self) -> None:
+        raw = "#O 市價空 進場：0.2169"
+        self.assertTrue(looks_like_trade_message(raw))
+        sig = parse_trade_text(raw)
+        self.assertIsNotNone(sig)
+        assert sig is not None
+        self.assertEqual(sig.symbol, "O")
+        self.assertEqual(sig.direction, "空")
+
+    def test_chinese_hash_lobster_market_short(self) -> None:
+        raw = "#龍蝦 市價空 0.015073"
+        self.assertTrue(looks_like_trade_message(raw))
+        sig = parse_trade_text(raw)
+        self.assertIsNotNone(sig)
+        assert sig is not None
+        self.assertEqual(sig.symbol, "龍蝦")
+        self.assertEqual(sig.direction, "空")
+
 
 if __name__ == "__main__":
     unittest.main()

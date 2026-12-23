@@ -12,6 +12,7 @@ import { parseEntryPriceForOrder } from "./bitget-order-from-signal.js";
 import { priceStr } from "./bitget-tpsl-guard.js";
 import { isPlaceAnOrderChannel } from "./telegram-channel-profiles.js";
 import { isPlaceholderTradeSymbol } from "./symbol-aliases.js";
+import { appendBitgetTradeAudit } from "./bitget-trade-audit-log.js";
 
 export const TELEGRAM_TRADE_LEVERAGE = 10;
 export const TELEGRAM_TRADE_INITIAL_SL_PCT = 10;
@@ -353,10 +354,22 @@ export function extractTelegramTradeFields(raw) {
   const labeled = text.match(/币[种種][：:]\s*([A-Z0-9]+)/i);
   if (labeled) symbol = String(labeled[1]).replace(/USDT$/i, "").toUpperCase();
   if (!symbol) {
-    const hashes = [...text.matchAll(/#\s*([A-Z0-9]{2,12})/gi)]
-      .map((m) => String(m[1]).toUpperCase())
-      .filter((s) => s !== "PROM");
+    const hashes = [...text.matchAll(/#\s*([A-Za-z0-9\u4e00-\u9fff]{1,12})/gu)]
+      .map((m) => {
+        const raw = String(m[1]).trim();
+        return /^[A-Za-z0-9]+$/.test(raw) ? raw.toUpperCase() : raw;
+      })
+      .filter((s) => s && s.toUpperCase() !== "PROM");
     if (hashes.length) symbol = hashes[0].replace(/USDT$/i, "");
+  }
+  if (!symbol) {
+    const mkt = text.match(/#\s*([\u4e00-\u9fff]{2,8})\s+市[价價]\s*[多空]/);
+    if (mkt) symbol = mkt[1].trim();
+  }
+  if (!symbol) {
+    const mkt2 = text.match(/市[价價]\s*[多空]\s+([\d.]+)/i);
+    const hashCn = text.match(/#\s*([\u4e00-\u9fff]{1,8})/);
+    if (mkt2 && hashCn) symbol = hashCn[1].trim();
   }
   if (!symbol) {
     const pair = text.match(/\b([A-Z]{2,12})\s*\/\s*USDT/i);
@@ -373,10 +386,14 @@ export function extractTelegramTradeFields(raw) {
   if (!direction && /市[价價]\s*空|空\s*市[价價]/.test(text)) direction = "short";
   if (!direction && /市[价價]\s*多|多\s*市[价價]/.test(text)) direction = "long";
 
-  const entry =
-    text.match(/(?:进场|進場|入场|入場)[点點][：:]\s*([^\n]+)/i)?.[1]?.trim() ??
+  let entry =
+    text.match(/(?:进场|進場|入场|入場)[点點价價格格]?[：:]\s*([^\n]+)/i)?.[1]?.trim() ??
     text.match(/entry[：:]\s*([^\n]+)/i)?.[1]?.trim() ??
     "";
+  if (!entry) {
+    const mktEntry = text.match(/市[价價]\s*[多空]\s+([\d.]+)/i)?.[1];
+    if (mktEntry) entry = mktEntry.trim();
+  }
 
   const tpRaw =
     text.match(/(?:获利|獲利|止盈)[目标標]?[：:]\s*([^\n]+)/i)?.[1]?.trim() ??
@@ -470,4 +487,53 @@ export function parseTelegramTradeTextLite(raw) {
   const fields = extractTelegramTradeFields(raw);
   if (!fields.symbol || !fields.direction) return null;
   return fields;
+}
+
+/**
+ * Telegram 自动下单未捕获异常 → 审计 + 卡片 weexOrder/bitgetOrder 字段。
+ * @param {ReturnType<typeof import("./store.js").openStore> extends Promise<infer S> ? S : never} [store]
+ * @param {{ cardId: number; channelId?: string; channelName?: string; symbol?: string; direction?: string; parsed?: Record<string, unknown>; exchange: "weex"|"bitget"; error: string; reason?: string }} input
+ */
+export async function persistTelegramAutoTradeFailure(store, input) {
+  const failedOrder = {
+    status: "failed",
+    reason: input.reason ?? "exception",
+    error: input.error,
+    exchange: input.exchange,
+    at: new Date().toISOString(),
+  };
+  appendBitgetTradeAudit({
+    exchange: input.exchange,
+    event: "telegram_autotrade_exception",
+    cardId: input.cardId,
+    channelId: input.channelId,
+    channelName: input.channelName,
+    symbol: input.symbol,
+    direction: input.direction,
+    bitgetOrder: failedOrder,
+    meta: { error: input.error },
+  });
+  if (!store?.updateSignalCard || !input.cardId) return;
+  let base = input.parsed && typeof input.parsed === "object" ? { ...input.parsed } : {};
+  try {
+    const card = await store.getSignalCardById?.(input.cardId);
+    const raw = card?.parsed_json ?? card?.parsedJson;
+    if (raw && typeof raw === "object") base = { .../** @type {Record<string, unknown>} */ (raw) };
+    else if (typeof raw === "string") {
+      try {
+        base = { ...JSON.parse(raw) };
+      } catch {
+        /* keep */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  const key = input.exchange === "weex" ? "weexOrder" : "bitgetOrder";
+  const next = { ...base, [key]: failedOrder, autoTradeLastError: input.error };
+  try {
+    await store.updateSignalCard(input.cardId, { parsedJson: next });
+  } catch {
+    /* 写入失败不阻断 */
+  }
 }
