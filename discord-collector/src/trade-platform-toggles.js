@@ -21,6 +21,7 @@ import { isHistoricalIngestSourceNoAutotrade } from "./discord-signal-card-sourc
 import { isCopyLeadAutotradeEnabled } from "./binance-copy-signals-config.js";
 import { isWeexEnabledForChannel } from "./weex-accounts.js";
 import { resolveTelegramChannelTradePlatforms } from "./telegram-channel-trade.js";
+import { isTelegramWeexBitgetDualPlaceChannel } from "./telegram-dual-exchange-autotrade.js";
 
 /** @typedef {{ bitget: boolean; weex: boolean }} TradePlatformToggles */
 
@@ -173,7 +174,8 @@ export function shouldPushToTradePlatform(platform, channelId, opts) {
   const cid = String(channelId ?? "").trim();
   if (isTelegramGroupChatId(cid)) {
     const chPlatforms = resolveTelegramChannelTradePlatforms(cid, opts?.profilesFile);
-    if (platform === "bitget" && !chPlatforms.bitget) return false;
+    const dualWeexBitget = isTelegramWeexBitgetDualPlaceChannel(cid);
+    if (platform === "bitget" && !chPlatforms.bitget && !dualWeexBitget) return false;
     if (platform === "weex" && !chPlatforms.weex) return false;
   }
   if (platform === "bitget" && !config.bitgetEnabled) return false;

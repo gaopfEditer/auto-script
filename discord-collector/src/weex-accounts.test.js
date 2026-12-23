@@ -15,9 +15,10 @@ import {
 } from "./telegram-channel-trade.js";
 import { resolveChannelBitgetTrade, loadBitgetTradeConfig } from "./bitget-trade-config.js";
 import { shouldPushToTradePlatform, setTradePlatformToggles } from "./trade-platform-toggles.js";
+import { config } from "./config.js";
 
 describe("WEEX 专户与 Telegram 保证金", () => {
-  it("核动力 → hexin 专户、5U、仅 WEEX", () => {
+  it("核动力 → hexin 专户、5U；profile 仅 WEEX 时门控仍双所（Bitget 由 dual-place 覆盖）", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tg-prof-"));
     const file = path.join(dir, "channel_profiles.json");
     fs.writeFileSync(
@@ -60,14 +61,17 @@ describe("WEEX 专户与 Telegram 保证金", () => {
       assert.equal(acc.dryRun, false);
       assert.equal(isWeexEnabledForChannel("-1006046756625", file), true);
       setTradePlatformToggles({ bitget: true, weex: true });
+      const prevBitget = config.bitgetEnabled;
+      config.bitgetEnabled = true;
       assert.equal(
         shouldPushToTradePlatform("weex", "-1006046756625", { profilesFile: file }),
         true
       );
       assert.equal(
         shouldPushToTradePlatform("bitget", "-1006046756625", { profilesFile: file }),
-        false
+        true
       );
+      config.bitgetEnabled = prevBitget;
     } finally {
       for (const k of Object.keys(process.env)) {
         if (!(k in prev)) delete process.env[k];
