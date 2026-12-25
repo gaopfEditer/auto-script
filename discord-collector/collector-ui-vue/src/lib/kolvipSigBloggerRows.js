@@ -136,6 +136,11 @@ export const COPY_CLOSE_MERGE_MS = 8 * MS_HOUR;
 export const COPY_MICRO_SCALP_ABS_PCT = 5;
 /** 倍数（开仓价值÷均值）低于该值的腿，可与 2h 内同窗同向腿合并 */
 export const COPY_SMALL_NOTIONAL_MULT_MAX = 0.2;
+/**
+ * 实时带单「短期加仓」：只有本腿倍数 < 该值、且与相邻腿开仓间隔 < 2h，才并入短期加仓。
+ * 0.3～0.6（含边界）不合并；倍数 > 0.6 的腿单独成行。
+ */
+export const COPY_SHORT_ADD_MULT_MAX = 0.3;
 export const COPY_SMALL_LEG_MERGE_WINDOW_MS = 2 * MS_HOUR;
 export const MERGE_TAG_ADD = "短期加仓";
 export const MERGE_TAG_MIXED = "混合多空";
@@ -874,8 +879,41 @@ function clusterHasCopySmallNotionalBridge(cluster, meanU) {
   return false;
 }
 
-function shouldMergeBloggerRowCluster(cluster, meanU) {
+/**
+ * 实时带单短期加仓：相邻两腿各自倍数都 < 0.3，且开仓间隔 < 2h，才允许并入同一行。
+ * 倍数按各腿自己的开仓价值算，不用合并后的合计。
+ */
+function copyShortAddLegCanJoin(cluster, row, meanU) {
+  if (!cluster.length || !isCopyLeadRow(row)) return false;
+  const last = cluster[cluster.length - 1];
+  if (!isCopyLeadRow(last)) return false;
+  const ms = rowOpenTimeMs(row);
+  const lastMs = rowOpenTimeMs(last);
+  if (!Number.isFinite(ms) || !Number.isFinite(lastMs)) return false;
+  const gap = ms - lastMs;
+  if (gap < -60_000) return false;
+  if (gap >= COPY_SMALL_LEG_MERGE_WINDOW_MS) return false;
+  const a = rowOpenNotionalMultiple(last, meanU);
+  const b = rowOpenNotionalMultiple(row, meanU);
+  return a != null && b != null && a < COPY_SHORT_ADD_MULT_MAX && b < COPY_SHORT_ADD_MULT_MAX;
+}
+
+function copyShortAddClusterQualifies(cluster, meanU) {
+  if (!isCopyLeadCluster(cluster) || cluster.length < 2) return false;
+  const sorted = [...cluster].sort(
+    (a, b) => (rowOpenTimeMs(a) || 0) - (rowOpenTimeMs(b) || 0),
+  );
+  for (let i = 1; i < sorted.length; i += 1) {
+    if (!copyShortAddLegCanJoin(sorted.slice(0, i), sorted[i], meanU)) return false;
+  }
+  return true;
+}
+
+function shouldMergeBloggerRowCluster(cluster, meanU, copyLead = false) {
   if (!Array.isArray(cluster) || cluster.length <= 1) return false;
+  if (copyLead) {
+    return copyShortAddClusterQualifies(cluster, meanU);
+  }
   if (clusterHasCopySmallNotionalBridge(cluster, meanU)) return true;
   const doneRows = cluster.filter((r) => String(r.status ?? "") === "done");
   const openRows = cluster.filter((r) => String(r.status ?? "") === "open");
@@ -947,10 +985,11 @@ function copySmallNotionalLegCanBridge(cluster, row, meanU) {
 }
 
 export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
-  const copyLead =
-    opts.copyLead === true ||
+  const copyLead = opts.copyLead === true;
+  const copyLeadRows =
+    copyLead ||
     (Array.isArray(rows) && rows.length > 0 && rows.every((r) => isCopyLeadRow(r)));
-  const defaultWindow = copyLead ? COPY_MERGE_OPEN_WINDOW_MS : MERGE_OPEN_WINDOW_MS;
+  const defaultWindow = copyLeadRows ? COPY_MERGE_OPEN_WINDOW_MS : MERGE_OPEN_WINDOW_MS;
   const windowMs = Number(opts.windowMs) > 0 ? Number(opts.windowMs) : defaultWindow;
   const meanU = Number(opts.defaultOpenNotionalU);
   const mergeMeanU = Number.isFinite(meanU) && meanU > 0 ? meanU : null;
@@ -974,7 +1013,7 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
     let clusterStart = NaN;
     const flush = () => {
       if (!cluster.length) return;
-      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster, mergeMeanU)) {
+      if (cluster.length === 1 || !shouldMergeBloggerRowCluster(cluster, mergeMeanU, copyLead)) {
         for (const row of cluster) out.push(row);
       } else {
         out.push(buildMergedClusterRow(cluster));
@@ -992,16 +1031,13 @@ export function mergeBloggerRowsBySymbolOpenWindow(rows, opts = {}) {
         clusterStart = ms;
         continue;
       }
-      const anchorMs = copyLead
+      const anchorMs = copyLeadRows
         ? rowOpenTimeMs(cluster[cluster.length - 1]) || clusterStart
         : clusterStart;
-      const withinMain =
-        Number.isFinite(ms) && Number.isFinite(anchorMs) && ms - anchorMs <= windowMs;
-      const withinSmallBridge =
-        copyLead &&
-        mergeMeanU != null &&
-        copySmallNotionalLegCanBridge(cluster, row, mergeMeanU);
-      if (withinMain || withinSmallBridge) {
+      const withinMain = copyLead
+        ? copyShortAddLegCanJoin(cluster, row, mergeMeanU)
+        : Number.isFinite(ms) && Number.isFinite(anchorMs) && ms - anchorMs <= windowMs;
+      if (withinMain) {
         cluster.push(row);
       } else {
         flush();
