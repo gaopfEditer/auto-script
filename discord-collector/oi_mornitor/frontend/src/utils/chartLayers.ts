@@ -24,6 +24,8 @@ export type ChartLayers = {
   stPopShort: boolean;
   /** 5m 放量影线多空（仅 5m 主图） */
   stVolWick: boolean;
+  /** 背离战法：RSI/OBV/MACD/MACD面积/量价 顶底背离 */
+  divergenceStrategy: boolean;
 };
 
 export const DEFAULT_CHART_LAYERS: ChartLayers = {
@@ -41,6 +43,7 @@ export const DEFAULT_CHART_LAYERS: ChartLayers = {
   mtfReinforce: true,
   stPopShort: false,
   stVolWick: true,
+  divergenceStrategy: true,
 };
 
 /** 主图 EMA 均线（close 上的 ewm） */
@@ -121,3 +124,4 @@ export {
 export { MTF_REINFORCE_MARKER_KINDS } from "./mtfVolPatternReinforceMarkers";
 export { ST_POP_SHORT_MARKER_KINDS } from "./stPopShortChartMarkers";
 export { ST_VOL_WICK_MARKER_KINDS } from "./stVolWickChartMarkers";
+export { DIVERGENCE_STRATEGY_KINDS } from "./divergenceStrategyMarkers";

@@ -71,10 +71,12 @@ import {
   MTF_REINFORCE_MARKER_KINDS,
   ST_POP_SHORT_MARKER_KINDS,
   ST_VOL_WICK_MARKER_KINDS,
+  DIVERGENCE_STRATEGY_KINDS,
   type ChartEmaKey,
 } from "../utils/chartLayers";
 import { buildStPopShortMarkers } from "../utils/stPopShortChartMarkers";
 import { buildStVolWickMarkers } from "../utils/stVolWickChartMarkers";
+import { buildDivergenceStrategyMarkers } from "../utils/divergenceStrategyMarkers";
 import {
   buildVpCascadeMarkers,
   buildVpChaseOnlyMarkers,
@@ -232,6 +234,7 @@ const DEFAULT_LAYERS: ChartLayers = {
 
 const LAYER_TOGGLES: { key: keyof ChartLayers; label: string }[] = [
   ...TRAIN_CHART_LAYER_TOGGLES,
+  { key: "divergenceStrategy", label: "背离战法" },
   { key: "oi", label: "持仓量" },
 ];
 
@@ -439,6 +442,10 @@ function rebuildChartMarkers(
       ];
     }
   }
+  markers = [
+    ...markers,
+    ...buildDivergenceStrategyMarkers(candles, { barDurationMs }),
+  ];
   return markers;
 }
 
@@ -453,6 +460,7 @@ function toCandleMarkers(
   showMtfReinforce: boolean = true,
   showStPopShort: boolean = false,
   showStVolWick: boolean = true,
+  showDivergenceStrategy: boolean = true,
 ): SeriesMarker<UTCTimestamp>[] {
   const candleTimes = (candles ?? []).map((c) => c.time).sort((a, b) => a - b);
   const candleTimeSet = new Set(candleTimes);
@@ -473,6 +481,7 @@ function toCandleMarkers(
       if (MTF_REINFORCE_MARKER_KINDS.has(kind)) return showMtfReinforce;
       if (ST_POP_SHORT_MARKER_KINDS.has(kind)) return showStPopShort;
       if (ST_VOL_WICK_MARKER_KINDS.has(kind)) return showStVolWick;
+      if (DIVERGENCE_STRATEGY_KINDS.has(kind)) return showDivergenceStrategy;
       if (WICK_OI_VOL_MARKER_KINDS.has(kind)) return showCandlePattern;
       if (!showCandlePattern && COMPACT_MARKER_KINDS.has(kind)) return false;
       if (!showStructure && STRUCTURE_MARKER_KINDS.has(kind)) return false;
@@ -961,6 +970,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
           layersRef.current.mtfReinforce,
           layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
         );
         if (markers.length) {
           series.setMarkers(markers);
@@ -1324,6 +1334,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
           next.mtfReinforce,
           next.stPopShort,
           next.stVolWick,
+          next.divergenceStrategy,
         ),
       );
     }
@@ -1431,6 +1442,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
           layersRef.current.mtfReinforce,
           layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
         ),
       );
       applyAlertEntryPriceLine(candles);
@@ -1656,6 +1668,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
             layersRef.current.mtfReinforce,
             layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
           ),
         );
       } catch {
@@ -1712,6 +1725,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
             layersRef.current.mtfReinforce,
             layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
           ),
         );
       } catch {
@@ -2221,6 +2235,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
             layersRef.current.mtfReinforce,
             layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
           ),
         );
       }
@@ -2722,6 +2737,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
                 layersRef.current.mtfReinforce,
                 layersRef.current.stPopShort,
           layersRef.current.stVolWick,
+          layersRef.current.divergenceStrategy,
               ),
             );
           }
@@ -2909,6 +2925,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
                     (layers.revVol || !REV_VOL_MARKER_KINDS.has(m.kind)) &&
                     (layers.stPopShort || !ST_POP_SHORT_MARKER_KINDS.has(m.kind)) &&
                     (layers.stVolWick || !ST_VOL_WICK_MARKER_KINDS.has(m.kind)) &&
+                    (layers.divergenceStrategy || !DIVERGENCE_STRATEGY_KINDS.has(m.kind)) &&
                     (layers.candlePattern ||
                       STRUCTURE_MARKER_KINDS.has(m.kind) ||
                       TD9_MARKER_KINDS.has(m.kind) ||
