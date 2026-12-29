@@ -1,13 +1,10 @@
 /**
  * 背离战法 markers（图表本地计算，不落盘）。
  *
- * 在已收盘 K 线的摆动高/低点上，比较价格与 RSI、OBV、MACD、MACD 面积、量价。
- * 常规顶背离：价格更高高点，指标更低高点 → 高点上方红色向下箭头。
- * 常规底背离：价格更低低点，指标更高低点 → 低点下方绿色向上箭头。
- * 同一摆动点上多个指标同时常规背离时合并成一条标签，+N 为同意的指标个数（N>=2 才写 +N）。
- * 「强」：同一点常规背离指标数 >= 3。
- * 环境：用该摆动点当时的 EMA34 / EMA89 判断上涨环境、下跌环境或震荡。
- * 逆（常规背离旁）：底背离出现在下跌环境，或顶背离出现在上涨环境，视为逆势。
+ * 在摆动高/低点上，比较价格与 RSI、OBV、MACD、MACD 面积、量价。
+ * 已确认：右侧 3 根收盘后枢轴仍成立 → 标签前缀「真-」。
+ * 候选：拐点 K 收盘且左侧 4 根满足、右侧已收盘不足 3 根且未突破拐点 → 前缀「伪-」。
+ * 候选与确认均与「当时已能确定的前一全确认拐点」比较（非仅左侧满足的摆动点）。
  */
 import type { PatternCandle, PatternChartMarker } from "../types";
 import { closedThroughIndex } from "./confluenceChartMarkers";
@@ -31,6 +28,8 @@ const MAX_GAP = 60;
 
 type IndName = "RSI" | "OBV" | "MACD" | "MACD 面积" | "量价";
 const IND_ORDER: IndName[] = ["RSI", "OBV", "MACD", "MACD 面积", "量价"];
+
+type Lifecycle = "candidate" | "confirmed";
 
 function emaSeries(values: number[], span: number): number[] {
   const out = new Array<number>(values.length);
@@ -89,7 +88,6 @@ function macdDifHist(closes: number[]): { dif: number[]; hist: number[] } {
   return { dif, hist };
 }
 
-/** 当前柱所在的同号 MACD 柱波段面积，累计到该摆动点。 */
 function macdAreaAt(hist: number[], i: number): number {
   if (i < 0 || i >= hist.length) return 0;
   const sign = hist[i] >= 0 ? 1 : -1;
@@ -148,6 +146,39 @@ function pivotLows(lows: number[], through: number): number[] {
   return out;
 }
 
+function leftPivotHighs(highs: number[], through: number): number[] {
+  const out: number[] = [];
+  const last = Math.min(through, highs.length - 1);
+  for (let i = PIVOT_LEFT; i <= last; i++) {
+    let ok = true;
+    for (let j = i - PIVOT_LEFT; j < i; j++) {
+      if (highs[j] >= highs[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) out.push(i);
+  }
+  return out;
+}
+
+function leftPivotLows(lows: number[], through: number): number[] {
+  const out: number[] = [];
+  const last = Math.min(through, lows.length - 1);
+  for (let i = PIVOT_LEFT; i <= last; i++) {
+    let ok = true;
+    for (let j = i - PIVOT_LEFT; j < i; j++) {
+      if (lows[j] <= lows[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) out.push(i);
+  }
+  return out;
+}
+
+/** idx 已在全确认摆动列表中时用 */
 function prevPivot(pivots: number[], idx: number): number | null {
   const at = pivots.indexOf(idx);
   if (at <= 0) return null;
@@ -158,6 +189,34 @@ function prevPivot(pivots: number[], idx: number): number | null {
     return pivots[k];
   }
   return null;
+}
+
+/** 候选拐点不在确认列表时：取当时已确认、且落在 idx 之前的上一摆动点 */
+function prevConfirmedPivotBefore(pivots: number[], idx: number): number | null {
+  const before = pivots.filter((p) => p < idx);
+  if (!before.length) return null;
+  for (let k = before.length - 1; k >= 0; k--) {
+    const gap = idx - before[k];
+    if (gap < MIN_GAP) continue;
+    if (gap > MAX_GAP) return null;
+    return before[k];
+  }
+  return null;
+}
+
+function candidatePivotBroken(
+  highs: number[],
+  lows: number[],
+  pivotI: number,
+  side: "top" | "bottom",
+  through: number,
+): boolean {
+  if (through <= pivotI) return false;
+  for (let j = pivotI + 1; j <= through; j++) {
+    if (side === "top" && highs[j] > highs[pivotI]) return true;
+    if (side === "bottom" && lows[j] < lows[pivotI]) return true;
+  }
+  return false;
 }
 
 type Env = "上涨环境" | "下跌环境" | "震荡";
@@ -181,12 +240,72 @@ function joinNames(names: IndName[]): string {
   return IND_ORDER.filter((n) => names.includes(n)).join("·");
 }
 
+function barStepMs(barDurationMs?: number): number {
+  return barDurationMs != null && barDurationMs > 0 ? barDurationMs : 3_600_000;
+}
+
+function pivotBarCloseMs(candles: PatternCandle[], pivotI: number, barDurationMs?: number): number {
+  const step = barStepMs(barDurationMs);
+  return candles[pivotI].time * 1000 + step - 1;
+}
+
+function confirmCloseMs(
+  candles: PatternCandle[],
+  pivotI: number,
+  barDurationMs?: number,
+): number {
+  const ci = pivotI + PIVOT_RIGHT;
+  const step = barStepMs(barDurationMs);
+  if (ci < candles.length) {
+    return candles[ci].time * 1000 + step - 1;
+  }
+  return candles[pivotI].time * 1000 + step * (PIVOT_RIGHT + 1) - 1;
+}
+
+function fmtBjMs(ms: number): string {
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+    .format(new Date(ms))
+    .replace(/\//g, "-");
+}
+
+function fmtBjOpenSec(openSec: number): string {
+  return fmtBjMs(openSec * 1000);
+}
+
+function lifecyclePrefix(lifecycle: Lifecycle): string {
+  return lifecycle === "candidate" ? "伪-" : "真-";
+}
+
+function timeSuffix(
+  candles: PatternCandle[],
+  pivotI: number,
+  lifecycle: Lifecycle,
+  barDurationMs?: number,
+): string {
+  const pivotOpen = fmtBjOpenSec(candles[pivotI].time);
+  if (lifecycle === "candidate") {
+    const candAt = fmtBjMs(pivotBarCloseMs(candles, pivotI, barDurationMs));
+    const estConfirm = fmtBjMs(confirmCloseMs(candles, pivotI, barDurationMs));
+    return `拐${pivotOpen} 候选${candAt} 确预计${estConfirm}`;
+  }
+  const confirmAt = fmtBjMs(confirmCloseMs(candles, pivotI, barDurationMs));
+  return `拐${pivotOpen} 确${confirmAt}`;
+}
+
 export function buildDivergenceStrategyMarkers(
   candles: PatternCandle[],
   opts?: { barDurationMs?: number; nowMs?: number },
 ): PatternChartMarker[] {
   const through = closedThroughIndex(candles, opts?.barDurationMs, opts?.nowMs);
-  if (through < PIVOT_LEFT + PIVOT_RIGHT + MIN_GAP) return [];
+  if (through < PIVOT_LEFT + MIN_GAP) return [];
 
   const highs = candles.map((c) => c.high);
   const lows = candles.map((c) => c.low);
@@ -208,23 +327,27 @@ export function buildDivergenceStrategyMarkers(
     量价: volOk ? volumes[i] : null,
   });
 
+  const confirmedHighs = pivotHighs(highs, through);
+  const confirmedLows = pivotLows(lows, through);
   const markers: PatternChartMarker[] = [];
-  const highsP = pivotHighs(highs, through);
-  const lowsP = pivotLows(lows, through);
+  const confirmedPivotKeys = new Set<number>();
 
   const emit = (
     i: number,
     side: "top" | "bottom",
     regular: IndName[],
+    lifecycle: Lifecycle,
   ) => {
     const c = candles[i];
     const env = environmentAt(emaFast, emaSlow, i);
+    const prefix = lifecyclePrefix(lifecycle);
+    const times = timeSuffix(candles, i, lifecycle, opts?.barDurationMs);
     if (regular.length) {
       const n = regular.length;
       const names = joinNames(regular);
       const plus = n >= 2 ? " +" + n : "";
       const kindWord = side === "top" ? "顶背离" : "底背离";
-      const text = names + plus + " " + kindWord + " · " + env;
+      const text = prefix + names + plus + " " + kindWord + " · " + env + " | " + times;
       markers.push({
         time: c.time,
         position: side === "top" ? "aboveBar" : "belowBar",
@@ -240,7 +363,7 @@ export function buildDivergenceStrategyMarkers(
           position: side === "top" ? "aboveBar" : "belowBar",
           color: side === "top" ? STRONG_COLOR : BOTTOM_COLOR,
           shape: side === "top" ? "arrowDown" : "arrowUp",
-          text: "强",
+          text: prefix + "强 | " + times,
           price: side === "top" ? c.high : c.low,
           kind: "div_strategy_strong",
         });
@@ -254,7 +377,7 @@ export function buildDivergenceStrategyMarkers(
           position: side === "top" ? "aboveBar" : "belowBar",
           color: COUNTER_COLOR,
           shape: side === "top" ? "arrowDown" : "arrowUp",
-          text: "逆",
+          text: prefix + "逆 | " + times,
           price: side === "top" ? c.high : c.low,
           kind: "div_strategy_counter",
         });
@@ -262,36 +385,75 @@ export function buildDivergenceStrategyMarkers(
     }
   };
 
-  for (const i of highsP) {
-    const p = prevPivot(highsP, i);
-    if (p == null) continue;
+  const regularAt = (
+    i: number,
+    p: number,
+    side: "top" | "bottom",
+  ): IndName[] => {
     const now = indicatorsAt(i);
     const prev = indicatorsAt(p);
     const regular: IndName[] = [];
-    const priceHH = highs[i] > highs[p];
-    for (const name of IND_ORDER) {
-      const a = now[name];
-      const b = prev[name];
-      if (!finite(a) || !finite(b)) continue;
-      if (priceHH && a < b) regular.push(name);
+    if (side === "top" && highs[i] > highs[p]) {
+      for (const name of IND_ORDER) {
+        const a = now[name];
+        const b = prev[name];
+        if (!finite(a) || !finite(b)) continue;
+        if (a < b) regular.push(name);
+      }
     }
-    emit(i, "top", regular);
+    if (side === "bottom" && lows[i] < lows[p]) {
+      for (const name of IND_ORDER) {
+        const a = now[name];
+        const b = prev[name];
+        if (!finite(a) || !finite(b)) continue;
+        if (a > b) regular.push(name);
+      }
+    }
+    return regular;
+  };
+
+  for (const i of confirmedHighs) {
+    const p = prevPivot(confirmedHighs, i);
+    if (p == null) continue;
+    if (through < i + PIVOT_RIGHT) continue;
+    const regular = regularAt(i, p, "top");
+    if (!regular.length) continue;
+    confirmedPivotKeys.add(i);
+    emit(i, "top", regular, "confirmed");
   }
 
-  for (const i of lowsP) {
-    const p = prevPivot(lowsP, i);
+  for (const i of confirmedLows) {
+    const p = prevPivot(confirmedLows, i);
     if (p == null) continue;
-    const now = indicatorsAt(i);
-    const prev = indicatorsAt(p);
-    const regular: IndName[] = [];
-    const priceLL = lows[i] < lows[p];
-    for (const name of IND_ORDER) {
-      const a = now[name];
-      const b = prev[name];
-      if (!finite(a) || !finite(b)) continue;
-      if (priceLL && a > b) regular.push(name);
-    }
-    emit(i, "bottom", regular);
+    if (through < i + PIVOT_RIGHT) continue;
+    const regular = regularAt(i, p, "bottom");
+    if (!regular.length) continue;
+    confirmedPivotKeys.add(i);
+    emit(i, "bottom", regular, "confirmed");
+  }
+
+  for (const i of leftPivotHighs(highs, through)) {
+    if (confirmedPivotKeys.has(i)) continue;
+    if (through < i) continue;
+    if (through >= i + PIVOT_RIGHT) continue;
+    if (candidatePivotBroken(highs, lows, i, "top", through)) continue;
+    const p = prevConfirmedPivotBefore(confirmedHighs, i);
+    if (p == null) continue;
+    const regular = regularAt(i, p, "top");
+    if (!regular.length) continue;
+    emit(i, "top", regular, "candidate");
+  }
+
+  for (const i of leftPivotLows(lows, through)) {
+    if (confirmedPivotKeys.has(i)) continue;
+    if (through < i) continue;
+    if (through >= i + PIVOT_RIGHT) continue;
+    if (candidatePivotBroken(highs, lows, i, "bottom", through)) continue;
+    const p = prevConfirmedPivotBefore(confirmedLows, i);
+    if (p == null) continue;
+    const regular = regularAt(i, p, "bottom");
+    if (!regular.length) continue;
+    emit(i, "bottom", regular, "candidate");
   }
 
   return markers;
