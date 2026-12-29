@@ -53,6 +53,7 @@ import {
   type ChartTimeframe,
   fetchPatternChart,
   mergeCandlesByTime,
+  visibleLogicalRangeAtLatest,
   oldestCandleOpenMs,
   resolveChartHasMore,
   type VegasKey,
@@ -738,6 +739,8 @@ export const PatternChartPanel = memo(function PatternChartPanel({
   const viewportHlLinesRef = useRef<ViewportHlLinePair>({ high: null, low: null });
   const alertEntryMarkersRef = useRef<NonNullable<PatternChartData["markers"]>>([]);
   const pendingFocusScrollRef = useRef(false);
+  /** 切换币种/周期后首包 K 线应对齐最新，勿沿用旧 logical range */
+  const pendingTfViewportRef = useRef(false);
   const focusScrollKeyRef = useRef("");
   const focusLoadingMoreRef = useRef(false);
 
@@ -1068,7 +1071,24 @@ export const PatternChartPanel = memo(function PatternChartPanel({
         setCandleCount(sortedCandles.length);
         setLastCandleTime(sortedCandles.at(-1)?.time ?? null);
 
-        if (prevRange && prepended > 0) {
+        const barSpacing =
+          chart.timeScale().options().barSpacing ?? chartTimeScaleOptions.barSpacing ?? 7;
+        const payloadTf = coerceChartTimeframe(payload.interval);
+        const tfMatches = !payloadTf || payloadTf === timeframeRef.current;
+        const snapLatestAfterTf =
+          !opts?.isPrepend &&
+          tfMatches &&
+          (pendingTfViewportRef.current ||
+            (!prevRange && prevLen === 0 && !pendingFocusScrollRef.current));
+
+        if (snapLatestAfterTf) {
+          if (pendingTfViewportRef.current) pendingTfViewportRef.current = false;
+          restoreLogicalRange(
+            chart,
+            visibleLogicalRangeAtLatest(sortedCandles.length, barSpacing),
+            suppressHistoryLoadRef,
+          );
+        } else if (prevRange && prepended > 0) {
           // 只平移视口，保持用户当前看到的 K 线不动；不因缩全图把 from 钉在 0 去连环续载
           restoreLogicalRange(
             chart,
@@ -1083,23 +1103,18 @@ export const PatternChartPanel = memo(function PatternChartPanel({
           const stickRight = prevRange.to >= prevLen - 8;
           if (stickRight) {
             const span = Math.max(20, prevRange.to - prevRange.from);
-            const to = sortedCandles.length + 2;
-            restoreLogicalRange(
-              chart,
-              {
-                from: Math.max(0, to - span),
-                to,
-              },
-              suppressHistoryLoadRef,
-            );
+            const latest = visibleLogicalRangeAtLatest(sortedCandles.length, barSpacing, span);
+            restoreLogicalRange(chart, latest, suppressHistoryLoadRef);
           } else {
             restoreLogicalRange(chart, prevRange, suppressHistoryLoadRef);
           }
         } else if (!prevRange || prevLen === 0) {
           if (!pendingFocusScrollRef.current) {
-            const to = sortedCandles.length;
-            const from = Math.max(0, to - CHART_VISIBLE_BARS);
-            restoreLogicalRange(chart, { from, to: to + 2 }, suppressHistoryLoadRef);
+            restoreLogicalRange(
+              chart,
+              visibleLogicalRangeAtLatest(sortedCandles.length, barSpacing),
+              suppressHistoryLoadRef,
+            );
           }
         }
         // setData / 恢复视口后下一帧再标，避免 range 尚未落地
@@ -1283,9 +1298,11 @@ export const PatternChartPanel = memo(function PatternChartPanel({
       const range = chart?.timeScale().getVisibleLogicalRange();
       const len = candlesRef.current.length;
       if (chart && range && len > 0 && range.to >= len - 8) {
-        const to = len + 2;
-        const from = Math.max(0, to - CHART_VISIBLE_BARS);
-        chart.timeScale().setVisibleLogicalRange({ from, to });
+        const barSpacing =
+          chart.timeScale().options().barSpacing ?? chartTimeScaleOptions.barSpacing ?? 7;
+        chart
+          .timeScale()
+          .setVisibleLogicalRange(visibleLogicalRangeAtLatest(len, barSpacing));
       }
       // 未收盘 K 在视口内时高低会变，同步刷新
       refreshViewportHl();
@@ -1516,6 +1533,7 @@ export const PatternChartPanel = memo(function PatternChartPanel({
     let cancelled = false;
     const symKey = chartSymbolKey(symbol);
     timeframeRef.current = timeframe;
+    pendingTfViewportRef.current = true;
     candlesRef.current = [];
     hasMoreRef.current = true;
     loadingMoreRef.current = false;
@@ -2076,6 +2094,8 @@ export const PatternChartPanel = memo(function PatternChartPanel({
   useEffect(() => {
     if (!data?.candles?.length || !seriesRef.current) return;
     if (!chartDataMatchesSymbol(data, symbol)) return;
+    const dataTf = coerceChartTimeframe(data.interval);
+    if (!dataTf || dataTf !== timeframe) return;
     if (skipNextDataApplyRef.current) {
       skipNextDataApplyRef.current = false;
       applyLayerVisibility(layersRef.current);
