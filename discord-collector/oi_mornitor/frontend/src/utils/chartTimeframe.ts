@@ -27,6 +27,35 @@ export const CHART_DEFAULT_LIMIT = 900;
 export const CHART_LOAD_CHUNK = 500;
 export const CHART_REFRESH_TAIL = 120;
 export const CHART_VISIBLE_BARS = 160;
+/** 最新 K 线右侧留白（像素），用于切换周期后贴右对齐 */
+export const CHART_RIGHT_GAP_PX_MIN = 30;
+export const CHART_RIGHT_GAP_PX_MAX = 100;
+
+export interface ChartVisibleLogicalRange {
+  from: number;
+  to: number;
+}
+
+export function chartRightGapLogicalBars(barSpacing: number): number {
+  const sp = barSpacing > 0 ? barSpacing : 7;
+  const minBars = Math.ceil(CHART_RIGHT_GAP_PX_MIN / sp);
+  const maxBars = Math.ceil(CHART_RIGHT_GAP_PX_MAX / sp);
+  const targetBars = Math.round(((CHART_RIGHT_GAP_PX_MIN + CHART_RIGHT_GAP_PX_MAX) / 2) / sp);
+  return Math.min(maxBars, Math.max(minBars, targetBars));
+}
+
+/** 将视口定在序列最新处，右侧保留约 30–100px 空白 */
+export function visibleLogicalRangeAtLatest(
+  len: number,
+  barSpacing: number,
+  visibleBars: number = CHART_VISIBLE_BARS,
+): ChartVisibleLogicalRange {
+  const n = Math.max(0, len);
+  const gap = chartRightGapLogicalBars(barSpacing);
+  const to = n + gap;
+  const from = Math.max(0, to - visibleBars);
+  return { from, to };
+}
 
 export function chartBarDurationMs(tf: ChartTimeframe): number {
   switch (tf) {
