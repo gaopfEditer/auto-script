@@ -18,6 +18,11 @@ from oi_mornitor.hourly_divergence_push.schedule import (
     push_allowed_at_hour_end,
     reporting_hour_window,
 )
+from oi_mornitor.hourly_divergence_push.signals_store import (
+    DEFAULT_SIGNALS_PATH,
+    mark_pushed_keys,
+    upsert_events,
+)
 from oi_mornitor.hourly_divergence_push.state import DEFAULT_STATE_PATH, load_state, mark_sent, save_state, was_sent
 from oi_mornitor.hourly_divergence_push.watchlist import build_scan_jobs
 from oi_mornitor.pattern_monitor import fetch_pattern_klines_with_source
@@ -187,6 +192,7 @@ async def run_push_once(
     *,
     dry_run: bool = False,
     state_path=DEFAULT_STATE_PATH,
+    signals_path=DEFAULT_SIGNALS_PATH,
     now_bj: datetime | None = None,
 ) -> dict[str, Any]:
     state = load_state(state_path)
@@ -199,6 +205,9 @@ async def run_push_once(
         "pushed": False,
         "skipped": None,
     }
+    if items and not dry_run:
+        upsert_events(items, path=signals_path, pushed=False)
+
     if not allowed:
         result["skipped"] = "outside_push_schedule"
         return result
@@ -229,5 +238,7 @@ async def run_push_once(
     mark_sent(keys, state)
     if not dry_run:
         save_state(state, state_path)
+        pushed_at = end_bj.strftime("%Y-%m-%d %H:%M:%S")
+        mark_pushed_keys(keys, path=signals_path, pushed_at_bj=pushed_at)
     result["pushed"] = True
     return result
