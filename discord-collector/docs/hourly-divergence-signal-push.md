@@ -37,6 +37,8 @@ ROUTINE_WEBHOOK_SECRET_EA00CE7E86FC=your_secret_here
 
 已推送事件键写入 `~/.grokbot/hourly-divergence/push_state.json`，避免同一摆动点每小时重复发送。
 
+完整信号记录（币种、周期、方向、标签、确认时间、推送状态、截图路径等）写入同目录 `signals.json`；collector UI **本地 → 整点背离** 看板通过 `GET /api/local/hourly-divergence-signals` 读取（仅 loopback）。可用 `HOURLY_DIV_SIGNALS_PATH` 覆盖路径。
+
 ## 手动试跑
 
 ```bash

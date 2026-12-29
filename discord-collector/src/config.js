@@ -1,6 +1,7 @@
 /**
  * discord-collector 配置（环境变量覆盖）。
  */
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildShowSidebarChannelGroups } from "./discord-show-channels.js";
@@ -1140,4 +1141,9 @@ export const config = {
   tradeSignalAiPublishPlatforms: parseIdList(
     process.env.TRADE_SIGNAL_AI_PUBLISH_PLATFORMS ?? ""
   ),
+  /** 整点背离信号看板（与 Python push 脚本同目录） */
+  hourlyDivergenceSignalsPath: (
+    process.env.HOURLY_DIV_SIGNALS_PATH ??
+    path.join(os.homedir(), ".grokbot", "hourly-divergence", "signals.json")
+  ).trim(),
 };

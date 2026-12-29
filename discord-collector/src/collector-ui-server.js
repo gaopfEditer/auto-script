@@ -93,6 +93,7 @@ import {
 import { startBinanceCopySigPeriodicSync, startKolvipSigPeriodicSync } from "./kolvip-sig-sync.js";
 import { registerKolvipManualBackfillRoutes } from "./kolvip-backfill-manual-api.js";
 import { registerTodayAutotradePnlRoutes } from "./today-autotrade-pnl-api.js";
+import { registerHourlyDivergenceSignalsRoutes } from "./hourly-divergence-signals-api.js";
 import { registerTwitterCdpRoutes } from "./twitter-cdp-api.js";
 import {
   getAutoTradeChannelIds,
@@ -395,6 +396,9 @@ async function main() {
   }
   registerKolvipManualBackfillRoutes(app, { store, signalCards });
   registerTodayAutotradePnlRoutes(app, { store });
+  registerHourlyDivergenceSignalsRoutes(app, {
+    signalsPath: config.hourlyDivergenceSignalsPath,
+  });
   registerCommunityRoutes(app, store, createLogger("community"), broadcast, { communityFeed });
   registerYoutubeArchiveRoutes(app, { archivesDir: config.youtubeArchivesDir, log: createLogger("yt-archives") });
   void import("./youtube-archives.js")
