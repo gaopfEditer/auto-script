@@ -151,6 +151,63 @@ def _macd_area_at(hist: list[float], i: int) -> float:
     return total
 
 
+def _pivot_bar_close_ms(candles: Sequence[Candle], pivot_i: int, interval: str) -> int:
+    c = candles[pivot_i]
+    if c.close_time_ms is not None:
+        return int(c.close_time_ms)
+    step = INTERVAL_MS.get(interval.strip().lower(), 0)
+    return int(c.time) * 1000 + step
+
+
+def _left_pivot_highs(highs: list[float], through: int) -> list[int]:
+    """左侧 PIVOT_LEFT 已满足的摆动高点；不要求右侧确认。"""
+    out: list[int] = []
+    last = min(through, len(highs) - 1)
+    for i in range(PIVOT_LEFT, last + 1):
+        ok = True
+        for j in range(i - PIVOT_LEFT, i):
+            if highs[j] >= highs[i]:
+                ok = False
+                break
+        if ok:
+            out.append(i)
+    return out
+
+
+def _left_pivot_lows(lows: list[float], through: int) -> list[int]:
+    out: list[int] = []
+    last = min(through, len(lows) - 1)
+    for i in range(PIVOT_LEFT, last + 1):
+        ok = True
+        for j in range(i - PIVOT_LEFT, i):
+            if lows[j] <= lows[i]:
+                ok = False
+                break
+        if ok:
+            out.append(i)
+    return out
+
+
+def candidate_pivot_broken(
+    candles: Sequence[Candle],
+    *,
+    pivot_i: int,
+    side: Side,
+    through: int,
+) -> bool:
+    """右侧已收盘 K 线是否打破候选拐点（未确认前即失效）。"""
+    if through <= pivot_i:
+        return False
+    highs = [c.high for c in candles]
+    lows = [c.low for c in candles]
+    for j in range(pivot_i + 1, through + 1):
+        if side == "top" and highs[j] > highs[pivot_i]:
+            return True
+        if side == "bottom" and lows[j] < lows[pivot_i]:
+            return True
+    return False
+
+
 def _pivot_highs(highs: list[float], through: int) -> list[int]:
     out: list[int] = []
     last = min(through, len(highs) - 1)
@@ -333,6 +390,108 @@ def scan_divergence_events(
                 if a > b:
                     regular.append(name)
         maybe_emit(i, "bottom", regular)
+
+    return events
+
+
+def scan_divergence_candidates(
+    candles: Sequence[Candle],
+    *,
+    interval: str,
+    now_ms: int | None = None,
+) -> list[DivergenceEvent]:
+    """
+    候选背离：拐点 K 线收盘且左侧 4 根满足时即可判定指标背离；
+    尚未经历右侧 3 根收盘确认，且后续可能被更高的 high / 更低的 low 否定。
+    confirm_close_ms 此处为拐点 K 线收盘时刻（非最终确认时刻）。
+    """
+    through = closed_through_index(candles, interval=interval, now_ms=now_ms)
+    if through < PIVOT_LEFT + MIN_GAP:
+        return []
+
+    highs = [c.high for c in candles]
+    lows = [c.low for c in candles]
+    closes = [c.close for c in candles]
+    volumes = [c.volume or 0.0 for c in candles]
+    rsi = _rsi_series(closes, 14)
+    obv = _obv_series(closes, volumes)
+    dif, hist = _macd_dif_hist(closes)
+    area = [_macd_area_at(hist, i) for i in range(len(candles))]
+    ema_fast = _ema_series(closes, 34)
+    ema_slow = _ema_series(closes, 89)
+    vol_ok = any(v > 0 for v in volumes)
+
+    def indicators_at(i: int) -> dict[IndName, float | None]:
+        return {
+            "RSI": rsi[i],
+            "OBV": obv[i],
+            "MACD": dif[i],
+            "MACD 面积": area[i],
+            "量价": volumes[i] if vol_ok else None,
+        }
+
+    events: list[DivergenceEvent] = []
+
+    def maybe_emit_candidate(i: int, side: Side, regular: list[IndName]) -> None:
+        if not regular:
+            return
+        if candidate_pivot_broken(candles, pivot_i=i, side=side, through=through):
+            return
+        if through >= i + PIVOT_RIGHT:
+            return
+        env = _environment_at(ema_fast, ema_slow, i)
+        n = len(regular)
+        is_strong = n >= 3
+        is_counter = (side == "bottom" and env == "下跌环境") or (side == "top" and env == "上涨环境")
+        entry = candles[through].close
+        pivot_price = candles[i].high if side == "top" else candles[i].low
+        events.append(
+            DivergenceEvent(
+                side=side,
+                pivot_open_time_s=int(candles[i].time),
+                confirm_close_ms=_pivot_bar_close_ms(candles, i, interval),
+                pivot_price=float(pivot_price),
+                entry_price=float(entry),
+                indicators=tuple(regular),
+                environment=env,
+                is_strong=is_strong,
+                is_counter=is_counter,
+            )
+        )
+
+    left_highs = _left_pivot_highs(highs, through)
+    for i in left_highs:
+        p = _prev_pivot(left_highs, i)
+        if p is None:
+            continue
+        now_ind = indicators_at(i)
+        prev_ind = indicators_at(p)
+        regular: list[IndName] = []
+        if highs[i] > highs[p]:
+            for name in IND_ORDER:
+                a, b = now_ind[name], prev_ind[name]
+                if a is None or b is None:
+                    continue
+                if a < b:
+                    regular.append(name)
+        maybe_emit_candidate(i, "top", regular)
+
+    left_lows = _left_pivot_lows(lows, through)
+    for i in left_lows:
+        p = _prev_pivot(left_lows, i)
+        if p is None:
+            continue
+        now_ind = indicators_at(i)
+        prev_ind = indicators_at(p)
+        regular = []
+        if lows[i] < lows[p]:
+            for name in IND_ORDER:
+                a, b = now_ind[name], prev_ind[name]
+                if a is None or b is None:
+                    continue
+                if a > b:
+                    regular.append(name)
+        maybe_emit_candidate(i, "bottom", regular)
 
     return events
 

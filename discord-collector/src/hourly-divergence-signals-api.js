@@ -23,6 +23,7 @@ export function registerHourlyDivergenceSignalsRoutes(app, { signalsPath }) {
         symbol: req.query.symbol,
         interval: req.query.interval,
         pushed: req.query.pushed,
+        lifecycle: req.query.lifecycle,
       });
       res.json({
         ok: true,

@@ -13,8 +13,14 @@ import path from "node:path";
  *   tags: string[];
  *   indicators: string[];
  *   environment?: string;
- *   confirm_close_ms: number;
- *   confirm_time_bj: string;
+ *   lifecycle?: "candidate" | "confirmed" | "invalidated";
+ *   pivot_time_bj?: string;
+ *   candidate_close_ms?: number;
+ *   candidate_time_bj?: string;
+ *   invalidated_close_ms?: number;
+ *   invalidated_time_bj?: string;
+ *   confirm_close_ms?: number | null;
+ *   confirm_time_bj?: string | null;
  *   pushed: boolean;
  *   pushed_at_bj?: string | null;
  *   screenshot_path?: string | null;
@@ -60,25 +66,36 @@ export async function writeSignalsFile(filePath, body) {
 
 /**
  * @param {Record<string, HourlyDivergenceSignalRecord>} records
- * @param {{ limit?: number; symbol?: string; interval?: string; pushed?: string }} q
+ * @param {{ limit?: number; symbol?: string; interval?: string; pushed?: string; lifecycle?: string }} q
  */
 export function listSignalRecords(records, q = {}) {
   const limit = Math.min(500, Math.max(1, Number(q.limit) || 200));
   const sym = String(q.symbol ?? "").trim().toUpperCase();
   const iv = String(q.interval ?? "").trim().toLowerCase();
   const pushedRaw = String(q.pushed ?? "").trim().toLowerCase();
+  const lifeRaw = String(q.lifecycle ?? "").trim().toLowerCase();
   let rows = Object.values(records).filter((r) => r && typeof r === "object");
   if (sym) rows = rows.filter((r) => String(r.symbol).toUpperCase() === sym);
   if (iv) rows = rows.filter((r) => String(r.interval).toLowerCase() === iv);
+  if (lifeRaw) {
+    rows = rows.filter((r) => {
+      const lc = String(r.lifecycle || "confirmed").toLowerCase();
+      return lc === lifeRaw;
+    });
+  }
   if (pushedRaw === "1" || pushedRaw === "true" || pushedRaw === "yes") {
     rows = rows.filter((r) => r.pushed === true);
   } else if (pushedRaw === "0" || pushedRaw === "false" || pushedRaw === "no") {
     rows = rows.filter((r) => !r.pushed);
   }
   rows.sort((a, b) => {
-    const ta = Number(a.confirm_close_ms) || 0;
-    const tb = Number(b.confirm_close_ms) || 0;
-    return tb - ta;
+    const sortKey = (r) => {
+      const lc = String(r.lifecycle || "confirmed").toLowerCase();
+      if (lc === "candidate") return Number(r.candidate_close_ms) || 0;
+      if (lc === "invalidated") return Number(r.invalidated_close_ms) || 0;
+      return Number(r.confirm_close_ms) || 0;
+    };
+    return sortKey(b) - sortKey(a);
   });
   return rows.slice(0, limit);
 }

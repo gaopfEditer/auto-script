@@ -16,6 +16,7 @@ const rows = ref([]);
 const filterSymbol = ref("");
 const filterInterval = ref("");
 const filterPushed = ref("");
+const filterLifecycle = ref("");
 
 const displaySymbol = computed(() => filterSymbol.value.trim().toUpperCase());
 
@@ -28,6 +29,7 @@ async function load() {
       symbol: displaySymbol.value || undefined,
       interval: filterInterval.value.trim() || undefined,
       pushed: filterPushed.value || undefined,
+      lifecycle: filterLifecycle.value || undefined,
     });
     dataPath.value = String(data.path ?? "");
     rows.value = Array.isArray(data.signals) ? data.signals : [];
@@ -55,6 +57,22 @@ function indicatorsLabel(row) {
   const ind = row.indicators;
   if (Array.isArray(ind) && ind.length) return ind.join("·");
   return "—";
+}
+
+/** @param {Record<string, unknown>} row */
+function lifecycleLabel(row) {
+  const lc = String(row.lifecycle ?? "confirmed");
+  if (lc === "candidate") return "候选";
+  if (lc === "invalidated") return "已失效";
+  return "已确认";
+}
+
+/** @param {Record<string, unknown>} row */
+function lifecycleClass(row) {
+  const lc = String(row.lifecycle ?? "confirmed");
+  if (lc === "candidate") return "lc-candidate";
+  if (lc === "invalidated") return "lc-invalid";
+  return "lc-confirmed";
 }
 
 /** @param {Record<string, unknown>} row */
@@ -127,8 +145,9 @@ onMounted(() => {
       <div>
         <h1>整点背离信号</h1>
         <p class="hint">
-          维护背离战法确认记录（顶/底背离、强/逆标签、推送状态）。数据来自本机
-          <code>{{ dataPath || "~/.grokbot/hourly-divergence/signals.json" }}</code>，与整点 webhook 推送脚本共用；无记录时显示空表。
+          候选与已确认背离分开维护：候选在拐点 K 线收盘后即可出现（左 4，未经右侧 3 根确认）；
+          已确认仍按左 4 右 3 口径。数据来自本机
+          <code>{{ dataPath || "~/.grokbot/hourly-divergence/signals.json" }}</code>。
         </p>
       </div>
       <div class="actions">
@@ -149,6 +168,15 @@ onMounted(() => {
           <option value="1h">1h</option>
           <option value="4h">4h</option>
           <option value="1d">1d</option>
+        </select>
+      </label>
+      <label>
+        状态
+        <select v-model="filterLifecycle" @change="load">
+          <option value="">全部</option>
+          <option value="candidate">候选</option>
+          <option value="confirmed">已确认</option>
+          <option value="invalidated">已失效</option>
         </select>
       </label>
       <label>
@@ -174,7 +202,11 @@ onMounted(() => {
       <table>
         <thead>
           <tr>
-            <th>确认时间（北京）</th>
+            <th>状态</th>
+            <th>拐点（北京）</th>
+            <th>候选出现</th>
+            <th>确认时间</th>
+            <th>失效时间</th>
             <th>币种</th>
             <th>周期</th>
             <th>方向</th>
@@ -188,7 +220,13 @@ onMounted(() => {
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="String(row.key)">
-            <td class="mono">{{ row.confirm_time_bj }}</td>
+            <td>
+              <span class="lc-pill" :class="lifecycleClass(row)">{{ lifecycleLabel(row) }}</span>
+            </td>
+            <td class="mono">{{ row.pivot_time_bj || "—" }}</td>
+            <td class="mono">{{ row.candidate_time_bj || "—" }}</td>
+            <td class="mono">{{ row.confirm_time_bj || "—" }}</td>
+            <td class="mono">{{ row.invalidated_time_bj || "—" }}</td>
             <td>{{ row.symbol }}</td>
             <td>{{ row.interval }}</td>
             <td>
@@ -387,5 +425,24 @@ th {
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
+}
+.lc-pill {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.lc-candidate {
+  background: rgba(253, 214, 99, 0.18);
+  color: #fdd663;
+}
+.lc-confirmed {
+  background: rgba(129, 201, 149, 0.18);
+  color: #81c995;
+}
+.lc-invalid {
+  background: rgba(154, 160, 166, 0.2);
+  color: #9aa0a6;
 }
 </style>

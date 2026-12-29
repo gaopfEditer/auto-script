@@ -48,6 +48,24 @@ def _stop_note(symbol: str, ev: DivergenceEvent, atr: float | None) -> str | Non
     return None
 
 
+def format_candidate_line(
+    symbol: str, interval: str, ev: DivergenceEvent, *, atr: float | None = None
+) -> str:
+    sym = _display_symbol(symbol)
+    ind_txt = "·".join(ev.indicators)
+    plus = f" +{len(ev.indicators)}" if len(ev.indicators) >= 2 else ""
+    tags = ev.tags_zh
+    tag_part = f" 标签：{'、'.join(tags)}" if tags else ""
+    env_part = f"环境：{ev.environment}"
+    pivot_open = datetime.fromtimestamp(ev.pivot_open_time_s, tz=BJ).strftime(BJ_FMT)
+    cand = _fmt_bj_ms(ev.confirm_close_ms)
+    return (
+        f"· 【候选】{sym} {interval} {ev.direction_zh}（{ind_txt}{plus}）"
+        f" | {env_part}{tag_part} | 拐点开盘（北京）{pivot_open} | 候选出现（北京）{cand}"
+        f"（未经右侧3根确认，可能失效）"
+    )
+
+
 def format_event_line(symbol: str, interval: str, ev: DivergenceEvent, *, atr: float | None = None) -> str:
     sym = _display_symbol(symbol)
     ind_txt = "·".join(ev.indicators)
@@ -67,13 +85,32 @@ def format_event_line(symbol: str, interval: str, ev: DivergenceEvent, *, atr: f
 def format_push_body(
     hour_label: str,
     items: list[tuple[str, str, DivergenceEvent, float | None]],
+    candidate_items: list[tuple[str, str, DivergenceEvent, float | None]] | None = None,
 ) -> str:
-    lines = [f"【整点背离信号】{hour_label} 本小时新确认背离", ""]
-    for symbol, interval, ev, atr in sorted(
-        items,
-        key=lambda x: (x[0], x[1], x[2].confirm_close_ms),
-    ):
-        lines.append(format_event_line(symbol, interval, ev, atr=atr))
-    lines.append("")
-    lines.append("（仅背离观察，不含下单指令）")
+    candidate_items = candidate_items or []
+    title = f"【整点背离信号】{hour_label}"
+    if items:
+        lines = [f"{title} 本小时新确认背离", ""]
+        for symbol, interval, ev, atr in sorted(
+            items,
+            key=lambda x: (x[0], x[1], x[2].confirm_close_ms),
+        ):
+            lines.append(format_event_line(symbol, interval, ev, atr=atr))
+    elif candidate_items:
+        lines = [title, ""]
+    else:
+        lines = [f"{title} 本小时新确认背离", ""]
+
+    if candidate_items:
+        if items:
+            lines.extend(["", "— 以下为本小时新增候选（未确认）—", ""])
+        else:
+            lines.extend(["本小时新增背离候选（未确认，可能失效）", ""])
+        for symbol, interval, ev, atr in sorted(
+            candidate_items,
+            key=lambda x: (x[0], x[1], x[2].confirm_close_ms),
+        ):
+            lines.append(format_candidate_line(symbol, interval, ev, atr=atr))
+
+    lines.extend(["", "（仅背离观察，不含下单指令）"])
     return "\n".join(lines)
