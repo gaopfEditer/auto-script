@@ -57,7 +57,9 @@ class NoSignalNoPostTests(unittest.IsolatedAsyncioTestCase):
         from oi_mornitor.hourly_divergence_push import runner
 
         quiet = datetime(2026, 1, 1, 4, 3, tzinfo=BJ)
-        with mock.patch.object(runner, "collect_hourly_events", new=mock.AsyncMock(return_value=([], quiet, quiet, False))):
+        with mock.patch.object(
+            runner, "collect_hourly_events", new=mock.AsyncMock(return_value=([], [], quiet, quiet, False))
+        ):
             with mock.patch("oi_mornitor.hourly_divergence_push.webhook.post_webhook") as post:
                 res = await runner.run_push_once(dry_run=False, now_bj=quiet)
         self.assertEqual(res["skipped"], "outside_push_schedule")
@@ -72,7 +74,7 @@ class NoSignalNoPostTests(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(
             runner,
             "collect_hourly_events",
-            new=mock.AsyncMock(return_value=([], start, end, True)),
+            new=mock.AsyncMock(return_value=([], [], start, end, True)),
         ):
             with mock.patch("oi_mornitor.hourly_divergence_push.webhook.post_webhook") as post:
                 res = await runner.run_push_once(dry_run=False, now_bj=now)

@@ -21,6 +21,7 @@ from oi_mornitor.hourly_divergence_push.schedule import (
 from oi_mornitor.hourly_divergence_push.signals_store import (
     DEFAULT_SIGNALS_PATH,
     mark_pushed_keys,
+    reconcile_lifecycle_after_scan,
     upsert_events,
 )
 from oi_mornitor.hourly_divergence_push.state import DEFAULT_STATE_PATH, load_state, mark_sent, save_state, was_sent
@@ -29,6 +30,7 @@ from oi_mornitor.pattern_monitor import fetch_pattern_klines_with_source
 from oi_mornitor.strategy.divergence_strategy import (
     Candle,
     DivergenceEvent,
+    scan_divergence_candidates,
     scan_divergence_events,
 )
 
@@ -135,15 +137,47 @@ def _events_in_window(
     return out
 
 
+def _candidate_push_key(symbol: str, interval: str, ev: DivergenceEvent) -> str:
+    return f"candidate|{ev.event_key(symbol, interval)}"
+
+
+def _candidates_in_window(
+    events: list[DivergenceEvent],
+    *,
+    start_bj: datetime,
+    end_bj: datetime,
+    state: dict,
+    symbol: str,
+    interval: str,
+) -> list[DivergenceEvent]:
+    out: list[DivergenceEvent] = []
+    for ev in events:
+        if not confirm_in_window(ev.confirm_close_ms, start_bj, end_bj):
+            continue
+        key = _candidate_push_key(symbol, interval, ev)
+        if was_sent(key, state):
+            continue
+        out.append(ev)
+    return out
+
+
 async def collect_hourly_events(
     *,
     now_bj: datetime | None = None,
     base_url: str = FAPI_BASE_URL,
     state: dict | None = None,
-) -> tuple[list[tuple[str, str, DivergenceEvent, float | None]], datetime, datetime, bool]:
+    signals_path=DEFAULT_SIGNALS_PATH,
+    persist_lifecycle: bool = True,
+) -> tuple[
+    list[tuple[str, str, DivergenceEvent, float | None]],
+    list[tuple[str, str, DivergenceEvent, float | None]],
+    datetime,
+    datetime,
+    bool,
+]:
     """
-    返回 (items, window_start, window_end, push_allowed)。
-    items: (symbol, interval, event, atr)
+    返回 (confirmed_items, candidate_items, window_start, window_end, push_allowed)。
+    items 元组: (symbol, interval, event, atr)
     """
     now_bj = now_bj or datetime.now(tz=BJ)
     start_bj, end_bj = reporting_hour_window(now_bj)
@@ -155,6 +189,7 @@ async def collect_hourly_events(
     jobs = build_scan_jobs()
     sem = asyncio.Semaphore(_CONCURRENCY)
     collected: list[tuple[str, str, DivergenceEvent, float | None]] = []
+    candidate_collected: list[tuple[str, str, DivergenceEvent, float | None]] = []
 
     async with aiohttp.ClientSession(trust_env=True) as session:
 
@@ -168,6 +203,16 @@ async def collect_hourly_events(
                 candles = _candles_from_df(df)
                 atr = _atr14(df)
                 events = scan_divergence_events(candles, interval=iv, now_ms=now_ms)
+                candidates = scan_divergence_candidates(candles, interval=iv, now_ms=now_ms)
+                if persist_lifecycle:
+                    reconcile_lifecycle_after_scan(
+                        symbol=sym,
+                        interval=iv,
+                        candles=candles,
+                        confirmed=events,
+                        path=signals_path,
+                        now_ms=now_ms,
+                    )
                 for ev in _events_in_window(
                     events,
                     start_bj=start_bj,
@@ -177,10 +222,19 @@ async def collect_hourly_events(
                     interval=iv,
                 ):
                     collected.append((sym, iv, ev, atr))
+                for ev in _candidates_in_window(
+                    candidates,
+                    start_bj=start_bj,
+                    end_bj=end_bj,
+                    state=state,
+                    symbol=sym,
+                    interval=iv,
+                ):
+                    candidate_collected.append((sym, iv, ev, atr))
 
         await asyncio.gather(*[one(sym, iv) for sym, iv in jobs])
 
-    return collected, start_bj, end_bj, allowed
+    return collected, candidate_collected, start_bj, end_bj, allowed
 
 
 def hour_label(start_bj: datetime, end_bj: datetime) -> str:
@@ -194,14 +248,21 @@ async def run_push_once(
     state_path=DEFAULT_STATE_PATH,
     signals_path=DEFAULT_SIGNALS_PATH,
     now_bj: datetime | None = None,
+    include_candidates_in_push: bool = True,
 ) -> dict[str, Any]:
     state = load_state(state_path)
-    items, start_bj, end_bj, allowed = await collect_hourly_events(now_bj=now_bj, state=state)
+    items, candidate_items, start_bj, end_bj, allowed = await collect_hourly_events(
+        now_bj=now_bj,
+        state=state,
+        signals_path=signals_path,
+        persist_lifecycle=not dry_run,
+    )
     result: dict[str, Any] = {
         "push_allowed": allowed,
         "window_start_bj": start_bj.isoformat(),
         "window_end_bj": end_bj.isoformat(),
         "event_count": len(items),
+        "candidate_count": len(candidate_items),
         "pushed": False,
         "skipped": None,
     }
@@ -211,7 +272,7 @@ async def run_push_once(
     if not allowed:
         result["skipped"] = "outside_push_schedule"
         return result
-    if not items:
+    if not items and not (include_candidates_in_push and candidate_items):
         result["skipped"] = "no_new_signals"
         return result
 
@@ -231,14 +292,17 @@ async def run_push_once(
         result["skipped"] = "missing_webhook_secret"
         return result
 
-    text = format_push_body(hour_label(start_bj, end_bj), items)
+    push_candidates = candidate_items if include_candidates_in_push else []
+    text = format_push_body(hour_label(start_bj, end_bj), items, push_candidates)
     post_webhook(url=url, secret=secret, text=text, dry_run=dry_run)
 
     keys = [ev.event_key(sym, iv) for sym, iv, ev, _atr in items]
-    mark_sent(keys, state)
+    cand_keys = [_candidate_push_key(sym, iv, ev) for sym, iv, ev, _atr in push_candidates]
+    mark_sent(keys + cand_keys, state)
     if not dry_run:
         save_state(state, state_path)
         pushed_at = end_bj.strftime("%Y-%m-%d %H:%M:%S")
-        mark_pushed_keys(keys, path=signals_path, pushed_at_bj=pushed_at)
+        if keys:
+            mark_pushed_keys(keys, path=signals_path, pushed_at_bj=pushed_at)
     result["pushed"] = True
     return result

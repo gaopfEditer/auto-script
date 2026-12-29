@@ -3,7 +3,7 @@
  */
 
 /**
- * @param {{ limit?: number; symbol?: string; interval?: string; pushed?: string }} [query]
+ * @param {{ limit?: number; symbol?: string; interval?: string; pushed?: string; lifecycle?: string }} [query]
  */
 export async function fetchHourlyDivergenceSignals(query = {}) {
   const params = new URLSearchParams();
@@ -11,6 +11,7 @@ export async function fetchHourlyDivergenceSignals(query = {}) {
   if (query.symbol) params.set("symbol", query.symbol);
   if (query.interval) params.set("interval", query.interval);
   if (query.pushed != null && query.pushed !== "") params.set("pushed", String(query.pushed));
+  if (query.lifecycle) params.set("lifecycle", query.lifecycle);
   const qs = params.toString();
   const res = await fetch(`/api/local/hourly-divergence-signals${qs ? `?${qs}` : ""}`);
   const data = await res.json().catch(() => ({}));
