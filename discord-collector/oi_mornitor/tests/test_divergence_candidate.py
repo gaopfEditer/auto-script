@@ -7,7 +7,11 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from oi_mornitor.hourly_divergence_push.format import format_candidate_line, format_push_body
+from oi_mornitor.hourly_divergence_push.format import (
+    format_candidate_line,
+    format_event_line,
+    format_push_body,
+)
 from oi_mornitor.hourly_divergence_push.signals_store import (
     load_signals,
     reconcile_lifecycle_after_scan,
@@ -112,7 +116,30 @@ class FormatPushTests(unittest.TestCase):
         )
         body = format_push_body("窗口", [("BTCUSDT", "1h", ev, None)])
         self.assertIn("本小时新确认背离", body)
-        self.assertNotIn("候选", body)
+        self.assertIn("真-已确认", body)
+        self.assertIn("真-顶背离", body)
+        self.assertIn("拐点开盘（北京）", body)
+        self.assertIn("确认时间（北京）", body)
+        self.assertNotIn("尚未确认", body)
+
+    def test_confirmed_line_has_pivot_and_confirm(self) -> None:
+        pivot_s = int(datetime(2026, 12, 29, 9, 0, tzinfo=BJ).timestamp())
+        ev = DivergenceEvent(
+            side="top",
+            pivot_open_time_s=pivot_s,
+            confirm_close_ms=pivot_s * 1000 + 12 * H_MS + H_MS - 1,
+            pivot_price=1.0,
+            entry_price=1.0,
+            indicators=("RSI",),
+            environment="震荡",
+            is_strong=False,
+            is_counter=False,
+        )
+        line = format_event_line("BTCUSDT", "1h", ev)
+        self.assertIn("真-已确认", line)
+        self.assertIn("真-顶背离", line)
+        self.assertIn("2026-12-29 09:00", line)
+        self.assertIn("确认时间（北京）", line)
 
     def test_candidate_line_marked(self) -> None:
         ev = DivergenceEvent(
@@ -127,7 +154,11 @@ class FormatPushTests(unittest.TestCase):
             is_counter=False,
         )
         line = format_candidate_line("BTCUSDT", "1h", ev)
-        self.assertIn("【候选】", line)
+        self.assertIn("伪-候选", line)
+        self.assertIn("伪-顶背离", line)
+        self.assertIn("拐点开盘（北京）", line)
+        self.assertIn("候选出现（北京）", line)
+        self.assertIn("尚未确认", line)
 
 
 class ReconcileLifecycleTests(unittest.TestCase):
@@ -170,3 +201,4 @@ class ReconcileLifecycleTests(unittest.TestCase):
             self.assertEqual(rec["lifecycle"], "confirmed")
             self.assertEqual(rec["candidate_time_bj"], "2026-01-01 10:00:00")
             self.assertIsNotNone(rec.get("confirm_time_bj"))
+            self.assertIsNotNone(rec.get("pivot_time_bj"))

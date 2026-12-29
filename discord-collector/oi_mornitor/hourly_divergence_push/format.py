@@ -31,6 +31,15 @@ def _tier_for_symbol(symbol: str) -> str:
     return "B"
 
 
+def _direction_zh_labeled(ev: DivergenceEvent, *, lifecycle: str) -> str:
+    base = ev.direction_zh
+    if lifecycle == "candidate":
+        return f"伪-{base}"
+    if lifecycle == "confirmed":
+        return f"真-{base}"
+    return base
+
+
 def _stop_note(symbol: str, ev: DivergenceEvent, atr: float | None) -> str | None:
     if ev.side == "top":
         stop = ev.pivot_price * 1.002
@@ -59,10 +68,11 @@ def format_candidate_line(
     env_part = f"环境：{ev.environment}"
     pivot_open = datetime.fromtimestamp(ev.pivot_open_time_s, tz=BJ).strftime(BJ_FMT)
     cand = _fmt_bj_ms(ev.confirm_close_ms)
+    dir_zh = _direction_zh_labeled(ev, lifecycle="candidate")
     return (
-        f"· 【候选】{sym} {interval} {ev.direction_zh}（{ind_txt}{plus}）"
+        f"· 伪-候选 {sym} {interval} {dir_zh}（{ind_txt}{plus}）"
         f" | {env_part}{tag_part} | 拐点开盘（北京）{pivot_open} | 候选出现（北京）{cand}"
-        f"（未经右侧3根确认，可能失效）"
+        f" | 确认时间：尚未确认（未经右侧3根确认，可能失效）"
     )
 
 
@@ -75,10 +85,12 @@ def format_event_line(symbol: str, interval: str, ev: DivergenceEvent, *, atr: f
     env_part = f"环境：{ev.environment}"
     stop = _stop_note(symbol, ev, atr)
     stop_part = f" 备注：{stop}" if stop else ""
+    pivot_open = datetime.fromtimestamp(ev.pivot_open_time_s, tz=BJ).strftime(BJ_FMT)
     confirm = _fmt_bj_ms(ev.confirm_close_ms)
+    dir_zh = _direction_zh_labeled(ev, lifecycle="confirmed")
     return (
-        f"· {sym} {interval} {ev.direction_zh}（{ind_txt}{plus}）"
-        f" | {env_part}{tag_part} | 确认时间（北京）{confirm}{stop_part}"
+        f"· 真-已确认 {sym} {interval} {dir_zh}（{ind_txt}{plus}）"
+        f" | {env_part}{tag_part} | 拐点开盘（北京）{pivot_open} | 确认时间（北京）{confirm}{stop_part}"
     )
 
 

@@ -61,10 +61,21 @@ function indicatorsLabel(row) {
 
 /** @param {Record<string, unknown>} row */
 function lifecycleLabel(row) {
+  if (row.lifecycle_label) return String(row.lifecycle_label);
   const lc = String(row.lifecycle ?? "confirmed");
-  if (lc === "candidate") return "候选";
+  if (lc === "candidate") return "伪-候选";
   if (lc === "invalidated") return "已失效";
-  return "已确认";
+  return "真-已确认";
+}
+
+/** @param {Record<string, unknown>} row */
+function directionLabel(row) {
+  if (row.direction_zh_display) return String(row.direction_zh_display);
+  const lc = String(row.lifecycle ?? "confirmed");
+  const bare = String(row.direction_zh ?? "").replace(/^(伪-|真-)/, "");
+  if (lc === "candidate") return `伪-${bare}`;
+  if (lc === "confirmed") return `真-${bare}`;
+  return bare;
 }
 
 /** @param {Record<string, unknown>} row */
@@ -225,12 +236,14 @@ onMounted(() => {
             </td>
             <td class="mono">{{ row.pivot_time_bj || "—" }}</td>
             <td class="mono">{{ row.candidate_time_bj || "—" }}</td>
-            <td class="mono">{{ row.confirm_time_bj || "—" }}</td>
+            <td class="mono" :class="{ dim: row.lifecycle === 'candidate' }">
+              {{ row.confirm_time_display ?? (row.lifecycle === 'candidate' ? '尚未确认' : row.confirm_time_bj || '—') }}
+            </td>
             <td class="mono">{{ row.invalidated_time_bj || "—" }}</td>
             <td>{{ row.symbol }}</td>
             <td>{{ row.interval }}</td>
             <td>
-              <span :class="row.side === 'top' ? 'dir-top' : 'dir-bottom'">{{ row.direction_zh }}</span>
+              <span :class="row.side === 'top' ? 'dir-top' : 'dir-bottom'">{{ directionLabel(row) }}</span>
             </td>
             <td>{{ tagsLabel(row) }}</td>
             <td class="dim">{{ indicatorsLabel(row) }}</td>
