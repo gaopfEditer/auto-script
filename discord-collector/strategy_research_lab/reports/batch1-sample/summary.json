@@ -1,0 +1,1221 @@
+{
+  "disclaimer": "本模块输出仅供研究统计，默认状态为研究假设，不构成盈利承诺或实盘建议。",
+  "status_default": "研究假设",
+  "generated_at": "2026-12-07T16:08:31.048760+00:00",
+  "results": [
+    {
+      "strategy_id": "P0-RSI",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 36,
+      "train": {
+        "segment": "train",
+        "trade_count": 2,
+        "win_rate": 0.5,
+        "expectancy_pct": -0.2279,
+        "profit_factor": 0.3858,
+        "max_drawdown_pct": 0.742,
+        "avg_mae_pct": -0.7483,
+        "avg_mfe_pct": 0.8332
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 7,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.7701,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 5.2689,
+        "avg_mae_pct": -0.7855,
+        "avg_mfe_pct": 0.4128
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 1,
+        "win_rate": 1.0,
+        "expectancy_pct": 1.2928,
+        "profit_factor": null,
+        "max_drawdown_pct": 0.0,
+        "avg_mae_pct": -0.1932,
+        "avg_mfe_pct": 1.6458
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 10,
+        "win_rate": 0.2,
+        "expectancy_pct": -0.4553,
+        "profit_factor": 0.2575,
+        "max_drawdown_pct": 5.7026,
+        "avg_mae_pct": -0.7188,
+        "avg_mfe_pct": 0.6202
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "P0-RSI",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 5,
+      "train": {
+        "segment": "train",
+        "trade_count": 2,
+        "win_rate": 0.5,
+        "expectancy_pct": -0.0435,
+        "profit_factor": 0.9068,
+        "max_drawdown_pct": 0.9342,
+        "avg_mae_pct": -0.7601,
+        "avg_mfe_pct": 0.6464
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 1,
+        "win_rate": 1.0,
+        "expectancy_pct": 0.6464,
+        "profit_factor": null,
+        "max_drawdown_pct": 0.0,
+        "avg_mae_pct": -0.7803,
+        "avg_mfe_pct": 0.8851
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 3,
+        "win_rate": 0.6667,
+        "expectancy_pct": 0.1864,
+        "profit_factor": 1.5987,
+        "max_drawdown_pct": 0.9342,
+        "avg_mae_pct": -0.7668,
+        "avg_mfe_pct": 0.726
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "P0-STOCH",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 48,
+      "train": {
+        "segment": "train",
+        "trade_count": 9,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.7902,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 6.8954,
+        "avg_mae_pct": -0.7952,
+        "avg_mfe_pct": 0.4364
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 7,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.9516,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 6.4761,
+        "avg_mae_pct": -1.0216,
+        "avg_mfe_pct": 0.4732
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 6,
+        "win_rate": 0.5,
+        "expectancy_pct": 0.1937,
+        "profit_factor": 1.3944,
+        "max_drawdown_pct": 1.1419,
+        "avg_mae_pct": -0.6325,
+        "avg_mfe_pct": 1.0028
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 22,
+        "win_rate": 0.1364,
+        "expectancy_pct": -0.5732,
+        "profit_factor": 0.2458,
+        "max_drawdown_pct": 13.5155,
+        "avg_mae_pct": -0.8229,
+        "avg_mfe_pct": 0.6026
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "S02",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 76,
+      "train": {
+        "segment": "train",
+        "trade_count": 7,
+        "win_rate": 0.1429,
+        "expectancy_pct": -0.6907,
+        "profit_factor": 0.1241,
+        "max_drawdown_pct": 4.7472,
+        "avg_mae_pct": -0.8001,
+        "avg_mfe_pct": 0.4657
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 4,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.8382,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 3.3118,
+        "avg_mae_pct": -0.7869,
+        "avg_mfe_pct": 0.3863
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 2,
+        "win_rate": 0.5,
+        "expectancy_pct": -0.0044,
+        "profit_factor": 0.9917,
+        "max_drawdown_pct": 1.0498,
+        "avg_mae_pct": -0.8262,
+        "avg_mfe_pct": 0.9703
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 13,
+        "win_rate": 0.1538,
+        "expectancy_pct": -0.6305,
+        "profit_factor": 0.1739,
+        "max_drawdown_pct": 8.8687,
+        "avg_mae_pct": -0.8001,
+        "avg_mfe_pct": 0.5189
+      },
+      "registry_hypothesis": "因果 pivot 背离（价格与 RSI/MACD 柱）"
+    },
+    {
+      "strategy_id": "P0-CCI",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 27,
+      "train": {
+        "segment": "train",
+        "trade_count": 7,
+        "win_rate": 0.2857,
+        "expectancy_pct": -0.3955,
+        "profit_factor": 0.3156,
+        "max_drawdown_pct": 3.984,
+        "avg_mae_pct": -0.6835,
+        "avg_mfe_pct": 0.5485
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 4,
+        "win_rate": 0.25,
+        "expectancy_pct": -0.1689,
+        "profit_factor": 0.6826,
+        "max_drawdown_pct": 1.6682,
+        "avg_mae_pct": -0.5195,
+        "avg_mfe_pct": 0.9969
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 3,
+        "win_rate": 0.3333,
+        "expectancy_pct": -0.0213,
+        "profit_factor": 0.9486,
+        "max_drawdown_pct": 0.7716,
+        "avg_mae_pct": -0.5754,
+        "avg_mfe_pct": 0.5847
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 14,
+        "win_rate": 0.2857,
+        "expectancy_pct": -0.2506,
+        "profit_factor": 0.527,
+        "max_drawdown_pct": 4.3774,
+        "avg_mae_pct": -0.6135,
+        "avg_mfe_pct": 0.6844
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "P0-MACD-HIST",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 125,
+      "train": {
+        "segment": "train",
+        "trade_count": 15,
+        "win_rate": 0.2,
+        "expectancy_pct": -0.4704,
+        "profit_factor": 0.1819,
+        "max_drawdown_pct": 6.8496,
+        "avg_mae_pct": -0.6619,
+        "avg_mfe_pct": 0.5084
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 10,
+        "win_rate": 0.1,
+        "expectancy_pct": -0.6276,
+        "profit_factor": 0.1864,
+        "max_drawdown_pct": 6.3636,
+        "avg_mae_pct": -0.7384,
+        "avg_mfe_pct": 0.6806
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 10,
+        "win_rate": 0.4,
+        "expectancy_pct": -0.1677,
+        "profit_factor": 0.7059,
+        "max_drawdown_pct": 3.9722,
+        "avg_mae_pct": -0.6625,
+        "avg_mfe_pct": 0.6761
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 35,
+        "win_rate": 0.2286,
+        "expectancy_pct": -0.4288,
+        "profit_factor": 0.319,
+        "max_drawdown_pct": 14.0535,
+        "avg_mae_pct": -0.6839,
+        "avg_mfe_pct": 0.6055
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "P0-MACD-HIST",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 136,
+      "train": {
+        "segment": "train",
+        "trade_count": 18,
+        "win_rate": 0.3333,
+        "expectancy_pct": -0.2327,
+        "profit_factor": 0.586,
+        "max_drawdown_pct": 7.1394,
+        "avg_mae_pct": -0.5882,
+        "avg_mfe_pct": 0.6607
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 9,
+        "win_rate": 0.2222,
+        "expectancy_pct": -0.3512,
+        "profit_factor": 0.3962,
+        "max_drawdown_pct": 4.1036,
+        "avg_mae_pct": -0.6359,
+        "avg_mfe_pct": 0.7387
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 11,
+        "win_rate": 0.2727,
+        "expectancy_pct": -0.2666,
+        "profit_factor": 0.5301,
+        "max_drawdown_pct": 4.445,
+        "avg_mae_pct": -0.6032,
+        "avg_mfe_pct": 0.61
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 38,
+        "win_rate": 0.2895,
+        "expectancy_pct": -0.2706,
+        "profit_factor": 0.5238,
+        "max_drawdown_pct": 9.912,
+        "avg_mae_pct": -0.6038,
+        "avg_mfe_pct": 0.6645
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "P0-STOCH",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 41,
+      "train": {
+        "segment": "train",
+        "trade_count": 10,
+        "win_rate": 0.4,
+        "expectancy_pct": -0.0369,
+        "profit_factor": 0.9073,
+        "max_drawdown_pct": 1.9345,
+        "avg_mae_pct": -0.485,
+        "avg_mfe_pct": 0.7115
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 5,
+        "win_rate": 0.4,
+        "expectancy_pct": -0.0523,
+        "profit_factor": 0.876,
+        "max_drawdown_pct": 1.0036,
+        "avg_mae_pct": -0.4464,
+        "avg_mfe_pct": 0.6536
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 7,
+        "win_rate": 0.2857,
+        "expectancy_pct": -0.2911,
+        "profit_factor": 0.4368,
+        "max_drawdown_pct": 2.6661,
+        "avg_mae_pct": -0.7727,
+        "avg_mfe_pct": 0.529
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 22,
+        "win_rate": 0.3636,
+        "expectancy_pct": -0.1213,
+        "profit_factor": 0.7251,
+        "max_drawdown_pct": 4.8146,
+        "avg_mae_pct": -0.5678,
+        "avg_mfe_pct": 0.6403
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "S02",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 117,
+      "train": {
+        "segment": "train",
+        "trade_count": 7,
+        "win_rate": 0.4286,
+        "expectancy_pct": -0.0121,
+        "profit_factor": 0.97,
+        "max_drawdown_pct": 1.874,
+        "avg_mae_pct": -0.655,
+        "avg_mfe_pct": 0.9112
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 2,
+        "win_rate": 0.0,
+        "expectancy_pct": -0.9802,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 1.9507,
+        "avg_mae_pct": -0.874,
+        "avg_mfe_pct": 0.2863
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 8,
+        "win_rate": 0.375,
+        "expectancy_pct": -0.3116,
+        "profit_factor": 0.39,
+        "max_drawdown_pct": 2.5849,
+        "avg_mae_pct": -0.584,
+        "avg_mfe_pct": 0.8428
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 17,
+        "win_rate": 0.3529,
+        "expectancy_pct": -0.2669,
+        "profit_factor": 0.4879,
+        "max_drawdown_pct": 4.5689,
+        "avg_mae_pct": -0.6474,
+        "avg_mfe_pct": 0.8055
+      },
+      "registry_hypothesis": "因果 pivot 背离（价格与 RSI/MACD 柱）"
+    },
+    {
+      "strategy_id": "P0-CCI",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 21,
+      "train": {
+        "segment": "train",
+        "trade_count": 5,
+        "win_rate": 0.4,
+        "expectancy_pct": -0.0508,
+        "profit_factor": 0.8792,
+        "max_drawdown_pct": 1.3291,
+        "avg_mae_pct": -0.5007,
+        "avg_mfe_pct": 0.7758
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 4,
+        "win_rate": 0.25,
+        "expectancy_pct": -0.3807,
+        "profit_factor": 0.4343,
+        "max_drawdown_pct": 1.6163,
+        "avg_mae_pct": -0.7457,
+        "avg_mfe_pct": 0.8388
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 6,
+        "win_rate": 0.1667,
+        "expectancy_pct": -0.5117,
+        "profit_factor": 0.2333,
+        "max_drawdown_pct": 3.044,
+        "avg_mae_pct": -0.7988,
+        "avg_mfe_pct": 0.468
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 15,
+        "win_rate": 0.2667,
+        "expectancy_pct": -0.3231,
+        "profit_factor": 0.4492,
+        "max_drawdown_pct": 4.7861,
+        "avg_mae_pct": -0.6853,
+        "avg_mfe_pct": 0.6695
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "S01",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "RSI<=30 或 RSI 分位<=P10，且收盘触及/跌破布林下轨"
+    },
+    {
+      "strategy_id": "S04",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "连续两根同向大实体（>1.2ATR）后第三根量能 < 0.7×20均量"
+    },
+    {
+      "strategy_id": "S05",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "前柱涨幅>1.5ATR，当前柱 high 未创新高且收阴"
+    },
+    {
+      "strategy_id": "S06",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "前柱跌幅>1.5ATR，当前柱 low 未创新低且收阳"
+    },
+    {
+      "strategy_id": "S07",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "收盘突破 20 日高点后 3 根内跌回突破位下方"
+    },
+    {
+      "strategy_id": "S08",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "刺破 20 根低点后收回，量能>=1.2×均量"
+    },
+    {
+      "strategy_id": "S09",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "skipped_reason": "missing oi/cvd — 不伪造",
+      "status": "研究假设"
+    },
+    {
+      "strategy_id": "P0-EMA-DEV",
+      "symbol": "BTCUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": null
+    },
+    {
+      "strategy_id": "S01",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 6,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 3,
+        "win_rate": 0.0,
+        "expectancy_pct": -1.0067,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 2.9912,
+        "avg_mae_pct": -1.052,
+        "avg_mfe_pct": 0.414
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 3,
+        "win_rate": 0.0,
+        "expectancy_pct": -1.0067,
+        "profit_factor": 0.0,
+        "max_drawdown_pct": 2.9912,
+        "avg_mae_pct": -1.052,
+        "avg_mfe_pct": 0.414
+      },
+      "registry_hypothesis": "RSI<=30 或 RSI 分位<=P10，且收盘触及/跌破布林下轨"
+    },
+    {
+      "strategy_id": "S04",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "连续两根同向大实体（>1.2ATR）后第三根量能 < 0.7×20均量"
+    },
+    {
+      "strategy_id": "S05",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "前柱涨幅>1.5ATR，当前柱 high 未创新高且收阴"
+    },
+    {
+      "strategy_id": "S06",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "前柱跌幅>1.5ATR，当前柱 low 未创新低且收阳"
+    },
+    {
+      "strategy_id": "S07",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "收盘突破 20 日高点后 3 根内跌回突破位下方"
+    },
+    {
+      "strategy_id": "S08",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": "刺破 20 根低点后收回，量能>=1.2×均量"
+    },
+    {
+      "strategy_id": "S09",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "skipped_reason": "missing oi/cvd — 不伪造",
+      "status": "研究假设"
+    },
+    {
+      "strategy_id": "P0-EMA-DEV",
+      "symbol": "ETHUSDT",
+      "interval": "1h",
+      "status": "研究假设",
+      "data_source": "synthetic_fixture",
+      "bars": 800,
+      "signal_count": 0,
+      "train": {
+        "segment": "train",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "validation": {
+        "segment": "validation",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "oos": {
+        "segment": "oos",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "all": {
+        "segment": "all",
+        "trade_count": 0,
+        "win_rate": null,
+        "expectancy_pct": null,
+        "profit_factor": null,
+        "max_drawdown_pct": null,
+        "avg_mae_pct": null,
+        "avg_mfe_pct": null
+      },
+      "registry_hypothesis": null
+    }
+  ]
+}
